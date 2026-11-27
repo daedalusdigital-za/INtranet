@@ -2186,7 +2186,9 @@ public class CreditorPacksController : ControllerBase
 
     private async Task<object?> DetailAsync(int id)
     {
-        var b = await _db.PaymentBatches.AsNoTracking().Include(x => x.Items).Include(x => x.Documents).Include(x => x.Events).FirstOrDefaultAsync(x => x.Id == id);
+        // Split query: one SQL per collection. A single joined query repeats every document for every item × event
+        // (with its OCR text), which on a large pack ran past the 30 s timeout and backed up the whole database.
+        var b = await _db.PaymentBatches.AsNoTracking().Include(x => x.Items).Include(x => x.Documents).Include(x => x.Events).AsSplitQuery().FirstOrDefaultAsync(x => x.Id == id);
         if (b == null || !await InScopeAsync(b.CompanyCode)) return null;
         var c = await _db.CreditorCompanies.AsNoTracking().FirstOrDefaultAsync(x => x.Code == b.CompanyCode);
         var sigs = await _sign.GetForEntityAsync("PaymentBatch", b.Id);
