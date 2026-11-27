@@ -5,7 +5,7 @@ export type SettingsSlug =
   | 'users' | 'payment-approvers' | 'cashflow' | 'clock-in' | 'email-accounts'
   | 'announcements' | 'gallery' | 'company-branding' | 'document-templates'
   | 'pod-uploader' | 'client-locations' | 'assets' | 'data-import'
-  | 'logs' | 'database';
+  | 'project-checker' | 'logs' | 'database';
 
 export interface SettingsSection extends SubPage<SettingsSlug> {
   group: string;
@@ -26,6 +26,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { group: 'Operations data', slug: 'client-locations', label: 'Client locations', icon: 'where_to_vote', hint: 'Verified delivery addresses and the maps key' },
   { group: 'Operations data', slug: 'assets', label: 'Assets', icon: 'inventory_2', hint: 'Company equipment and who has it' },
   { group: 'Operations data', slug: 'data-import', label: 'Data import', icon: 'upload_file', hint: 'Import invoices and other data from Excel or CSV' },
+  { group: 'Tools', slug: 'project-checker', label: 'Project checker', icon: 'checklist', hint: 'Break a Word project document down into architecture, a timeline and a price estimate' },
   { group: 'System', slug: 'logs', label: 'System logs', icon: 'history', hint: 'Activity and error logs' },
   { group: 'System', slug: 'database', label: 'Database & backup', icon: 'storage', hint: 'Backups, restores and database size' },
 ];

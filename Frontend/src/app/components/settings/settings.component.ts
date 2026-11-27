@@ -45,6 +45,7 @@ import { CreditorAdminComponent } from '../finance/creditor-admin.component';
 import { DocumentTemplatesComponent } from '../admin/document-templates/document-templates.component';
 import { ClientLocationsComponent } from '../admin/client-locations/client-locations.component';
 import { CompanyBrandingComponent } from '../admin/company-branding/company-branding.component';
+import { ProjectCheckerComponent } from '../admin/project-checker/project-checker.component';
 import { FinanceCashflowComponent } from '../finance/finance-cashflow.component';
 import { SETTINGS_SECTIONS, SettingsSlug, groupSections, settingsSection } from './settings-sections';
 import * as XLSX from 'xlsx';
@@ -88,6 +89,7 @@ import * as XLSX from 'xlsx';
     DocumentTemplatesComponent,
     ClientLocationsComponent,
     CompanyBrandingComponent,
+    ProjectCheckerComponent,
     FinanceCashflowComponent
   ],
   template: `
@@ -179,6 +181,13 @@ import * as XLSX from 'xlsx';
         @case ('document-templates') {
           <div class="tab-content">
             <app-document-templates></app-document-templates>
+          </div>
+        }
+
+        <!-- Project checker: Word project document → architecture, roadmap, price -->
+        @case ('project-checker') {
+          <div class="tab-content">
+            <app-project-checker></app-project-checker>
           </div>
         }
 
