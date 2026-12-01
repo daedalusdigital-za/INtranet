@@ -37,7 +37,9 @@ namespace ProjectTracker.API.Services.SystemHealth
                 Tcp("Storage", "NAS (SMB)", _config["NasSettings:Host"] ?? "192.168.10.76", 445),
                 Http("External", "CarTrack fleet API", _config["CarTrack:BaseUrl"] ?? "https://fleetapi-za.cartrack.com/rest/"),
                 Http("External", "TFN fuel API", _config["TFN:BaseUrl"] ?? "https://api.tfn.co.za"),
-                Http("External", "Claude AI (Anthropic)", "https://api.anthropic.com/", enabled: _config.GetValue("Claude:Enabled", true)),
+                string.IsNullOrWhiteSpace(_config["Claude:ApiKey"]) && _config.GetValue("Claude:Enabled", true)
+                    ? Task.FromResult(new HealthItem("External", "Claude AI (Anthropic)", "fail", "No API key configured (Claude:ApiKey is empty) — every Claude call is refused (401): Welly chat answers, Shadow Analyse", null, "https://api.anthropic.com/"))
+                    : Http("External", "Claude AI (Anthropic)", "https://api.anthropic.com/", enabled: _config.GetValue("Claude:Enabled", true)),
                 Http("External", "Local AI model", (_config["LocalLlm:BaseUrl"] ?? "http://host.docker.internal:8090").TrimEnd('/') + "/v1/models", enabled: _config.GetValue("LocalLlm:Enabled", false)),
                 Tcp("External", "Mail server (SMTP)", _config["Email:SmtpHost"] ?? "mail.promedtechnologies.co.za", _config.GetValue("Email:SmtpPort", 465)),
                 Tcp("External", "Mail server (IMAP)", _config["IntranetEmail:ImapHost"] ?? _config["Email:SmtpHost"] ?? "mail.promedtechnologies.co.za", _config.GetValue("IntranetEmail:ImapPort", 993)),
