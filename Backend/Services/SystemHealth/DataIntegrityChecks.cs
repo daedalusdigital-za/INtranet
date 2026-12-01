@@ -169,11 +169,14 @@ namespace ProjectTracker.API.Services.SystemHealth
 
         private async Task<IntegrityItem> BulkDeliveryStamps()
         {
-            // 10+ loads stamped Delivered in the same minute = closed off in bulk, not real delivery times.
-            var r = await Rows("SELECT CONVERT(varchar(16), ActualDeliveryDate, 120) m, COUNT(*) n, MIN(CONVERT(varchar(10), COALESCE(ScheduledDeliveryDate, ScheduledPickupDate), 120)) due FROM Loads WHERE Status IN ('Delivered','Completed') AND ActualDeliveryDate >= DATEADD(day,-14,GETUTCDATE()) GROUP BY CONVERT(varchar(16), ActualDeliveryDate, 120) HAVING COUNT(*) >= 10 ORDER BY m DESC");
+            // 10+ loads stamped Delivered within the same 5 minutes = closed off in bulk, not real delivery times.
+            var r = await Rows(@"SELECT CONVERT(varchar(16), w, 120) m, COUNT(*) n, MIN(due) FROM (
+                    SELECT DATEADD(minute, DATEDIFF(minute, 0, ActualDeliveryDate) / 5 * 5, 0) w, CONVERT(varchar(10), COALESCE(ScheduledDeliveryDate, ScheduledPickupDate), 120) due
+                    FROM Loads WHERE Status IN ('Delivered','Completed') AND ActualDeliveryDate >= DATEADD(day,-14,GETUTCDATE())) x
+                GROUP BY w HAVING COUNT(*) >= 10 ORDER BY w DESC");
             var n = r.Sum(x => int.Parse(x[1]));
             return Item("Logistics", "Loads closed off in bulk", n == 0 ? "ok" : "warn", n,
-                n == 0 ? "No bulk close-offs in the last 2 weeks." : $"{n} load(s) in the last 2 weeks were marked Delivered in batches of 10+ within the same minute.",
+                n == 0 ? "No bulk close-offs in the last 2 weeks." : $"{n} load(s) in the last 2 weeks were marked Delivered in batches of 10+ within 5 minutes.",
                 "The “delivered” time is when someone closed the loads, not when they were delivered — so “Deliveries today” and delivery-time reports show the wrong day. Capture delivery as it happens (driver scan / POD date).",
                 r.Take(8).Select(x => $"{x[1]} loads at {x[0]} UTC (due from {x[2]})").ToList(), "/logistics/loads");
         }

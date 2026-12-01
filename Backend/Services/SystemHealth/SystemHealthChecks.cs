@@ -137,9 +137,7 @@ namespace ProjectTracker.API.Services.SystemHealth
             var sw = Stopwatch.StartNew();
             try
             {
-                var c = _http.CreateClient();
-                c.Timeout = Timeout;
-                using var res = await c.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+                using var res = await Ipv4Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
                 sw.Stop();
                 var code = (int)res.StatusCode;
                 var status = code >= 500 ? "fail" : sw.ElapsedMilliseconds > 3000 ? "warn" : "ok";
@@ -147,6 +145,28 @@ namespace ProjectTracker.API.Services.SystemHealth
             }
             catch (Exception ex) { return new HealthItem(group, name, "fail", Short(ex), sw.ElapsedMilliseconds, url); }
         }
+
+        /// <summary>
+        /// The compose network has no IPv6 route, but some hosts (api.tfn.co.za, host.docker.internal) also
+        /// publish IPv6 addresses; .NET tried those first and timed out, reporting a working service as down.
+        /// This client connects over IPv4 first, like curl does.
+        /// </summary>
+        private static readonly HttpClient Ipv4Client = new(new SocketsHttpHandler
+        {
+            ConnectTimeout = Timeout,
+            ConnectCallback = async (ctx, ct) =>
+            {
+                var addrs = await System.Net.Dns.GetHostAddressesAsync(ctx.DnsEndPoint.Host, ct);
+                Exception? last = null;
+                foreach (var a in addrs.OrderBy(a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1))
+                {
+                    var s = new Socket(a.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                    try { await s.ConnectAsync(new System.Net.IPEndPoint(a, ctx.DnsEndPoint.Port), ct); return new NetworkStream(s, ownsSocket: true); }
+                    catch (Exception ex) { last = ex; s.Dispose(); }
+                }
+                throw last ?? new SocketException((int)SocketError.HostNotFound);
+            }
+        }) { Timeout = Timeout };
 
         private static async Task<HealthItem> Tcp(string group, string name, string host, int port)
         {
