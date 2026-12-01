@@ -99,8 +99,8 @@
   --space-6: 32px;
   --space-8: 48px;
 
-  // One content width for every page (review: some pages were a narrow column, others full width).
-  --page-max: 1600px;
+  // Every page uses the full width of the screen (same as Finance); one setting for all pages.
+  --page-max: 100%;
 
   // Table rows: comfortable by default, compact when the person chooses it (D-04)
   --row-pad-y: 10px;

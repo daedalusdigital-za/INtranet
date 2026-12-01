@@ -1916,7 +1916,7 @@ interface ArtworkFile {
       display: flex;
       flex-direction: column;
       gap: 24px;
-      max-width: 1200px;
+      max-width: var(--page-max);
       margin: 0 auto;
     }
 
