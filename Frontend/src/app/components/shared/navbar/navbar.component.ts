@@ -167,7 +167,11 @@ interface NavGroup {
         <button mat-menu-item routerLink="/docs"><mat-icon>description</mat-icon><span class="sm-text">Docs<small>Write and edit documents together</small></span></button>
         <button mat-menu-item (click)="openTodoDialog()"><mat-icon>checklist</mat-icon><span class="sm-text">To-do<small>Your tasks and reminders</small></span></button>
         <button mat-menu-item (click)="openRequestDialog()"><mat-icon>assignment</mat-icon><span class="sm-text">Requests<small>HR requests and meeting bookings</small></span></button>
+        @if (hasPermission('project_management')) {
+          <button mat-menu-item routerLink="/departments"><mat-icon>view_kanban</mat-icon><span class="sm-text">Project boards<small>Each department's boards and tasks</small></span></button>
+        }
         <div class="sm-label">Files</div>
+        <button mat-menu-item (click)="paperless.open('right')"><mat-icon>draw</mat-icon><span class="sm-text">Paperless<small>Look up invoices, items and barcodes</small></span></button>
         <button mat-menu-item (click)="openUploaderDialog()"><mat-icon>cloud_upload</mat-icon><span class="sm-text">Uploader<small>Import invoice sheets and PODs</small></span></button>
         <button mat-menu-item (click)="openIHatePdfDialog()"><mat-icon>picture_as_pdf</mat-icon><span class="sm-text">PDF tools<small>Merge, split and compress PDFs</small></span></button>
         <button mat-menu-item (click)="openBooksDialog()"><mat-icon>menu_book</mat-icon><span class="sm-text">Books<small>Each department's books</small></span></button>
@@ -887,8 +891,6 @@ export class NavbarComponent implements OnInit, OnDestroy {
       { label: 'Calendar', icon: 'calendar_month', route: '/calendar' },
       { label: 'Messages', icon: 'forum', route: '/messages', perm: 'messaging', badge: 'messages' },
       { label: 'Documents', icon: 'folder_open', route: '/documents', perm: 'documents' },
-      { label: 'Paperless', icon: 'draw', action: 'paperless' },
-      { label: 'Project boards', icon: 'view_kanban', route: '/departments', perm: 'project_management' },
     ]},
     { label: 'Operations', items: [
       { label: 'Sales', icon: 'point_of_sale', route: '/sales', perm: 'sales' },
@@ -1124,6 +1126,8 @@ export class NavbarComponent implements OnInit, OnDestroy {
       { group: 'Tools', label: 'Docs', icon: 'description', hint: 'Write and edit documents together', run: () => this.router.navigate(['/docs']) },
       { group: 'Tools', label: 'To-do', icon: 'checklist', hint: 'Your tasks and reminders', keywords: 'todo tasks', run: () => this.openTodoDialog() },
       { group: 'Tools', label: 'Requests', icon: 'assignment', hint: 'HR requests and meeting bookings', keywords: 'meeting hr', run: () => this.openRequestDialog() },
+      ...(this.hasPermission('project_management') ? [{ group: 'Tools' as const, label: 'Project boards', icon: 'view_kanban', hint: "Each department's boards and tasks", keywords: 'kanban departments projects', run: () => this.router.navigate(['/departments']) }] : []),
+      { group: 'Tools', label: 'Paperless', icon: 'draw', hint: 'Look up invoices, items and barcodes', keywords: 'documents scans sign', run: () => this.paperless.open('right') },
       { group: 'Tools', label: 'Uploader', icon: 'cloud_upload', hint: 'Import invoice sheets and PODs', keywords: 'upload import pod', run: () => this.openUploaderDialog() },
       { group: 'Tools', label: 'PDF tools', icon: 'picture_as_pdf', hint: 'Merge, split and compress PDFs', keywords: 'i hate pdf merge split', run: () => this.openIHatePdfDialog() },
       { group: 'Tools', label: 'Books', icon: 'menu_book', hint: "Each department's books", run: () => this.openBooksDialog() },

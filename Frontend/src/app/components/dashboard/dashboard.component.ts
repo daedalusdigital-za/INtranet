@@ -52,7 +52,7 @@ import { AvatarComponent } from '../../ui/avatar/avatar.component';
     <app-navbar></app-navbar>
 
     <div class="dashboard-container">
-      <app-page-header class="page-header" [crumbs]="['Workspace', 'Project boards']" title="Project boards"
+      <app-page-header class="page-header" [crumbs]="['Tools', 'Project boards']" title="Project boards"
                        subtitle="Departments, boards and task management">
         <button mat-flat-button color="primary" (click)="openCreateBoardDialog()">
           <mat-icon>add</mat-icon>
