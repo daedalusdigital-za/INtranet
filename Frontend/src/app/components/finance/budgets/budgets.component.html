@@ -36,14 +36,14 @@
 
           <ng-container matColumnDef="totalBudget">
             <th mat-header-cell *matHeaderCellDef class="num">Total budget</th>
-            <td mat-cell *matCellDef="let budget" class="num">{{ budget.totalBudget | currency:'ZAR':'symbol':'1.2-2' }}</td>
+            <td mat-cell *matCellDef="let budget" class="num">{{ budget.totalBudget | zar:2 }}</td>
           </ng-container>
 
           <ng-container matColumnDef="spent">
             <th mat-header-cell *matHeaderCellDef>Spent</th>
             <td mat-cell *matCellDef="let budget">
               <div class="progress-cell">
-                <span class="num">{{ budget.spentAmount | currency:'ZAR':'symbol':'1.2-2' }}</span>
+                <span class="num">{{ budget.spentAmount | zar:2 }}</span>
                 <mat-progress-bar
                   mode="determinate"
                   [value]="getProgressPercentage(budget)"
@@ -58,7 +58,7 @@
             <th mat-header-cell *matHeaderCellDef class="num">Remaining</th>
             <td mat-cell *matCellDef="let budget" class="num">
               <span [class.negative]="budget.remainingAmount < 0">
-                {{ budget.remainingAmount | currency:'ZAR':'symbol':'1.2-2' }}
+                {{ budget.remainingAmount | zar:2 }}
               </span>
             </td>
           </ng-container>

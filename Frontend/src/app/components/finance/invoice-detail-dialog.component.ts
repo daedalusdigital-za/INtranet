@@ -9,6 +9,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { environment } from '../../../environments/environment';
 import { companyLogo, companyName } from '../../core/company-logos';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 export interface InvoiceDetail {
   number: string; company?: string; customerNumber?: string; customerName?: string; date?: string;
@@ -26,7 +27,7 @@ export interface InvoiceDetail {
 @Component({
   selector: 'app-invoice-detail-dialog',
   standalone: true,
-  imports: [CommonModule, RouterModule, MatDialogModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule],
+  imports: [ZarPipe, CommonModule, RouterModule, MatDialogModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule],
   template: `
     <div class="hd">
       <img class="logo" [src]="logo(d()?.company || data.company)" alt="">
@@ -45,8 +46,8 @@ export interface InvoiceDetail {
       @else { @if (d(); as v) {
         <!-- Status strip -->
         <div class="strip">
-          <div class="kpi"><span>Invoice value</span><b>{{ v.total | currency:'ZAR':'R':'1.2-2' }}</b></div>
-          @if (v.aging) { <div class="kpi" [class.warn]="v.aging.balance > 0"><span>Still owing</span><b>{{ v.aging.balance | currency:'ZAR':'R':'1.2-2' }}</b><small>{{ v.aging.bucketLabel }} · {{ v.aging.ageDays }}d old{{ v.aging.daysOver ? ' · ' + v.aging.daysOver + 'd over' : '' }}</small></div> }
+          <div class="kpi"><span>Invoice value</span><b>{{ v.total | zar:2 }}</b></div>
+          @if (v.aging) { <div class="kpi" [class.warn]="v.aging.balance > 0"><span>Still owing</span><b>{{ v.aging.balance | zar:2 }}</b><small>{{ v.aging.bucketLabel }} · {{ v.aging.ageDays }}d old{{ v.aging.daysOver ? ' · ' + v.aging.daysOver + 'd over' : '' }}</small></div> }
           <div class="kpi" [class.ok]="v.load" ><span>Trip sheet</span>
             @if (v.load) { <b><a [routerLink]="['/logistics/loads', v.load.id]" mat-dialog-close>{{ v.load.loadNumber }}</a></b><small>{{ v.load.status }}{{ v.load.actualPickupDate ? ' · out ' + (v.load.actualPickupDate | date:'dd MMM') : '' }}</small> }
             @else { <b class="muted">Not dispatched</b> }
@@ -57,7 +58,7 @@ export interface InvoiceDetail {
             @else { <b class="muted">—</b> }
           </div>
           <div class="kpi" [class.warn]="v.credits.length"><span>Credit notes</span>
-            @if (v.credits.length) { <b>{{ v.credits.length }}</b><small>{{ creditTotal(v) | currency:'ZAR':'R':'1.0-0' }} credited</small> } @else { <b class="muted">None</b> }
+            @if (v.credits.length) { <b>{{ v.credits.length }}</b><small>{{ creditTotal(v) | zar }} credited</small> } @else { <b class="muted">None</b> }
           </div>
         </div>
 
@@ -108,7 +109,7 @@ export interface InvoiceDetail {
           @if (v.credits.length) {
             <section>
               <h4><mat-icon>undo</mat-icon> Credit notes against this invoice</h4>
-              <ul class="credits">@for (c of v.credits; track c.number) { <li><span class="mono"><b>{{ c.number }}</b></span><span>{{ c.date | date:'dd MMM yyyy' }}</span><span class="mono">{{ c.value | currency:'ZAR':'R':'1.2-2' }}</span></li> }</ul>
+              <ul class="credits">@for (c of v.credits; track c.number) { <li><span class="mono"><b>{{ c.number }}</b></span><span>{{ c.date | date:'dd MMM yyyy' }}</span><span class="mono">{{ c.value | zar:2 }}</span></li> }</ul>
             </section>
           }
         </div>

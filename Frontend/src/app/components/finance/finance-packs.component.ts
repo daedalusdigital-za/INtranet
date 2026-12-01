@@ -19,6 +19,7 @@ import { PackBatchDialogComponent } from './pack-batch-dialog.component';
 import { InvoiceDetailDialogComponent } from './invoice-detail-dialog.component';
 import { PackPreviewDialogComponent } from './pack-preview-dialog.component';
 import { PackEditDialogComponent } from './pack-edit-dialog.component';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 interface PackContents { deliveryNote: boolean; taxInvoice: boolean; orderConfirmation: boolean; orderEmail: boolean; orderForm: boolean; }
 interface Pack {
@@ -44,7 +45,7 @@ interface Summary {
 @Component({
   selector: 'app-finance-packs',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule, MatPaginatorModule, MatDialogModule, MatMenuModule],
+  imports: [ZarPipe, CommonModule, FormsModule, RouterModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule, MatPaginatorModule, MatDialogModule, MatMenuModule],
   template: `
   <!-- Company tiles -->
   <div class="pk-companies">
@@ -131,7 +132,7 @@ interface Summary {
               </td>
               <td><div class="pk-cust"><b>{{ p.customerName || '—' }}</b><small class="mono">{{ p.customerNumber || '' }}</small></div></td>
               <td><div class="pk-cust"><span class="mono">{{ p.orderNumber || '—' }}</span>@if (p.confirmationNumber) { <small class="mono">{{ p.confirmationNumber }}</small> }</div></td>
-              <td class="num">{{ p.invoiceTotal != null ? ('R ' + (p.invoiceTotal | number:'1.2-2')) : '—' }}</td>
+              <td class="num">{{ p.invoiceTotal != null ? ((p.invoiceTotal | zar:2)) : '—' }}</td>
               <td>
                 <div class="pk-contents" [class.complete]="p.status === 'Complete'">
                   <mat-icon [class.on]="p.contents.deliveryNote" matTooltip="Delivery note">local_shipping</mat-icon>

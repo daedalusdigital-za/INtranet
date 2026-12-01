@@ -11,6 +11,7 @@ import { KpiItem, KpiStripComponent } from '../../../ui/kpi-strip/kpi-strip.comp
 import { EmptyStateComponent } from '../../../ui/empty-state/empty-state.component';
 import { SkeletonRowsComponent } from '../../../ui/skeleton-rows/skeleton-rows.component';
 import { DataTableComponent, TableColumn, formatMoney } from '../../../ui/data-table/data-table.component';
+import { ZarPipe } from '../../../ui/zar.pipe';
 
 interface CreditorsSummary {
   totalPayable: number;
@@ -32,7 +33,7 @@ interface BreakdownResp { total: number; groups: BreakdownGroup[]; }
 @Component({
   selector: 'app-creditors',
   standalone: true,
-  imports: [CommonModule, MatIconModule, MatButtonModule, NavbarComponent, PageHeaderComponent, KpiStripComponent, EmptyStateComponent, SkeletonRowsComponent, DataTableComponent],
+  imports: [ZarPipe, CommonModule, MatIconModule, MatButtonModule, NavbarComponent, PageHeaderComponent, KpiStripComponent, EmptyStateComponent, SkeletonRowsComponent, DataTableComponent],
   template: `
     <app-navbar></app-navbar>
     <main class="cr-container">
@@ -52,7 +53,7 @@ interface BreakdownResp { total: number; groups: BreakdownGroup[]; }
             <section class="cr-card">
               <div class="cr-section-head">
                 <h2><mat-icon>business</mat-icon> Unpaid by company</h2>
-                <span class="cr-section-total">{{ byCompany()?.total | currency:'ZAR':'symbol':'1.0-0' }}</span>
+                <span class="cr-section-total">{{ byCompany()?.total | zar }}</span>
               </div>
               @if ((byCompany()?.groups?.length ?? 0) === 0) {
                 <app-empty-state compact icon="check_circle" title="No unpaid invoices"></app-empty-state>
@@ -61,7 +62,7 @@ interface BreakdownResp { total: number; groups: BreakdownGroup[]; }
                   <div class="cr-break-row">
                     <span class="cr-break-name">{{ g.company }}</span>
                     <span class="cr-break-meta">{{ g.count }} invoice(s)</span>
-                    <span class="cr-break-amt">{{ g.amount | currency:'ZAR':'symbol':'1.2-2' }}</span>
+                    <span class="cr-break-amt">{{ g.amount | zar:2 }}</span>
                   </div>
                 }
               }
@@ -70,7 +71,7 @@ interface BreakdownResp { total: number; groups: BreakdownGroup[]; }
             <section class="cr-card">
               <div class="cr-section-head">
                 <h2><mat-icon>apartment</mat-icon> Unpaid by department</h2>
-                <span class="cr-section-total">{{ byDepartment()?.total | currency:'ZAR':'symbol':'1.0-0' }}</span>
+                <span class="cr-section-total">{{ byDepartment()?.total | zar }}</span>
               </div>
               @if ((byDepartment()?.groups?.length ?? 0) === 0) {
                 <app-empty-state compact icon="check_circle" title="No unpaid invoices"></app-empty-state>
@@ -79,7 +80,7 @@ interface BreakdownResp { total: number; groups: BreakdownGroup[]; }
                   <div class="cr-break-row">
                     <span class="cr-break-name">{{ g.department }}</span>
                     <span class="cr-break-meta">{{ g.count }} invoice(s)</span>
-                    <span class="cr-break-amt">{{ g.amount | currency:'ZAR':'symbol':'1.2-2' }}</span>
+                    <span class="cr-break-amt">{{ g.amount | zar:2 }}</span>
                   </div>
                 }
               }
@@ -90,7 +91,7 @@ interface BreakdownResp { total: number; groups: BreakdownGroup[]; }
           <section class="cr-requisitions">
             <div class="cr-section-head">
               <h2><mat-icon>local_shipping</mat-icon> Logistics requisitions</h2>
-              <span class="cr-section-total">{{ requisitionsTotal() | currency:'ZAR':'symbol':'1.2-2' }}</span>
+              <span class="cr-section-total">{{ requisitionsTotal() | zar:2 }}</span>
             </div>
             <app-data-table tableId="finance-creditors-requisitions" itemName="requisitions" caption="Logistics requisitions"
                             [rows]="requisitions()" [columns]="columns" [rowKey]="rowKey"

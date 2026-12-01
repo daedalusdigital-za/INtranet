@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -21,6 +22,7 @@ import { companyWideLogo, companyMonogram, companyHue } from '../../core/company
 import { ToastService } from '../../ui/toast.service';
 import { Observable } from 'rxjs';
 import { CreditorPacksService, CreditorMeta, BatchRow, BatchDetail, BatchItem, BatchDoc, ItemInput, CreditorAlert, RequiredDoc, CheckFinding, SupplierHit, BooksInvoiceHit, GeneratedSchedule, BatchApprovers, InboxRow, QueryRow, RequisitionFormInput, COMPLIANCE_KINDS, complianceKindsLabel, packSuppliersLabel } from '../../services/creditor-packs.service';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 type View = 'board' | 'batch';
 interface NextStep { icon: string; tone: 'info' | 'warn' | 'ok' | 'bad' | 'muted'; title: string; body: string; }
@@ -35,7 +37,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
 @Component({
   selector: 'app-finance-creditors',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule, MatProgressBarModule, MatCheckboxModule, SecureSrcDirective, PaymentHistoryComponent],
+  imports: [ZarPipe, CommonModule, FormsModule, RouterLink, MatIconModule, MatButtonModule, MatMenuModule, MatTooltipModule, MatProgressSpinnerModule, MatProgressBarModule, MatCheckboxModule, SecureSrcDirective, PaymentHistoryComponent],
   template: `
   @if (!meta()) {
     <div class="cr-state"><mat-spinner diameter="36"></mat-spinner><p>Opening creditors…</p></div>
@@ -43,53 +45,6 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
 
   <!-- ═══════════════════════ BOARD ═══════════════════════ -->
   @if (view() === 'board') {
-
-    <div class="cr-title">
-      <h2>Payment packs</h2>
-      <button mat-icon-button class="help" (click)="explain()" matTooltip="How a payment pack moves" aria-label="How a payment pack moves"><mat-icon>help_outline</mat-icon></button>
-    </div>
-
-    @if (inbox().length) {
-      <section class="cr-inbox" aria-label="Packs waiting for you">
-        <header>
-          <mat-icon>draw</mat-icon>
-          <div class="txt"><h3>{{ inbox().length }} pack{{ inbox().length === 1 ? '' : 's' }} waiting for you</h3><p>{{ inboxDirector().length ? inboxDirector().length + ' to sign as director' : '' }}{{ inboxDirector().length && inboxAccountant().length ? ' · ' : '' }}{{ inboxAccountant().length ? inboxAccountant().length + ' to approve as accountant' : '' }} · R {{ inboxTotal() | number:'1.2-2' }} in total</p></div>
-        </header>
-        <div class="cr-inbox-list">
-          @for (r of inbox(); track r.id) {
-            <button type="button" class="cr-inbox-row" [class.blocked]="r.blocked" (click)="open(r.id)">
-              <ng-container *ngTemplateOutlet="coMark; context: { $implicit: r.companyCode }"></ng-container>
-              <span class="who">
-                <b>{{ supLabel(r.suppliers) }} <span [class]="'badge ' + badge(r.status)">{{ r.role === 'director' ? 'Sign' : 'Approve' }}</span></b>
-                <small><span class="bn">{{ r.batchNumber }}</span> · {{ r.companyName }} · {{ r.paymentTypeTitle }}@if (r.complianceKinds?.length) { ({{ kindsLabel(r.complianceKinds) }}) } · {{ r.items }} payment{{ r.items === 1 ? '' : 's' }}@if (r.role === 'director' && r.pendingItems) { · <em>{{ r.pendingItems }} still to decide</em> }</small>
-                <small>Prepared by {{ r.preparedByName }}@if (r.accountantName) { · approved by {{ r.accountantName }} }@if (r.waitingSince) { · waiting {{ ago(r.waitingSince) }} }</small>
-                @if (r.blocked) { <small class="bad"><mat-icon>block</mat-icon> {{ r.blocked }}</small> }
-                @else if (r.accountantComment) { <small class="note">“{{ r.accountantComment }}”</small> }
-              </span>
-              <span class="amt">R {{ r.totalAmount | number:'1.2-2' }}</span>
-              <mat-icon class="go">chevron_right</mat-icon>
-            </button>
-          }
-        </div>
-      </section>
-    }
-
-    @if (alerts().length) {
-      <div class="cr-alerts">
-        <mat-icon>gpp_maybe</mat-icon>
-        <div class="txt"><strong>{{ alerts().length }} thing{{ alerts().length === 1 ? '' : 's' }} worth a second look</strong> — new bank details, old bank letters, possible duplicates, prepayments still open.</div>
-        <button mat-button (click)="showAlerts.set(!showAlerts())">{{ showAlerts() ? 'Hide' : 'Show' }}</button>
-      </div>
-      @if (showAlerts()) {
-        <div class="cr-alert-list">
-          @for (a of alerts(); track $index) {
-            <button class="cr-alert" [class.fail]="a.severity === 'FAIL'" (click)="open(a.batchId)">
-              <span class="b">{{ a.batchNumber }} · {{ a.companyCode }}</span><span class="t">{{ a.title }}</span><span class="d">{{ a.detail }}</span>
-            </button>
-          }
-        </div>
-      }
-    }
 
     <div class="cr-toolbar">
       <div class="cr-seg">
@@ -109,9 +64,56 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
         @for (p of meta()!.paymentTypes; track p.key) { <option [value]="p.key">{{ p.title }}</option> }
       </select>
       <button aria-label="Refresh" mat-icon-button (click)="loadBoard()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
+      <button mat-icon-button (click)="explain()" matTooltip="How a payment pack moves" aria-label="How a payment pack moves"><mat-icon>help_outline</mat-icon></button>
       @if (meta()!.me.isAdmin) { <a mat-stroked-button routerLink="/settings/payment-approvers" matTooltip="Companies & approvers are managed in Settings"><mat-icon>approval</mat-icon> Approvers</a> }
       @if (meta()!.me.clerk) { <button mat-flat-button color="primary" (click)="newOpen.set(true)"><mat-icon>add</mat-icon> New batch</button> }
     </div>
+
+    @if (alerts().length) {
+      <div class="cr-alerts">
+        <mat-icon>gpp_maybe</mat-icon>
+        <div class="txt"><strong>{{ alerts().length }} thing{{ alerts().length === 1 ? '' : 's' }} worth a second look</strong> — new bank details, old bank letters, possible duplicates, prepayments still open.</div>
+        <button mat-button (click)="showAlerts.set(!showAlerts())">{{ showAlerts() ? 'Hide' : 'Show' }}</button>
+      </div>
+      @if (showAlerts()) {
+        <div class="cr-alert-list">
+          @for (a of alerts(); track $index) {
+            <button class="cr-alert" [class.fail]="a.severity === 'FAIL'" (click)="open(a.batchId)">
+              <span class="b">{{ a.batchNumber }} · {{ a.companyCode }}</span><span class="t">{{ a.title }}</span><span class="d">{{ a.detail }}</span>
+            </button>
+          }
+        </div>
+      }
+    }
+
+    @if (inbox().length) {
+      <!-- Waiting for you: one compact row per pack (it was a tall card per pack, 4–5 to a screen) -->
+      <section class="cr-inbox" aria-label="Packs waiting for you">
+        <header>
+          <mat-icon>draw</mat-icon>
+          <h3>{{ inbox().length }} pack{{ inbox().length === 1 ? '' : 's' }} waiting for you</h3>
+          <span class="sub">{{ inboxDirector().length ? inboxDirector().length + ' to sign' : '' }}{{ inboxDirector().length && inboxAccountant().length ? ' · ' : '' }}{{ inboxAccountant().length ? inboxAccountant().length + ' to approve' : '' }} · {{ inboxTotal() | zar:2 }}</span>
+        </header>
+        <table class="cr-inbox-table">
+          <thead><tr><th>Co.</th><th>Supplier</th><th>Type</th><th class="num">Amount</th><th>Waiting</th><th>Your step</th></tr></thead>
+          <tbody>
+            @for (r of inbox(); track r.id) {
+              <tr tabindex="0" [class.blocked]="r.blocked" (click)="open(r.id)" (keydown.enter)="open(r.id)"
+                  [attr.title]="'Prepared by ' + r.preparedByName + (r.accountantName ? ' · approved by ' + r.accountantName : '') + ' · ' + r.batchNumber">
+                <td><span class="co-tag" [style.--hue]="hue(r.companyCode)" [attr.title]="r.companyName">{{ r.companyCode }}</span></td>
+                <td class="sup"><b>{{ supLabel(r.suppliers) }}</b>
+                  @if (r.blocked) { <small class="bad"><mat-icon>block</mat-icon>{{ r.blocked }}</small> }
+                  @else if (r.accountantComment) { <small class="note">“{{ r.accountantComment }}”</small> }</td>
+                <td class="ty">{{ r.paymentTypeTitle }}@if (r.complianceKinds?.length) { ({{ kindsLabel(r.complianceKinds) }}) } · {{ r.items }} pmt{{ r.items === 1 ? '' : 's' }}@if (r.role === 'director' && r.pendingItems) { · <em>{{ r.pendingItems }} to decide</em> }</td>
+                <td class="num">{{ r.totalAmount | zar:2 }}</td>
+                <td class="wait">{{ r.waitingSince ? ago(r.waitingSince) : '—' }}</td>
+                <td><span class="step">{{ r.role === 'director' ? 'Sign' : 'Approve' }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
 
     @if (newOpen()) {
       <div class="cr-card cr-new">
@@ -167,7 +169,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                 <b>{{ q.supplierName }}</b>
                 <small>{{ q.companyName }} · <a href="" (click)="$event.preventDefault(); open(q.batchId)">{{ q.batchNumber }}</a>@if (q.invoiceNumbers) { · inv {{ q.invoiceNumbers }} }@if (q.fromBatch) { · split from {{ q.fromBatch }} }</small>
               </div>
-              <span class="amt">R {{ q.amount | number:'1.2-2' }}</span>
+              <span class="amt">{{ q.amount | zar:2 }}</span>
               <span [class]="'qstate ' + q.state">{{ q.state === 'Open' ? 'Needs an answer' : q.state === 'Answered' ? 'Answered' : 'With the director' }}</span>
             </header>
             <div class="qa q"><mat-icon>help</mat-icon><div><small>{{ q.askedBy || 'Director' }}@if (q.askedAt) { · {{ q.askedAt | date:'d MMM HH:mm' }} }</small><p>{{ q.question }}</p></div></div>
@@ -199,7 +201,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
           </span>
           <span class="nm">{{ g.name }}</span>
           <span class="stat"><b>{{ g.open }}</b> open batch{{ g.open === 1 ? '' : 'es' }}@if (g.back) { <em>· {{ g.back }} sent back</em> }</span>
-          <span class="amt">R {{ g.openAmount | number:'1.2-2' }}</span>
+          <span class="amt">{{ g.openAmount | zar:2 }}</span>
           <span class="foot">{{ g.code }} · {{ g.rows.length }} total <mat-icon>chevron_right</mat-icon></span>
         </button>
       }
@@ -226,9 +228,9 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
       </div>
       <div class="sum">
         @if (b.approvedAmount && b.approvedAmount !== b.totalAmount) {
-          <span class="l">Approved to pay</span><span class="v">R {{ b.approvedAmount | number:'1.2-2' }}</span><span class="l">of R {{ b.totalAmount | number:'1.2-2' }} requested</span>
+          <span class="l">Approved to pay</span><span class="v">{{ b.approvedAmount | zar:2 }}</span><span class="l">of {{ b.totalAmount | zar:2 }} requested</span>
         } @else {
-          <span class="l">Total</span><span class="v">R {{ b.totalAmount | number:'1.2-2' }}</span>
+          <span class="l">Total</span><span class="v">{{ b.totalAmount | zar:2 }}</span>
         }
       </div>
     </div>
@@ -245,6 +247,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
       <div [class]="'cr-next tone-' + ns.tone">
         <mat-icon class="big">{{ ns.icon }}</mat-icon>
         <div class="txt"><h3>{{ ns.title }}</h3><p>{{ ns.body }}</p></div>
+        <!-- One main action, one secondary, the rest under More (review: 8 buttons in two rows, two of them solid). -->
         <div class="btns">
           @if (b.can.reopen) { <button mat-flat-button color="primary" (click)="setStatus('Draft')"><mat-icon>edit</mat-icon> Reopen & fix</button> }
           @if (b.can.edit) { <button mat-flat-button color="primary" [disabled]="!b.can.submit || busy()" (click)="openSend('submit')"><mat-icon>send</mat-icon> Submit to accountant</button> }
@@ -252,22 +255,30 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
             <button mat-flat-button color="primary" (click)="openSend('approve')" [disabled]="busy() || accSendBackCount(b) === accLiveCount(b)" [matTooltip]="accSendBackCount(b) === accLiveCount(b) ? 'Every payment is marked Send back — use Send back for the whole pack' : ''"><mat-icon>task_alt</mat-icon> @if (accSendBackCount(b)) { Approve {{ accLiveCount(b) - accSendBackCount(b) }} &amp; send back {{ accSendBackCount(b) }} } @else { Approve &amp; send to director }</button>
             <button mat-stroked-button (click)="accountant('query')" [disabled]="busy()"><mat-icon>reply</mat-icon> Send back</button>
           }
-          @if (b.can.reassign) { <button mat-flat-button color="primary" (click)="openSend('reassign')" [disabled]="busy()" matTooltip="The accountant you picked isn't available? Send the pack to another accountant — no need to resubmit or sign again"><mat-icon>swap_horiz</mat-icon> Change accountant</button> }
-          @if (b.can.recall) { <button mat-stroked-button (click)="recall()" [disabled]="busy()" matTooltip="Pull the pack back to draft to make changes, then submit it again"><mat-icon>undo</mat-icon> Recall to draft</button> }
           @if (b.can.direct) {
-            <button mat-stroked-button (click)="previewPack()" matTooltip="Read the whole pack — schedule, recons, invoices — before deciding"><mat-icon>menu_book</mat-icon> Review the pack</button>
-            @if (pendingCount(b) > 0) { <button mat-stroked-button (click)="decideAll('Approved')" [disabled]="busy()"><mat-icon>done_all</mat-icon> Approve all {{ pendingCount(b) }} pending</button> }
             <button mat-flat-button color="primary" [disabled]="!b.can.sign || busy()" (click)="openSign()" [matTooltip]="pendingCount(b) > 0 ? 'Decide on every payment first' : ''"><mat-icon>draw</mat-icon> Sign batch</button>
+            @if (pendingCount(b) > 0) { <button mat-stroked-button (click)="decideAll('Approved')" [disabled]="busy()"><mat-icon>done_all</mat-icon> Approve all {{ pendingCount(b) }} pending</button> }
+            @else { <button mat-stroked-button (click)="previewPack()"><mat-icon>menu_book</mat-icon> Review the pack</button> }
           }
-          @if (b.can.bankFile) { <button mat-stroked-button (click)="bankFile()"><mat-icon>download</mat-icon> Download bank file</button> }
-          @if (b.items.length) { <button mat-stroked-button (click)="printSchedule()" [disabled]="busy()" matTooltip="Printable A4 landscape list of every payment with bank details, amounts and signature lines"><mat-icon>print</mat-icon> Print schedule</button> }
-          @if (b.items.length && b.status !== 'Draft') { <button mat-stroked-button (click)="printApprovalSheet()" [disabled]="busy()" matTooltip="Only the payment pack approval sheet (schedule + signatures so far), without the documents — opens to print or download"><mat-icon>fact_check</mat-icon> Print approval sheet</button> }
-          @if (b.lockedAt) { <button mat-stroked-button (click)="downloadSignedPack()" matTooltip="Approval sheet + every PDF in the pack, each stamped with the three signatures"><mat-icon>workspace_premium</mat-icon> Signed pack (PDF)</button> }
-          @if (b.can.markLoaded) { <button mat-flat-button color="primary" (click)="setStatus('LoadedOnBank')"><mat-icon>account_balance</mat-icon> Loaded on bank</button> }
+          @if (!b.can.accountant && !b.can.direct && b.can.recall) { <button mat-stroked-button (click)="recall()" [disabled]="busy()" matTooltip="Pull the pack back to draft to make changes, then submit it again"><mat-icon>undo</mat-icon> Recall to draft</button> }
+          @if (b.can.markLoaded) {
+            <button mat-flat-button color="primary" (click)="setStatus('LoadedOnBank')"><mat-icon>account_balance</mat-icon> Loaded on bank</button>
+            @if (b.can.bankFile) { <button mat-stroked-button (click)="bankFile()"><mat-icon>download</mat-icon> Download bank file</button> }
+          }
           @if (b.can.markPaid) { <button mat-flat-button color="primary" (click)="setStatus('Paid')"><mat-icon>price_check</mat-icon> Mark as paid</button> }
           @if (b.can.close) { <button mat-flat-button color="primary" (click)="setStatus('Closed')" [disabled]="missingPop(b) > 0 || openPrepayCount(b) > 0"><mat-icon>inventory</mat-icon> Close batch</button> }
-          @if (b.can.rerunChecks && b.items.length && b.status !== 'Closed') { <button mat-button (click)="rerun()" [disabled]="busy()"><mat-icon>rule</mat-icon> Re-run checks</button> }
-          @if (b.can.delete) { <button mat-button color="warn" (click)="deleteBatch()" [matTooltip]="b.status === 'Draft' ? 'Remove this draft' : 'Remove this pack — it has not been signed or paid'"><mat-icon>delete</mat-icon> {{ b.status === 'Draft' ? 'Delete draft' : 'Delete pack' }}</button> }
+          <button mat-stroked-button [matMenuTriggerFor]="packMore" aria-label="More actions for this pack"><mat-icon>more_horiz</mat-icon> More</button>
+          <mat-menu #packMore="matMenu" xPosition="before">
+            @if (b.can.direct && pendingCount(b) > 0) { <button mat-menu-item (click)="previewPack()"><mat-icon>menu_book</mat-icon> Review the pack</button> }
+            @if (b.can.reassign) { <button mat-menu-item (click)="openSend('reassign')" [disabled]="busy()"><mat-icon>swap_horiz</mat-icon> Change accountant</button> }
+            @if (b.can.recall && (b.can.accountant || b.can.direct)) { <button mat-menu-item (click)="recall()" [disabled]="busy()"><mat-icon>undo</mat-icon> Recall to draft</button> }
+            @if (b.can.bankFile && !b.can.markLoaded) { <button mat-menu-item (click)="bankFile()"><mat-icon>download</mat-icon> Download bank file</button> }
+            @if (b.items.length) { <button mat-menu-item (click)="printSchedule()" [disabled]="busy()"><mat-icon>print</mat-icon> Print schedule</button> }
+            @if (b.items.length && b.status !== 'Draft') { <button mat-menu-item (click)="printApprovalSheet()" [disabled]="busy()"><mat-icon>fact_check</mat-icon> Print approval sheet</button> }
+            @if (b.lockedAt) { <button mat-menu-item (click)="downloadSignedPack()"><mat-icon>workspace_premium</mat-icon> Signed pack (PDF)</button> }
+            @if (b.can.rerunChecks && b.items.length && b.status !== 'Closed') { <button mat-menu-item (click)="rerun()" [disabled]="busy()"><mat-icon>rule</mat-icon> Re-run checks</button> }
+            @if (b.can.delete) { <button mat-menu-item class="danger-item" (click)="deleteBatch()"><mat-icon>delete</mat-icon> {{ b.status === 'Draft' ? 'Delete draft' : 'Delete pack' }}</button> }
+          </mat-menu>
         </div>
       </div>
     }
@@ -320,7 +331,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
       <div class="cr-card cr-sign">
         <h3><mat-icon>draw</mat-icon> Sign this batch</h3>
         <ul class="facts">
-          <li><mat-icon>business</mat-icon><span>{{ b.companyName }} pays <strong>R {{ b.approvedAmount | number:'1.2-2' }}</strong> across <strong>{{ approvedCount(b) }}</strong> approved payment{{ approvedCount(b) === 1 ? '' : 's' }}@if (queriedCount(b)) { · <span class="warn">{{ queriedCount(b) }} queried → pack goes back to the preparer</span> }@if (rejectedCount(b)) { · <span class="bad">{{ rejectedCount(b) }} rejected</span> }</span></li>
+          <li><mat-icon>business</mat-icon><span>{{ b.companyName }} pays <strong>{{ b.approvedAmount | zar:2 }}</strong> across <strong>{{ approvedCount(b) }}</strong> approved payment{{ approvedCount(b) === 1 ? '' : 's' }}@if (queriedCount(b)) { · <span class="warn">{{ queriedCount(b) }} queried → pack goes back to the preparer</span> }@if (rejectedCount(b)) { · <span class="bad">{{ rejectedCount(b) }} rejected</span> }</span></li>
           <li><mat-icon>fact_check</mat-icon><span>Accountant <strong>{{ b.accountantName }}</strong> approved on {{ b.accountantApprovedAt | date:'dd MMM HH:mm' }}</span></li>
           <li><mat-icon>lock</mat-icon><span>After signing, the pack and its documents are locked and the bank file becomes available.</span></li>
         </ul>
@@ -483,7 +494,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                   <span class="chip ok"><mat-icon>picture_as_pdf</mat-icon> {{ pendingInvoiceFile.name }} @if (readInfo()) { · {{ readInfo() }} }</span>
                   <button aria-label="Remove" mat-icon-button (click)="clearInvoice()" matTooltip="Remove"><mat-icon>close</mat-icon></button>
                 } @else if (pendingLink) {
-                  <span class="chip ok"><mat-icon>link</mat-icon> Books #{{ pendingLink.id }} · {{ pendingLink.supplierName }} · {{ pendingLink.invoiceNumber || 'no number' }} · R {{ pendingLink.total | number:'1.2-2' }}</span>
+                  <span class="chip ok"><mat-icon>link</mat-icon> Books #{{ pendingLink.id }} · {{ pendingLink.supplierName }} · {{ pendingLink.invoiceNumber || 'no number' }} · {{ pendingLink.total | zar:2 }}</span>
                   <button aria-label="Unlink" mat-icon-button (click)="clearInvoice()" matTooltip="Unlink"><mat-icon>close</mat-icon></button>
                 }
                 <input #invFileInput type="file" accept="application/pdf" hidden (change)="invoiceChosen($event)">
@@ -519,7 +530,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                     @for (h of pickerHits(); track h.id) {
                       <li [class.dis]="h.alreadyLinked" (click)="!h.alreadyLinked && pickBooks(h)">
                         <strong>{{ h.supplierName }}</strong> <span class="ref">{{ h.invoiceNumber || '—' }}</span> <span class="muted">{{ h.invoiceDate | date:'d MMM yy' }} · {{ h.companyName }} · {{ h.status }}</span>
-                        <span class="amt">R {{ h.total | number:'1.2-2' }}</span>
+                        <span class="amt">{{ h.total | zar:2 }}</span>
                         @if (h.alreadyLinked) { <small>already in a pack</small> } @if (!h.hasPdf) { <small>no PDF</small> }
                       </li>
                     } @empty { <li class="none">{{ pickerQ.length < 2 ? 'Type to search…' : 'Nothing found.' }}</li> }
@@ -537,7 +548,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                       @for (s of supplierHits(); track s.name) {
                         <li (mousedown)="$event.preventDefault(); pickSupplier(s)">
                           <strong>{{ s.name }}</strong>
-                          <small>@if (s.vendorCode) { <span class="vc">{{ s.vendorCode }}</span> } @if (s.agingCompany) { <span class="vc co" [class.other]="s.agingCompany !== b.companyCode" [matTooltip]="s.agingCompany === b.companyCode ? 'On the creditors aging of this company' : 'On the creditors aging of ' + s.agingCompany">{{ s.agingCompany }} aging</span> } @if (s.vendorCode || s.agingCompany) { · } @if (s.agingBalance != null) { <span class="agb" [class.neg]="s.agingBalance < 0">owes R {{ s.agingBalance | number:'1.0-0' }}</span>@if (s.agingOverdue) { <em> ({{ s.agingOverdue | number:'1.0-0' }} overdue)</em> } · } @if (s.vatNumber) { VAT {{ s.vatNumber }} · } @if (s.bankName) { {{ s.bankName }} ···{{ (s.accountNumber || '').slice(-4) }} · } {{ s.payments }} payment{{ s.payments === 1 ? '' : 's' }}, {{ s.invoices }} invoice{{ s.invoices === 1 ? '' : 's' }}</small>
+                          <small>@if (s.vendorCode) { <span class="vc">{{ s.vendorCode }}</span> } @if (s.agingCompany) { <span class="vc co" [class.other]="s.agingCompany !== b.companyCode" [matTooltip]="s.agingCompany === b.companyCode ? 'On the creditors aging of this company' : 'On the creditors aging of ' + s.agingCompany">{{ s.agingCompany }} aging</span> } @if (s.vendorCode || s.agingCompany) { · } @if (s.agingBalance != null) { <span class="agb" [class.neg]="s.agingBalance < 0">owes {{ s.agingBalance | zar }}</span>@if (s.agingOverdue) { <em> ({{ s.agingOverdue | number:'1.0-0' }} overdue)</em> } · } @if (s.vatNumber) { VAT {{ s.vatNumber }} · } @if (s.bankName) { {{ s.bankName }} ···{{ (s.accountNumber || '').slice(-4) }} · } {{ s.payments }} payment{{ s.payments === 1 ? '' : 's' }}, {{ s.invoices }} invoice{{ s.invoices === 1 ? '' : 's' }}</small>
                         </li>
                       }
                       @if (itemDraft.supplierName?.trim() && !supExact()) {
@@ -621,13 +632,13 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                   <mat-icon>{{ filledCount(it.required) === it.required.length ? 'check_circle' : 'description' }}</mat-icon>
                   {{ filledCount(it.required) }}/{{ it.required.length }} docs
                 </span>
-                @if (findingsFor(it.id).length) { <span class="flag" [class.fail]="hasFail(it.id)" [matTooltip]="findingsFor(it.id).length + ' check(s) to look at'"><mat-icon>flag</mat-icon>{{ findingsFor(it.id).length }}</span> }
+                @if (findingsFor(it.id).length) { <span class="flag" [class.fail]="hasFail(it.id)" [matTooltip]="findingsFor(it.id).length + ' system check(s) to look at for this payment'"><mat-icon>flag</mat-icon>{{ findingsFor(it.id).length }} {{ hasFail(it.id) ? 'blocking' : 'to check' }}</span> }
                 @if (it.complianceTitle) { <span class="cmp" matTooltip="Compliance payment">Compliance · {{ it.complianceTitle }}</span> }
                 @if (it.isUrgent) { <span class="urg" matTooltip="Flagged urgent by the preparer"><mat-icon>priority_high</mat-icon> Urgent</span> }
                 @if (it.paymentMode === 'PayAndClear') { <span class="pre pac" matTooltip="Pay and clear the supplier account">pay &amp; clear</span> }
                 @if (it.prepaymentOpen && it.paidAt) { <span class="pre">awaiting invoice + GRV</span> }
                 @if (it.decisionStatus !== 'Pending') { <span [class]="'dec ' + it.decisionStatus.toLowerCase()">{{ it.decisionStatus === 'SentBack' ? 'Sent back' : it.decisionStatus }}</span> }
-                <span class="amt">R {{ it.amount | number:'1.2-2' }}</span>
+                <span class="amt">{{ it.amount | zar:2 }}</span>
                 @if (previewableDocs(it).length) { <button [attr.aria-label]="'Preview all — approval sheet + ' + (previewableDocs(it).length === 1 ? 'the document' : previewableDocs(it).length + ' documents') + ' for this payment'" mat-icon-button (click)="$event.stopPropagation(); previewItem(it)" [matTooltip]="'Preview all — approval sheet + ' + (previewableDocs(it).length === 1 ? 'the document' : previewableDocs(it).length + ' documents') + ' for this payment'"><mat-icon>visibility</mat-icon></button> }
                 @if (b.can.edit) {
                   <button aria-label="Edit" mat-icon-button (click)="$event.stopPropagation(); startItem(it)" matTooltip="Edit"><mat-icon>edit</mat-icon></button>
@@ -638,17 +649,19 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
               @if (b.can.accountant && it.decisionStatus !== 'SentBack') {
                 <div class="decide">
                   <span>Accountant:</span>
-                  <button mat-stroked-button [class.sel-ok]="it.accountantDecision === 'Approved'" (click)="accDecide(it, it.accountantDecision === 'Approved' ? 'Pending' : 'Approved')" matTooltip="Send this payment forward to the director"><mat-icon>thumb_up</mat-icon> Approve</button>
-                  <button mat-stroked-button [class.sel-bad]="it.accountantDecision === 'SentBack'" (click)="accDecide(it, it.accountantDecision === 'SentBack' ? 'Pending' : 'SentBack')" matTooltip="Send this one payment back to the preparer; the rest can still go to the director"><mat-icon>reply</mat-icon> Send back</button>
+                  <button mat-icon-button class="dbtn" [class.sel-ok]="it.accountantDecision === 'Approved'" [attr.aria-pressed]="it.accountantDecision === 'Approved'" (click)="accDecide(it, it.accountantDecision === 'Approved' ? 'Pending' : 'Approved')" matTooltip="Approve — send this payment forward to the director" aria-label="Approve this payment"><mat-icon>thumb_up</mat-icon></button>
+                  <button mat-icon-button class="dbtn" [class.sel-bad]="it.accountantDecision === 'SentBack'" [attr.aria-pressed]="it.accountantDecision === 'SentBack'" (click)="accDecide(it, it.accountantDecision === 'SentBack' ? 'Pending' : 'SentBack')" matTooltip="Send back — return this one payment to the preparer; the rest can still go to the director" aria-label="Send this payment back"><mat-icon>reply</mat-icon></button>
+                  <span class="dstate">{{ it.accountantDecision === 'Approved' ? 'Approved' : it.accountantDecision === 'SentBack' ? 'Sending back' : 'Not decided' }}</span>
                   @if (it.accountantDecisionComment) { <em>“{{ it.accountantDecisionComment }}”</em> }
                 </div>
               }
               @if (b.can.direct && it.decisionStatus !== 'SentBack') {
                 <div class="decide">
                   <span>Your decision:</span>
-                  <button mat-stroked-button [class.sel-ok]="it.decisionStatus === 'Approved'" (click)="decide(it, 'Approved')"><mat-icon>thumb_up</mat-icon> Approve</button>
-                  <button mat-stroked-button [class.sel-warn]="it.decisionStatus === 'Queried'" (click)="decide(it, 'Queried')"><mat-icon>help</mat-icon> Query</button>
-                  <button mat-stroked-button [class.sel-bad]="it.decisionStatus === 'Rejected'" (click)="decide(it, 'Rejected')"><mat-icon>thumb_down</mat-icon> Reject</button>
+                  <button mat-icon-button class="dbtn" [class.sel-ok]="it.decisionStatus === 'Approved'" [attr.aria-pressed]="it.decisionStatus === 'Approved'" (click)="decide(it, 'Approved')" matTooltip="Approve" aria-label="Approve this payment"><mat-icon>thumb_up</mat-icon></button>
+                  <button mat-icon-button class="dbtn" [class.sel-warn]="it.decisionStatus === 'Queried'" [attr.aria-pressed]="it.decisionStatus === 'Queried'" (click)="decide(it, 'Queried')" matTooltip="Query — ask the preparer a question" aria-label="Query this payment"><mat-icon>help</mat-icon></button>
+                  <button mat-icon-button class="dbtn" [class.sel-bad]="it.decisionStatus === 'Rejected'" [attr.aria-pressed]="it.decisionStatus === 'Rejected'" (click)="decide(it, 'Rejected')" matTooltip="Reject" aria-label="Reject this payment"><mat-icon>thumb_down</mat-icon></button>
+                  <span class="dstate">{{ it.decisionStatus === 'Pending' ? 'Not decided' : it.decisionStatus }}</span>
                   @if (it.decisionComment) { <em>“{{ it.decisionComment }}”</em> }
                 </div>
               } @else if (it.decisionStatus === 'SentBack') {
@@ -726,11 +739,11 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                         <td>{{ l.invoiceDate ? (l.invoiceDate | date:'dd MMM yyyy') : '—' }}</td>
                         <td class="ref">{{ l.documentNumber || '—' }}</td>
                         <td>{{ l.payableBy | date:'dd MMM yyyy' }}</td>
-                        <td class="num">R {{ l.amount | number:'1.2-2' }}</td>
+                        <td class="num">{{ l.amount | zar:2 }}</td>
                       </tr>
                     }
                   </tbody>
-                  <tfoot><tr><td colspan="5">Total</td><td class="num">R {{ s.head.total | number:'1.2-2' }}</td></tr></tfoot>
+                  <tfoot><tr><td colspan="5">Total</td><td class="num">{{ s.head.total | zar:2 }}</td></tr></tfoot>
                 </table>
               </div>
             } @else { <p class="empty">Add the first payment and the schedule appears here.</p> }
@@ -760,14 +773,22 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                 <small>{{ b.checks.fail }} blocking · {{ b.checks.review }} to review · {{ b.checks.pass }} passed</small>
               </div>
             </div>
-            <ul class="cr-findings">
-              @for (f of visibleFindings(b); track $index) {
-                <li [class]="f.severity.toLowerCase()" (click)="f.itemId && openItem.set(f.itemId)">
-                  <mat-icon>{{ f.severity === 'FAIL' ? 'cancel' : f.severity === 'REVIEW' ? 'error_outline' : 'check_circle' }}</mat-icon>
-                  <div><strong>{{ f.title }}</strong>@if (f.supplier) { <em>{{ f.supplier }}</em> }<span>{{ f.detail }}</span></div>
-                </li>
-              }
-            </ul>
+            <!-- Grouped by check, collapsed unless it blocks (it was one long scroll of identical cards) -->
+            @for (g of groupedFindings(b); track g.title) {
+              <details class="chk-group" [class]="'chk-group ' + g.severity.toLowerCase()" [open]="g.severity === 'FAIL'">
+                <summary>
+                  <mat-icon>{{ g.severity === 'FAIL' ? 'cancel' : g.severity === 'REVIEW' ? 'error_outline' : 'check_circle' }}</mat-icon>
+                  <span class="t">{{ g.title }}</span><span class="n">{{ g.items.length }}</span>
+                </summary>
+                <ul class="cr-findings">
+                  @for (f of g.items; track $index) {
+                    <li [class]="f.severity.toLowerCase()" (click)="f.itemId && openItem.set(f.itemId)">
+                      <div>@if (f.supplier) { <em>{{ f.supplier }}</em> }<span>{{ f.detail }}</span></div>
+                    </li>
+                  }
+                </ul>
+              </details>
+            }
             @if (b.checks.pass > 0) { <button mat-button class="link" (click)="showPassed.set(!showPassed())">{{ showPassed() ? 'Hide' : 'Show' }} {{ b.checks.pass }} passed</button> }
           }
         </section>
@@ -813,7 +834,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                 @for (d of ds; track d.id) {
                   <small class="file">
                     @if (d.isNotApplicable) { Not applicable — {{ d.naReason }} }
-                    @else { {{ d.originalFileName }} · {{ d.textMethod === 'sheet' ? (d.pageCount + ' sheet' + (d.pageCount === 1 ? '' : 's')) : (d.pageCount + ' page' + (d.pageCount === 1 ? '' : 's')) }}@if (d.documentDate) { · dated {{ d.documentDate | date:'dd MMM yyyy' }} }@if (d.extractedAmount) { · R {{ d.extractedAmount | number:'1.2-2' }} }@if (d.version > 1) { · v{{ d.version }} } }
+                    @else { {{ d.originalFileName }} · {{ d.textMethod === 'sheet' ? (d.pageCount + ' sheet' + (d.pageCount === 1 ? '' : 's')) : (d.pageCount + ' page' + (d.pageCount === 1 ? '' : 's')) }}@if (d.documentDate) { · dated {{ d.documentDate | date:'dd MMM yyyy' }} }@if (d.extractedAmount) { · {{ d.extractedAmount | zar:2 }} }@if (d.version > 1) { · v{{ d.version }} } }
                     @if (d.suggestedDocType && d.suggestedDocType !== d.docType && !d.isNotApplicable) { <span class="sugg">looked like {{ docTitle(d.suggestedDocType) }}</span> }
                     @if (d.versionReason) { <span class="sugg">replaced: {{ d.versionReason }}</span> }
                   </small>
@@ -908,16 +929,27 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
     .ac .ac-new { display: flex; align-items: center; gap: 10px; border-top: 1px dashed var(--color-line-strong); background: var(--color-surface-2); mat-icon { color: var(--color-primary); } span { display: flex; flex-direction: column; } }
     .cr-history { .lead { margin: 0 0 var(--space-3); color: var(--color-text-2); font-size: var(--text-sm); } }
 
-    .cr-inbox { margin-bottom: var(--space-3); border: 2px solid var(--color-primary); border-radius: var(--radius-md); background: var(--color-surface); overflow: hidden;
-      header { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); background: var(--color-primary-soft, color-mix(in srgb, var(--color-primary) 8%, transparent)); > mat-icon { color: var(--color-primary); font-size: 28px; width: 28px; height: 28px; } h3 { margin: 0; font-size: var(--text-lg); } p { margin: 2px 0 0; color: var(--color-text-3); font-size: var(--text-sm); } }
-      .cr-inbox-list { display: flex; flex-direction: column; }
-      .cr-inbox-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; text-align: left; padding: var(--space-3); background: none; border: 0; border-top: 1px solid var(--color-line); cursor: pointer; font: inherit; color: inherit; min-height: 64px;
-        &:hover { background: var(--color-surface-2); } &.blocked { opacity: .75; }
-        .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; b { display: flex; align-items: center; gap: var(--space-2); } small { color: var(--color-text-3); font-size: var(--text-sm); em { color: var(--color-warn); font-style: normal; font-weight: 600; } } .bad { color: var(--color-danger); display: flex; align-items: center; gap: 4px; mat-icon { font-size: 16px; width: 16px; height: 16px; } } .note { font-style: italic; } }
-        .amt { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: var(--text-lg); } .go { color: var(--color-text-3); } }
-      @media (max-width: 640px) { .cr-inbox-row { flex-wrap: wrap; .amt { width: 100%; order: 3; } .go { display: none; } } } }
-    .cr-seg button.attn:not(.on) { border-color: var(--color-warn); }
-    .cr-seg button.attn b { background: var(--color-warn); color: var(--color-on-warn, #fff); }
+    .cr-inbox { margin-bottom: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); overflow: hidden;
+      header { display: flex; align-items: center; gap: var(--space-2); padding: 10px var(--space-3); border-bottom: 1px solid var(--color-line);
+        > mat-icon { color: var(--color-primary); } h3 { margin: 0; font-size: var(--text-md); } .sub { color: var(--color-text-3); font-size: var(--text-sm); } } }
+    /* Compact pack table: supplier · company · type · amount · waiting · step, ~15+ rows on a laptop screen. */
+    .cr-inbox-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm);
+      th { text-align: left; font-weight: 600; color: var(--color-text-3); padding: 6px 10px; border-bottom: 1px solid var(--color-line); white-space: nowrap; }
+      td { padding: 6px 10px; border-bottom: 1px solid var(--color-line); vertical-align: middle; }
+      tbody tr { cursor: pointer; &:hover, &:focus-visible { background: var(--color-surface-2); outline: none; } &.blocked { opacity: .8; } }
+      tbody tr:last-child td { border-bottom: 0; }
+      .num { text-align: right; white-space: nowrap; font-weight: 600; }
+      .sup { min-width: 180px; b { font-weight: 600; } small { display: flex; align-items: center; gap: 4px; color: var(--color-text-3); }
+        small.bad { color: var(--color-danger); mat-icon { font-size: 16px; width: 16px; height: 16px; } } }
+      .ty, .wait { color: var(--color-text-2); em { font-style: normal; font-weight: 600; color: var(--color-text); } }
+      .wait { white-space: nowrap; }
+      .step { display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--color-primary-soft); color: var(--color-primary); font-weight: 600; }
+      @media (max-width: 760px) { .ty, th:nth-child(3) { display: none; } } }
+    /* Company code tag: reads faster than a tiny logo. Hue is per company. */
+    .co-tag { display: inline-block; min-width: 40px; padding: 1px 6px; border-radius: 6px; text-align: center; font-weight: 700; font-size: var(--text-xs); letter-spacing: .04em;
+      color: hsl(var(--hue, 220) 45% 30%); background: hsl(var(--hue, 220) 60% 92%); }
+    .cr-seg button.attn:not(.on) { border-color: var(--color-primary); }
+    .cr-seg button.attn b { background: var(--color-primary); color: var(--color-on-primary); }
     .cr-queries { display: flex; flex-direction: column; gap: var(--space-3); .lead { margin: 0; color: var(--color-text-3); font-size: var(--text-sm); } }
     .cq { border: 1px solid var(--color-warn); border-left-width: 4px; border-radius: var(--radius-md); background: var(--color-surface); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2);
       &.done { border-color: var(--color-line); border-left-color: var(--color-info); }
@@ -931,7 +963,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
     .itrej { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin: 0 12px 10px 40px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--color-danger-soft); border: 1px solid var(--color-danger); color: var(--color-danger); font-size: var(--text-sm);
       > mat-icon { font-size: 18px; width: 18px; height: 18px; } .t { flex: 1; min-width: 180px; display: flex; flex-direction: column; span { color: var(--color-text); } } .re { font-size: var(--text-xs); font-weight: 600; } }
     .itq { display: flex; flex-direction: column; gap: 6px; padding: 0 12px 10px 40px; }
-    .cr-alerts { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); margin-bottom: var(--space-2); background: var(--color-warn-soft); border: 1px solid var(--color-warn); border-radius: var(--radius-md); mat-icon { color: var(--color-warn); } .txt { flex: 1; font-size: var(--text-sm); } }
+    .cr-alerts { display: flex; align-items: center; gap: var(--space-2); padding: 2px var(--space-3); font-size: var(--text-sm); margin-bottom: var(--space-2); background: var(--color-warn-soft); border: 1px solid var(--color-warn); border-radius: var(--radius-md); mat-icon { color: var(--color-warn); } .txt { flex: 1; font-size: var(--text-sm); } }
     .cr-alert-list { display: grid; gap: 4px; margin-bottom: var(--space-3); }
     .cr-alert { display: grid; grid-template-columns: 170px 1fr; gap: 2px 12px; text-align: left; font: inherit; padding: 8px 12px; background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-sm); cursor: pointer; font-size: var(--text-sm); .b { font-weight: 600; } .d { grid-column: 2; color: var(--color-text-2); font-size: var(--text-xs); } &.fail { border-color: var(--color-danger); } &:hover { border-color: var(--color-primary); } }
 
@@ -950,7 +982,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
       .mono { width: 100%; height: 100%; display: grid; place-items: center; font-weight: 800; font-size: var(--text-4xl); letter-spacing: .1em; color: hsl(var(--hue) 45% 32%); background: linear-gradient(135deg, hsl(var(--hue) 55% 94%), hsl(var(--hue) 45% 86%)); }
       .nm { font-weight: 700; font-size: var(--text-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .stat { font-size: var(--text-sm); color: var(--color-text-2); b { color: var(--color-primary); font-size: var(--text-lg); font-weight: 700; } em { color: var(--color-danger); font-style: normal; font-weight: 600; font-size: var(--text-xs); } }
-      .amt { font-family: var(--font-mono); font-weight: 700; font-size: var(--text-lg); white-space: nowrap; }
+      .amt { font-variant-numeric: tabular-nums; font-weight: 700; font-size: var(--text-lg); white-space: nowrap; }
       .foot { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--color-line); font-size: var(--text-xs); color: var(--color-text-3); mat-icon { font-size: 18px; width: 18px; height: 18px; } }
       &:hover { border-color: var(--color-primary); box-shadow: var(--shadow-md); transform: translateY(-2px); .foot { color: var(--color-primary); } }
       &.back { border-top: 3px solid var(--color-danger); } }
@@ -964,8 +996,9 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
       .tick { position: absolute; top: 6px; right: 6px; color: var(--color-primary); font-size: 18px; width: 18px; height: 18px; background: var(--color-surface); border-radius: 50%; }
       &:hover { border-color: var(--color-primary); } &.on { border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--color-primary-soft); background: var(--color-primary-soft); } }
     .cocell { display: flex; align-items: center; gap: 8px; }
-    .cr-seg { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 100%;
-      button { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: var(--text-md, 15px); font-weight: 600; min-height: 46px; padding: 0 16px; border: 1.5px solid var(--color-line-strong); border-radius: 999px; background: var(--color-surface); color: var(--color-text); cursor: pointer; box-shadow: 0 1px 2px rgba(15, 23, 42, .06); transition: background .12s, border-color .12s, box-shadow .12s, transform .12s;
+    /* Filters sit in one compact row above the list (they were two rows of large pills below it). */
+    .cr-seg { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 auto;
+      button { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: var(--text-sm); font-weight: 600; min-height: 32px; padding: 0 12px; border: 1.5px solid var(--color-line-strong); border-radius: 999px; background: var(--color-surface); color: var(--color-text); cursor: pointer; box-shadow: 0 1px 2px rgba(15, 23, 42, .06); transition: background .12s, border-color .12s, box-shadow .12s, transform .12s;
         b { min-width: 26px; text-align: center; font-size: var(--text-sm); font-weight: 700; background: var(--color-surface-3); color: var(--color-text); padding: 2px 8px; border-radius: 999px; }
         &:hover { border-color: var(--color-primary); color: var(--color-primary); transform: translateY(-1px); box-shadow: 0 3px 8px rgba(15, 23, 42, .10); }
         &:focus-visible { outline: 3px solid var(--color-primary-soft); outline-offset: 2px; }
@@ -991,7 +1024,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
         td { padding: 8px 12px; border-bottom: 1px solid var(--color-line); }
         tbody tr:last-child td { border-bottom: 0; } tr.rej td { text-decoration: line-through; color: var(--color-text-3); }
         tfoot td { font-weight: 700; border-top: 2px solid var(--color-line); border-bottom: 0; text-align: right; }
-        .num { text-align: right; font-family: var(--font-mono); white-space: nowrap; } .ref { font-family: var(--font-mono); } } }
+        .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } .ref { font-family: var(--font-mono); } } }
     .cr-empty { display: flex; gap: var(--space-3); align-items: center; padding: var(--space-4); background: var(--color-surface-2); border-radius: var(--radius-md); color: var(--color-text-2); font-size: var(--text-sm); mat-icon { font-size: 36px; width: 36px; height: 36px; color: var(--color-primary); } p { margin: 0; } }
 
     .cr-table-wrap { background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-lg); overflow: auto; }
@@ -999,7 +1032,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
       th { text-align: left; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-3); padding: 10px var(--space-3); background: var(--color-surface-2); border-bottom: 1px solid var(--color-line); }
       td { padding: 10px var(--space-3); border-bottom: 1px solid var(--color-line); font-size: var(--text-sm); vertical-align: top; }
       tbody tr { cursor: pointer; &:hover td { background: var(--color-surface-2); } }
-      .num { text-align: right; font-family: var(--font-mono); white-space: nowrap; } .who { color: var(--color-text-2); }
+      .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } .who { color: var(--color-text-2); }
       .reason { font-size: var(--text-xs); color: var(--color-danger); max-width: 320px; margin-top: 2px; &.warn { color: var(--color-warn); } }
       .actions { text-align: right; color: var(--color-text-3); } .ctr { text-align: center; }
       &.admin { tbody tr { cursor: default; } td { vertical-align: middle; } input, select { height: 34px; width: 100%; min-width: 140px; font-size: var(--text-sm); } input.code { width: 70px; min-width: 0; font-family: var(--font-mono); } input.act { margin-top: 4px; font-size: var(--text-xs); } } }
@@ -1008,14 +1041,18 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
 
     .cr-bhead { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3);
       .ttl { flex: 1; h2 { margin: 0; display: flex; align-items: center; gap: 10px; font-size: var(--text-xl); flex-wrap: wrap; .lock { color: var(--color-ok); } } p { margin: 4px 0 0; color: var(--color-text-2); font-size: var(--text-sm); } }
-      .sum { text-align: right; .l { display: block; font-size: var(--text-xs); color: var(--color-text-3); } .v { display: block; font-size: var(--text-2xl); font-weight: 700; font-family: var(--font-mono); } } }
-    .cr-steps { display: flex; list-style: none; margin: 0 0 var(--space-3); padding: 0; overflow: auto;
-      li { flex: 1; min-width: 90px; display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; padding: 4px 0; font-size: var(--text-xs); color: var(--color-text-3);
-        &::before { content: ''; position: absolute; top: 18px; left: 50%; right: -50%; height: 2px; background: var(--color-line); z-index: 0; } &:last-child::before { display: none; }
-        .dot { z-index: 1; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--color-surface-2); border: 2px solid var(--color-line); mat-icon { font-size: 16px; width: 16px; height: 16px; } }
-        &.done { color: var(--color-ok); .dot { background: var(--color-ok); border-color: var(--color-ok); color: var(--color-on-primary); } &::before { background: var(--color-ok); } }
-        &.now { color: var(--color-primary); font-weight: 700; .dot { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); box-shadow: 0 0 0 4px var(--color-primary-soft); } }
+      .sum { text-align: right; .l { display: block; font-size: var(--text-xs); color: var(--color-text-3); } .v { display: block; font-size: var(--text-2xl); font-weight: 700; font-variant-numeric: tabular-nums; } } }
+    /* Progress as one slim line: dot · label —— dot · label (it was 8 big icon circles). */
+    .cr-steps { display: flex; align-items: center; list-style: none; margin: 0 0 var(--space-3); padding: 4px 0; overflow-x: auto; font-size: var(--text-xs);
+      li { display: flex; align-items: center; gap: 6px; color: var(--color-text-3); white-space: nowrap;
+        &:not(:last-child) { flex: 1; } &:not(:last-child)::after { content: ''; flex: 1; min-width: 14px; height: 2px; margin: 0 8px; background: var(--color-line); }
+        .dot { flex: none; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; background: var(--color-surface-2); border: 2px solid var(--color-line-strong);
+          mat-icon { font-size: 12px; width: 12px; height: 12px; } }
+        &:not(.done):not(.bad) .dot mat-icon { display: none; }
+        &.done { color: var(--color-text-2); .dot { background: var(--color-ok); border-color: var(--color-ok); color: var(--color-on-primary); } &::after { background: var(--color-ok); } }
+        &.now { color: var(--color-primary); font-weight: 700; .dot { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-soft); background: var(--color-surface); } }
         &.bad { color: var(--color-danger); font-weight: 700; .dot { background: var(--color-danger); border-color: var(--color-danger); color: var(--color-on-primary); } } } }
+    .danger-item { color: var(--color-danger); mat-icon { color: inherit; } }
 
     .cr-next { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-4); border-radius: var(--radius-lg); border: 1px solid var(--color-primary); background: var(--color-primary-soft); flex-wrap: wrap;
       .big { font-size: 36px; width: 36px; height: 36px; color: var(--color-primary); }
@@ -1085,12 +1122,14 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
         .tw { color: var(--color-text-3); } .who { flex: 1; min-width: 160px; strong { display: block; font-size: var(--text-md); } small { display: block; color: var(--color-text-3); font-size: var(--text-xs); } }
         .docpill { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); font-weight: 600; padding: 3px 10px 3px 6px; border-radius: 999px; background: var(--color-danger-soft); color: var(--color-danger); mat-icon { font-size: 16px; width: 16px; height: 16px; } &.ok { background: var(--color-ok-soft); color: var(--color-ok); } &.none { background: var(--color-surface-3); color: var(--color-text-3); } }
         .flag { display: inline-flex; align-items: center; gap: 2px; font-size: var(--text-xs); font-weight: 700; color: var(--color-warn); mat-icon { font-size: 16px; width: 16px; height: 16px; } &.fail { color: var(--color-danger); } }
-        .amt { font-family: var(--font-mono); font-weight: 700; white-space: nowrap; min-width: 120px; text-align: right; font-size: var(--text-md); }
+        .amt { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; min-width: 120px; text-align: right; font-size: var(--text-md); }
         .dec { font-size: var(--text-xs); font-weight: 700; padding: 2px 8px; border-radius: 999px; &.approved { background: var(--color-ok-soft); color: var(--color-ok); } &.queried { background: var(--color-warn-soft); color: var(--color-warn); } &.rejected, &.sentback { background: var(--color-danger-soft); color: var(--color-danger); } }
         .pre { font-size: var(--text-xs); color: var(--color-warn); font-weight: 600; &.pac { color: var(--color-info); } }
         .cmp { font-size: var(--text-xs); font-weight: 600; padding: 2px var(--space-2); border-radius: 999px; background: var(--color-cat-purple-soft); color: var(--color-cat-purple); white-space: nowrap; }
         .urg { display: inline-flex; align-items: center; gap: 2px; font-size: var(--text-xs); font-weight: 700; padding: 2px 8px 2px 4px; border-radius: 999px; background: var(--color-danger-soft); color: var(--color-danger); mat-icon { font-size: 14px; width: 14px; height: 14px; } } }
-      .decide { display: flex; align-items: center; gap: 8px; padding: 6px 12px 10px 40px; font-size: var(--text-sm); color: var(--color-text-2); flex-wrap: wrap; border-top: 1px dashed var(--color-line);
+      .decide { display: flex; align-items: center; gap: 2px; padding: 2px 12px 6px 40px; font-size: var(--text-sm); color: var(--color-text-2); flex-wrap: wrap;
+        > span:first-child { margin-right: 6px; color: var(--color-text-3); } .dstate { margin-left: 8px; color: var(--color-text-3); }
+        .dbtn { width: 34px; height: 34px; padding: 5px; border: 1px solid var(--color-line); border-radius: 8px; margin-right: 4px; --mdc-icon-button-state-layer-size: 34px; }
         button mat-icon { font-size: 16px; width: 16px; height: 16px; } .sel-ok { background: var(--color-ok-soft); border-color: var(--color-ok); color: var(--color-ok); } .sel-warn { background: var(--color-warn-soft); border-color: var(--color-warn); color: var(--color-warn); } .sel-bad { background: var(--color-danger-soft); border-color: var(--color-danger); color: var(--color-danger); } em { color: var(--color-text-3); } }
       .deccomment { display: flex; align-items: center; gap: 6px; padding: 4px 12px 8px 40px; font-size: var(--text-xs); color: var(--color-text-2); mat-icon { font-size: 14px; width: 14px; height: 14px; } }
       .body { padding: 4px 12px 12px 40px; border-top: 1px solid var(--color-line); background: var(--color-surface); }
@@ -1098,6 +1137,12 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
 
     .chk-verdict { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: var(--radius-md); margin-bottom: var(--space-2); strong { display: block; font-size: var(--text-sm); } small { color: var(--color-text-3); font-size: var(--text-xs); }
       &.fail { background: var(--color-danger-soft); mat-icon { color: var(--color-danger); } } &.review { background: var(--color-warn-soft); mat-icon { color: var(--color-warn); } } &.pass { background: var(--color-ok-soft); mat-icon { color: var(--color-ok); } } }
+    .chk-group { border-bottom: 1px solid var(--color-line);
+      summary { display: flex; align-items: center; gap: 8px; padding: 8px 0; cursor: pointer; list-style: none; font-size: var(--text-sm); font-weight: 600;
+        &::-webkit-details-marker { display: none; } mat-icon { font-size: 18px; width: 18px; height: 18px; flex: none; }
+        .t { flex: 1; } .n { min-width: 22px; padding: 0 6px; border-radius: 999px; background: var(--color-surface-2); color: var(--color-text-2); font-size: var(--text-xs); text-align: center; } }
+      &.fail summary mat-icon { color: var(--color-danger); } &.review summary mat-icon { color: var(--color-warn); } &.pass summary mat-icon { color: var(--color-ok); }
+      .cr-findings li { padding: 6px 0 6px 26px; border-bottom: 0; } }
     .cr-findings { list-style: none; margin: 0; padding: 0; li { display: flex; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--color-line); font-size: var(--text-xs); cursor: default; &:last-child { border-bottom: 0; }
       mat-icon { font-size: 18px; width: 18px; height: 18px; flex: 0 0 auto; } div { min-width: 0; } strong { display: block; font-size: var(--text-sm); } em { display: block; color: var(--color-text-2); font-style: normal; font-weight: 600; } span { display: block; color: var(--color-text-2); }
       &.fail mat-icon { color: var(--color-danger); } &.review mat-icon { color: var(--color-warn); } &.pass { opacity: .6; mat-icon { color: var(--color-ok); } } } }
@@ -1384,7 +1429,7 @@ export class FinanceCreditorsComponent implements OnInit {
   statusTitle(k: string) { return this.meta()?.statuses.find(s => s.key === k)?.title ?? k; }
   docTitle(k: string) { return this.meta()?.docTypes.find(d => d.key === k)?.title ?? k; }
   docTypesFor(itemId: number | null) { return (this.meta()?.docTypes ?? []).filter(d => itemId ? d.scope === 'item' || d.key === 'Other' : d.scope === 'batch' || d.key === 'Other'); }
-  badge(s: string) { return ['Approved', 'Paid', 'Closed', 'LoadedOnBank'].includes(s) ? 'ok' : s.startsWith('Awaiting') ? 'warn' : this.sentBack.includes(s) || s === 'Rejected' ? 'bad' : s === 'Draft' ? '' : 'info'; }
+  badge(s: string) { return ['Approved', 'Paid', 'Closed', 'LoadedOnBank'].includes(s) ? 'ok' : s.startsWith('Awaiting') ? 'info' : this.sentBack.includes(s) || s === 'Rejected' ? 'bad' : s === 'Draft' ? '' : 'info'; }
   rulesSummary(pt: string): string { const rules = this.meta()?.rules[pt] ?? []; const names = rules.filter(r => r.required && !r.afterDelivery && !r.ifReturned).map(r => this.docTitle(r.docType)); const opt = rules.filter(r => !r.required && !r.afterDelivery && !r.ifReturned && !r.withRecon).map(r => this.docTitle(r.docType)); const withRecon = rules.filter(r => r.withRecon).map(r => this.docTitle(r.docType)); return (names.length ? names.join(', ') : 'none beyond the batch schedule') + (withRecon.length ? ` · with every recon: ${withRecon.join(', ')}` : '') + (opt.length ? ` · optional: ${opt.join(', ')}` : ''); }
   isPrepayment(): boolean { return this.batch()?.paymentType === 'Prepayment'; }
   /** Paid off a requisition (no invoice): staff payments and requisition-form payments share the same form and rules. */
@@ -1477,8 +1522,8 @@ export class FinanceCreditorsComponent implements OnInit {
       case 'ChecksFailed': return { icon: 'report', tone: 'bad', title: 'Checks failed — fix and resubmit', body: '' };
       case 'QueriedByAccountant': return { icon: 'reply', tone: 'bad', title: 'Sent back by the accountant', body: '' };
       case 'QueriedByDirector': return { icon: 'reply', tone: 'bad', title: 'Sent back by the director', body: '' };
-      case 'AwaitingAccountant': return { icon: 'fact_check', tone: 'warn', title: 'Review and approve as accountant', body: '' };
-      case 'AwaitingDirector': return { icon: 'draw', tone: 'warn', title: 'Decide each payment and sign', body: '' };
+      case 'AwaitingAccountant': return { icon: 'fact_check', tone: 'info', title: 'Review and approve as accountant', body: '' };
+      case 'AwaitingDirector': return { icon: 'draw', tone: 'info', title: 'Decide each payment and sign', body: '' };
       case 'Approved': return { icon: 'account_balance', tone: 'ok', title: 'Download bank file and load', body: '' };
       case 'LoadedOnBank': return { icon: 'price_check', tone: 'ok', title: 'Mark as paid once released', body: '' };
       case 'Paid': return { icon: 'receipt_long', tone: 'info', title: 'Attach proof of payment and close', body: '' };
@@ -1498,15 +1543,15 @@ export class FinanceCreditorsComponent implements OnInit {
       case 'QueriedByAccountant': return { icon: 'reply', tone: 'bad', title: `Sent back by ${b.accountantName || 'the accountant'}`, body: b.returnReason || 'Reopen, fix what was asked, and submit again.' };
       case 'QueriedByDirector': return { icon: 'reply', tone: 'bad', title: `Sent back by ${b.directorName || 'the director'}`, body: (b.returnReason ? b.returnReason + ' — ' : '') + 'Answer each query below (or on the Queried payments tab). Once all are answered the pack goes straight back to the director.' };
       case 'AwaitingAccountant': return b.can.accountant
-        ? { icon: 'fact_check', tone: 'warn', title: 'Your approval is needed', body: `Check the schedule against the recon and the supporting documents. You can approve or send back each payment below: when you sign, approved payments go to ${dir} and sent-back ones return to the preparer with your reason. Or send the whole pack back with a note.` }
-        : { icon: 'hourglass_top', tone: 'warn', title: `Waiting for ${acc} to approve`, body: b.can.reassign
+        ? { icon: 'fact_check', tone: 'info', title: 'Your approval is needed', body: `Check the schedule against the recon and the supporting documents. You can approve or send back each payment below: when you sign, approved payments go to ${dir} and sent-back ones return to the preparer with your reason. Or send the whole pack back with a note.` }
+        : { icon: 'hourglass_top', tone: 'muted', title: `Waiting for ${acc} to approve`, body: b.can.reassign
             ? 'If they are not available, use Change accountant to send it to someone who is, or Recall to draft to make changes first.'
             : 'Nothing for you to do here right now.' };
       case 'AwaitingDirector':
         if (b.can.directorConflict) return { icon: 'block', tone: 'warn', title: 'Another director must sign this one', body: b.can.directorConflict };
         return b.can.direct
-        ? { icon: 'draw', tone: 'warn', title: this.pendingCount(b) > 0 ? `Decide on ${this.pendingCount(b)} payment${this.pendingCount(b) === 1 ? '' : 's'}, then sign` : 'All decided — sign the batch', body: `${b.accountantName} has approved. Open “Review the pack” to read every document, then approve, query or reject each payment below. When you sign, approved payments go to pay; queried ones move to their own pack and wait on the Queried payments tab for an answer, then come back to you.` }
-        : { icon: 'hourglass_top', tone: 'warn', title: `Waiting for ${dir} to sign`, body: `Approved by ${b.accountantName}. Nothing for you to do until the director signs.` };
+        ? { icon: 'draw', tone: 'info', title: this.pendingCount(b) > 0 ? `Decide on ${this.pendingCount(b)} payment${this.pendingCount(b) === 1 ? '' : 's'}, then sign` : 'All decided — sign the batch', body: `${b.accountantName} has approved. Open “Review the pack” to read every document, then approve, query or reject each payment below. When you sign, approved payments go to pay; queried ones move to their own pack and wait on the Queried payments tab for an answer, then come back to you.` }
+        : { icon: 'hourglass_top', tone: 'muted', title: `Waiting for ${dir} to sign`, body: `Approved by ${b.accountantName}. Nothing for you to do until the director signs.` };
       case 'Approved': return { icon: 'account_balance', tone: 'ok', title: 'Signed and locked — ready for the bank', body: `${b.directorName} signed. The bank user downloads the bank file (approved payments only), loads it, and marks it loaded.` };
       case 'LoadedOnBank': return { icon: 'price_check', tone: 'ok', title: 'Loaded on the bank', body: 'Once the payments have been released, mark the batch as paid.' };
       case 'Paid': { const pop = this.missingPop(b), pre = this.openPrepayCount(b);
@@ -1541,6 +1586,17 @@ export class FinanceCreditorsComponent implements OnInit {
   openPrepayCount(b: BatchDetail) { return b.items.filter(i => i.prepaymentOpen && i.decisionStatus === 'Approved').length; }
   docsOfType(docs: BatchDoc[], t: string) { return docs.filter(d => d.docType === t); }
   extraDocs(docs: BatchDoc[], required: RequiredDoc[], recommended: RequiredDoc[] = []) { const keys = new Set([...required, ...recommended].map(r => r.docType)); return docs.filter(d => !keys.has(d.docType)); }
+  /** Findings grouped by check title; worst severity first. */
+  groupedFindings(b: BatchDetail): { title: string; severity: string; items: CheckFinding[] }[] {
+    const w: Record<string, number> = { FAIL: 0, REVIEW: 1, PASS: 2 };
+    const map = new Map<string, { title: string; severity: string; items: CheckFinding[] }>();
+    for (const f of this.visibleFindings(b)) {
+      const g = map.get(f.title) ?? { title: f.title, severity: f.severity, items: [] };
+      if (w[f.severity] < w[g.severity]) g.severity = f.severity;
+      g.items.push(f); map.set(f.title, g);
+    }
+    return [...map.values()].sort((x, y) => w[x.severity] - w[y.severity] || y.items.length - x.items.length);
+  }
   visibleFindings(b: BatchDetail): CheckFinding[] { const w: Record<string, number> = { FAIL: 0, REVIEW: 1, PASS: 2 }; return [...(b.checks?.findings ?? [])].filter(f => this.showPassed() || f.severity !== 'PASS').sort((a, c) => w[a.severity] - w[c.severity]); }
   findingsFor(itemId: number) { return (this.batch()?.checks?.findings ?? []).filter(f => f.itemId === itemId && f.severity !== 'PASS'); }
   hasFail(itemId: number) { return this.findingsFor(itemId).some(f => f.severity === 'FAIL'); }

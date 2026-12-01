@@ -93,47 +93,40 @@ type VaultFilter = '' | 'Valid' | 'Expiring' | 'Warning' | 'Expired' | 'Missing'
     @if (loading()) {
       <div class="fv-state"><mat-spinner diameter="36"></mat-spinner><p>Opening the vault…</p></div>
     } @else if (view() === 'matrix') {
-      <!-- Company × document matrix -->
-      <div class="fv-grid">
-        @for (c of visibleCompanies(); track c.code) {
-          <section class="fv-company">
-            <header>
-              <span class="dot" [style.background]="c.color"></span>
-              <h3>{{ c.name }}</h3>
-              <span class="code">{{ c.code }}</span>
-              <span class="fv-health" [class]="companyHealth(c.code)">{{ companyHealthLabel(c.code) }}</span>
-            </header>
-            <ul>
-              @for (t of docTypes; track t.value) {
-                @if (docFor(c.code, t.value); as d) {
-                  @if (matchesFilter(d)) {
-                    <li [class]="'st-' + d.computedStatus.toLowerCase()" (click)="viewDoc(d)">
-                      <mat-icon class="t">{{ t.icon }}</mat-icon>
-                      <div class="info">
-                        <span class="name">{{ t.label }}</span>
-                        <small>{{ d.documentNumber || 'No number' }} · expires {{ d.expiryDate | date:'dd MMM yyyy' }}</small>
-                      </div>
-                      <span class="days">{{ d.daysLeft >= 0 ? d.daysLeft + 'd' : 'EXPIRED' }}</span>
-                      <button aria-label="Actions" mat-icon-button [matMenuTriggerFor]="m" (click)="$event.stopPropagation()"><mat-icon>more_vert</mat-icon></button>
-                      <mat-menu #m="matMenu">
-                        <button mat-menu-item (click)="preview(d)" [disabled]="!d.fileName"><mat-icon>open_in_new</mat-icon> Open file</button>
-                        <button mat-menu-item (click)="download(d)" [disabled]="!d.fileName"><mat-icon>download</mat-icon> Download</button>
-                        <button mat-menu-item (click)="viewDoc(d)"><mat-icon>info</mat-icon> Details</button>
-                        <button mat-menu-item (click)="edit(d)"><mat-icon>autorenew</mat-icon> Renew / update</button>
-                      </mat-menu>
-                    </li>
+      <!-- Company × document grid: everything at a glance (it was a tall card per company with a row per document) -->
+      <div class="fv-matrix-wrap">
+        <table class="fv-matrix">
+          <thead><tr>
+            <th class="co">Company</th>
+            @for (t of docTypes; track t.value) { <th><mat-icon aria-hidden="true">{{ t.icon }}</mat-icon>{{ t.label }}</th> }
+          </tr></thead>
+          <tbody>
+            @for (c of visibleCompanies(); track c.code) {
+              <tr>
+                <th class="co" scope="row"><span class="dot" [style.background]="c.color"></span>{{ c.name }}
+                  <span class="fv-health" [class]="'fv-health ' + companyHealth(c.code)">{{ companyHealthLabel(c.code) }}</span></th>
+                @for (t of docTypes; track t.value) {
+                  @if (docFor(c.code, t.value); as d) {
+                    <td [class]="'cell st-' + d.computedStatus.toLowerCase()" [class.dim]="!matchesFilter(d)">
+                      <button type="button" class="cbtn" (click)="viewDoc(d)" [attr.aria-label]="t.label + ' for ' + c.name + ': ' + (d.daysLeft >= 0 ? 'expires ' + (d.expiryDate | date:'d MMM yyyy') : 'expired')"
+                              [matTooltip]="(d.documentNumber || 'No number') + ' · expires ' + (d.expiryDate | date:'dd MMM yyyy')">
+                        <mat-icon>{{ d.daysLeft < 0 ? 'cancel' : 'check_circle' }}</mat-icon>
+                        <span>{{ d.daysLeft < 0 ? 'Expired' : (d.expiryDate | date:'d MMM yy') }}</span>
+                      </button>
+                    </td>
+                  } @else {
+                    <td class="cell st-missing" [class.dim]="filter() !== '' && filter() !== 'Missing'">
+                      <button type="button" class="cbtn" (click)="add(c.code, t.value)" [attr.aria-label]="'Upload ' + t.label + ' for ' + c.name" matTooltip="Not uploaded — click to add">
+                        <mat-icon>remove</mat-icon><span class="sr-only">Not uploaded</span>
+                      </button>
+                    </td>
                   }
-                } @else if (filter() === '' || filter() === 'Missing') {
-                  <li class="st-missing" (click)="add(c.code, t.value)">
-                    <mat-icon class="t">{{ t.icon }}</mat-icon>
-                    <div class="info"><span class="name">{{ t.label }}</span><small>Not uploaded</small></div>
-                    <mat-icon class="add">add_circle</mat-icon>
-                  </li>
                 }
-              }
-            </ul>
-          </section>
-        }
+              </tr>
+            }
+          </tbody>
+        </table>
+        <p class="fv-legend"><mat-icon class="ok">check_circle</mat-icon> valid, with expiry date · <mat-icon class="warn">check_circle</mat-icon> expiring soon · <mat-icon class="bad">cancel</mat-icon> expired · <mat-icon>remove</mat-icon> not uploaded (click to add)</p>
       </div>
     } @else {
       <!-- Renewals list: soonest expiry first -->
@@ -185,6 +178,21 @@ type VaultFilter = '' | 'Valid' | 'Expiring' | 'Warning' | 'Expired' | 'Missing'
       button { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 var(--space-3); border: 0; background: var(--color-surface); color: var(--color-text-2); font: inherit; cursor: pointer;
         mat-icon { font-size: 18px; width: 18px; height: 18px; } &.on { background: var(--color-primary-soft); color: var(--color-primary); font-weight: 600; } } }
     .fv-spacer { flex: 1; }
+    .fv-matrix-wrap { overflow-x: auto; background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-lg); }
+    .fv-matrix { width: 100%; border-collapse: collapse; font-size: var(--text-sm);
+      th, td { padding: 6px 10px; border-bottom: 1px solid var(--color-line); text-align: center; white-space: nowrap; }
+      thead th { font-weight: 600; color: var(--color-text-3); vertical-align: bottom; mat-icon { display: block; margin: 0 auto 2px; font-size: 18px; width: 18px; height: 18px; } }
+      th.co { text-align: left; font-weight: 600; color: var(--color-text); .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; }
+        .fv-health { margin-left: 8px; font-weight: 600; } }
+      .cbtn { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 0; border-radius: 6px; background: transparent; font: inherit; color: inherit; cursor: pointer;
+        mat-icon { font-size: 18px; width: 18px; height: 18px; } &:hover { background: var(--color-surface-2); } }
+      .st-valid, .st-active { mat-icon { color: var(--color-ok); } }
+      .st-expiring, .st-warning { color: var(--color-warn); font-weight: 600; mat-icon { color: var(--color-warn); } }
+      .st-expired { color: var(--color-danger); font-weight: 600; mat-icon { color: var(--color-danger); } }
+      .st-missing { color: var(--color-text-3); }
+      .dim { opacity: .3; } }
+    .fv-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 8px 12px; font-size: var(--text-sm); color: var(--color-text-3);
+      mat-icon { font-size: 16px; width: 16px; height: 16px; } .ok { color: var(--color-ok); } .warn { color: var(--color-warn); } .bad { color: var(--color-danger); } }
     .fv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: var(--space-4); }
     .fv-company { background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-lg); overflow: hidden;
       header { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-line); background: var(--color-surface-2);

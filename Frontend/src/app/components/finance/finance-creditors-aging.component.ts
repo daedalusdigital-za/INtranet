@@ -10,6 +10,7 @@ import { companyWideLogo, companyMonogram, companyHue } from '../../core/company
 import { ToastService } from '../../ui/toast.service';
 import { AuthService } from '../../services/auth.service';
 import { CreditorPacksService, ApAgingIndex, ApAgingSnapshot, ApAging, ApAgingVendor, ApAgingHistoryRow, ApAgingDocument, ApAgingVendorDocs } from '../../services/creditor-packs.service';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 type SortKey = 'name' | 'current' | 'd30' | 'd60' | 'd90' | 'over90' | 'total' | 'overdue';
 type DocSortKey = 'vendorName' | 'docNumber' | 'docDate' | 'dueDate' | 'daysOverdue' | 'total';
@@ -22,26 +23,35 @@ type DocSortKey = 'vendorName' | 'docNumber' | 'docDate' | 'dueDate' | 'daysOver
 @Component({
   selector: 'app-finance-creditors-aging',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule, MatMenuModule],
+  imports: [ZarPipe, CommonModule, FormsModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule, MatMenuModule],
   template: `
   @if (!index()) {
     <div class="ag-state"><mat-spinner diameter="36"></mat-spinner><p>Loading creditors aging…</p></div>
   } @else {
     <!-- Company tiles -->
-    <div class="ag-companies">
-      @for (c of index()!.companies; track c.code) {
+    <!-- Companies with an aging first, in an even grid; the ones with nothing uploaded sit faded below -->
+    <div class="ag-companies" [style.--cols]="agingCols()">
+      @for (c of withAging(); track c.code) {
         <button class="ag-co" [class.active]="company() === c.code" [class.dim]="company() && company() !== c.code" [class.empty]="!latestFor(c.code)" (click)="pickCompany(c.code)">
           <span class="mark">@if (logo(c.code); as src) { <img [src]="src" [alt]="c.name"> } @else { <span class="mono" [style.--hue]="hue(c.code)">{{ monogram(c.code, c.name) }}</span> }</span>
           <span class="txt">
             <span class="n">{{ c.name }}</span>
             @if (latestFor(c.code); as s) {
-              <span class="v" [class.credit]="s.totalPayables < 0">R {{ s.totalPayables | number:'1.0-0' }}</span>
+              <span class="v" [class.credit]="s.totalPayables < 0">{{ s.totalPayables | zar }}</span>
               <span class="d">{{ s.activeVendorCount }} vendors · as at {{ s.asOfDate | date:'dd MMM' }} <i class="stale {{ staleLevel(s) }}">{{ staleDays(s) }}d</i></span>
-            } @else { <span class="d"><i class="stale red">No aging uploaded</i></span> }
+            }
           </span>
         </button>
       }
     </div>
+    @if (withoutAging().length) {
+      <div class="ag-missing">
+        <span class="lbl">No aging uploaded</span>
+        @for (c of withoutAging(); track c.code) {
+          <button type="button" class="ag-miss" [class.active]="company() === c.code" (click)="pickCompany(c.code)">{{ c.name }}</button>
+        }
+      </div>
+    }
 
     @if (!company()) {
       <div class="ag-state"><mat-icon>account_balance_wallet</mat-icon><h3>Pick a company</h3><p>Choose a paying company above to see who it owes and how old the balances are.</p></div>
@@ -77,13 +87,13 @@ type DocSortKey = 'vendorName' | 'docNumber' | 'docDate' | 'dueDate' | 'daysOver
         <div class="ag-buckets">
           <button class="ag-bucket total" [class.active]="bucket() === null" (click)="bucket.set(null)">
             <span class="l">Total payables</span>
-            <span class="v">R {{ a.total | number:'1.2-2' }}</span>
-            <span class="s">{{ a.vendors.length }} vendors · R {{ a.overdue | number:'1.0-0' }} overdue</span>
+            <span class="v">{{ a.total | zar:2 }}</span>
+            <span class="s">{{ a.vendors.length }} vendors · {{ a.overdue | zar }} overdue</span>
           </button>
           @for (b of a.buckets; track b.index) {
             <button class="ag-bucket b{{ b.index }}" [class.active]="bucket() === b.index" (click)="bucket.set(bucket() === b.index ? null : b.index)" [matTooltip]="'Only vendors with money in ' + b.label">
               <span class="l">{{ b.label }}</span>
-              <span class="v">R {{ b.amount | number:'1.0-0' }}</span>
+              <span class="v">{{ b.amount | zar }}</span>
               <span class="bar"><i [style.width.%]="clampPct(b.pct)"></i></span>
               <span class="s">{{ b.pct }}% of book</span>
             </button>
@@ -124,13 +134,13 @@ type DocSortKey = 'vendorName' | 'docNumber' | 'docDate' | 'dueDate' | 'daysOver
                     <td class="dt">{{ d.dueDate | date:'dd MMM yyyy' }}</td>
                     <td class="num" [class.danger]="d.daysOverdue > 90" [class.warn]="d.daysOverdue > 30 && d.daysOverdue <= 90">{{ d.daysOverdue || '—' }}</td>
                     <td><span class="pill b{{ d.bucket }}">{{ a.buckets[d.bucket].label }}</span></td>
-                    <td class="num total" [class.credit]="d.total < 0">{{ d.total | number:'1.2-2' }}</td>
+                    <td class="num total" [class.credit]="d.total < 0">{{ d.total | zar:2 }}</td>
                     <td class="chev"><button aria-label="Show this vendor" mat-icon-button (click)="openVendor(d.vendorCode!)" matTooltip="Show this vendor"><mat-icon>person_search</mat-icon></button></td>
                   </tr>
                 }
                 @if (!visibleDocs().length) { <tr><td colspan="8"><div class="ag-state small"><mat-icon>inbox</mat-icon><p>No documents match these filters.</p></div></td></tr> }
               </tbody>
-              <tfoot><tr class="grand"><td colspan="6">Total ({{ visibleDocs().length }} documents)</td><td class="num total">{{ sumDocs() | number:'1.2-2' }}</td><td></td></tr></tfoot>
+              <tfoot><tr class="grand"><td colspan="6">Total ({{ visibleDocs().length }} documents)</td><td class="num total">{{ sumDocs() | zar:2 }}</td><td></td></tr></tfoot>
             </table>
           </div>
           }
@@ -162,14 +172,14 @@ type DocSortKey = 'vendorName' | 'docNumber' | 'docDate' | 'dueDate' | 'daysOver
               @for (v of visible(); track v.id) {
                 <tr class="vend" [class.open]="expanded() === v.code" [class.risk]="v.over90 > 0" (click)="toggle(v)">
                   <td><div class="ag-name"><b>{{ v.name }}</b><small>{{ v.code }}{{ v.currency && v.currency !== 'ZAR' ? ' · ' + v.currency : '' }}{{ v.docCount ? ' · ' + v.docCount + ' doc' + (v.docCount === 1 ? '' : 's') : '' }}</small></div></td>
-                  <td class="num" [class.zero]="!v.current">{{ v.current | number:'1.2-2' }}</td>
-                  <td class="num" [class.zero]="!v.d30">{{ v.d30 | number:'1.2-2' }}</td>
-                  <td class="num" [class.zero]="!v.d60">{{ v.d60 | number:'1.2-2' }}</td>
-                  <td class="num warn" [class.zero]="!v.d90">{{ v.d90 | number:'1.2-2' }}</td>
-                  <td class="num danger" [class.zero]="!v.over90">{{ v.over90 | number:'1.2-2' }}</td>
-                  <td class="num" [class.zero]="!v.overdue">{{ v.overdue | number:'1.2-2' }}</td>
-                  <td class="num total" [class.credit]="v.total < 0">{{ v.total | number:'1.2-2' }}</td>
-                  <td class="num">@if (v.inPacks) { <span class="badge ok" [matTooltip]="packTip(v)">R {{ v.inPacks | number:'1.0-0' }}</span> } @else { <span class="muted">—</span> }</td>
+                  <td class="num" [class.zero]="!v.current">{{ v.current | zar:2 }}</td>
+                  <td class="num" [class.zero]="!v.d30">{{ v.d30 | zar:2 }}</td>
+                  <td class="num" [class.zero]="!v.d60">{{ v.d60 | zar:2 }}</td>
+                  <td class="num warn" [class.zero]="!v.d90">{{ v.d90 | zar:2 }}</td>
+                  <td class="num danger" [class.zero]="!v.over90">{{ v.over90 | zar:2 }}</td>
+                  <td class="num" [class.zero]="!v.overdue">{{ v.overdue | zar:2 }}</td>
+                  <td class="num total" [class.credit]="v.total < 0">{{ v.total | zar:2 }}</td>
+                  <td class="num">@if (v.inPacks) { <span class="badge ok" [matTooltip]="packTip(v)">{{ v.inPacks | zar }}</span> } @else { <span class="muted">—</span> }</td>
                   <td class="chev"><button aria-label="Paid history — every pack that has paid this vendor" mat-icon-button (click)="paidHistory.emit({ company: company()!, vendor: v }); $event.stopPropagation()" matTooltip="Paid history — every pack that has paid this vendor"><mat-icon>history</mat-icon></button><button aria-label="Start a payment to this vendor" mat-icon-button (click)="pay.emit({ company: company()!, vendor: v }); $event.stopPropagation()" matTooltip="Start a payment to this vendor"><mat-icon>payments</mat-icon></button><mat-icon>{{ expanded() === v.code ? 'expand_less' : 'expand_more' }}</mat-icon></td>
                 </tr>
                 @if (expanded() === v.code) {
@@ -192,19 +202,19 @@ type DocSortKey = 'vendorName' | 'docNumber' | 'docDate' | 'dueDate' | 'daysOver
                                   <td>{{ d.dueDate | date:'dd MMM yyyy' }}</td>
                                   <td class="num" [class.danger]="d.daysOverdue > 90" [class.warn]="d.daysOverdue > 30 && d.daysOverdue <= 90">{{ d.daysOverdue || '—' }}</td>
                                   <td><span class="pill b{{ d.bucket }}">{{ a.buckets[d.bucket].label }}</span></td>
-                                  <td class="num total" [class.credit]="d.total < 0">{{ d.total | number:'1.2-2' }}</td>
+                                  <td class="num total" [class.credit]="d.total < 0">{{ d.total | zar:2 }}</td>
                                   <td>@if (d.packs?.length) { @for (p of d.packs; track p.batchId) { <button class="lnk" (click)="openBatch.emit(p.batchId); $event.stopPropagation()">{{ p.batchNumber }}</button> } } @else { <span class="muted">—</span> }</td>
                                 </tr>
                               }
                             </tbody>
-                            <tfoot><tr class="cur"><td colspan="6">Vendor total</td><td class="num total">{{ vd.totals.total | number:'1.2-2' }}</td><td></td></tr></tfoot>
+                            <tfoot><tr class="cur"><td colspan="6">Vendor total</td><td class="num total">{{ vd.totals.total | zar:2 }}</td><td></td></tr></tfoot>
                           </table>
                         } }
                       }
                       @if (historyLoading()) { <div class="ag-inline"><mat-spinner diameter="18"></mat-spinner> Loading history…</div> }
                       @else if (history().length > 1) {
                         <table class="ag-hist"><thead><tr><th>As at</th><th class="num">Current</th><th class="num">1–30</th><th class="num">31–60</th><th class="num">61–90</th><th class="num">Over 90</th><th class="num">Total</th></tr></thead>
-                          <tbody>@for (h of history(); track h.id) { <tr [class.cur]="h.id === snapshotId()"><td>{{ h.asOfDate | date:'dd MMM yyyy' }}</td><td class="num">{{ h.current | number:'1.0-0' }}</td><td class="num">{{ h.d30 | number:'1.0-0' }}</td><td class="num">{{ h.d60 | number:'1.0-0' }}</td><td class="num">{{ h.d90 | number:'1.0-0' }}</td><td class="num">{{ h.over90 | number:'1.0-0' }}</td><td class="num total">{{ h.total | number:'1.0-0' }}</td></tr> }</tbody></table>
+                          <tbody>@for (h of history(); track h.id) { <tr [class.cur]="h.id === snapshotId()"><td>{{ h.asOfDate | date:'dd MMM yyyy' }}</td><td class="num">{{ h.current | zar }}</td><td class="num">{{ h.d30 | zar }}</td><td class="num">{{ h.d60 | zar }}</td><td class="num">{{ h.d90 | zar }}</td><td class="num">{{ h.over90 | zar }}</td><td class="num total">{{ h.total | zar }}</td></tr> }</tbody></table>
                       } @else { <small class="muted">Only one snapshot so far — upload next month's report to see the movement.</small> }
                     </div>
                   </td></tr>
@@ -214,9 +224,9 @@ type DocSortKey = 'vendorName' | 'docNumber' | 'docDate' | 'dueDate' | 'daysOver
             </tbody>
             <tfoot><tr class="grand">
               <td>Total ({{ visible().length }} vendors)</td>
-              <td class="num">{{ sum('current') | number:'1.2-2' }}</td><td class="num">{{ sum('d30') | number:'1.2-2' }}</td><td class="num">{{ sum('d60') | number:'1.2-2' }}</td>
-              <td class="num warn">{{ sum('d90') | number:'1.2-2' }}</td><td class="num danger">{{ sum('over90') | number:'1.2-2' }}</td><td class="num">{{ sum('overdue') | number:'1.2-2' }}</td>
-              <td class="num total">{{ sum('total') | number:'1.2-2' }}</td><td class="num">{{ sum('inPacks') | number:'1.0-0' }}</td><td></td>
+              <td class="num">{{ sum('current') | zar:2 }}</td><td class="num">{{ sum('d30') | zar:2 }}</td><td class="num">{{ sum('d60') | zar:2 }}</td>
+              <td class="num warn">{{ sum('d90') | zar:2 }}</td><td class="num danger">{{ sum('over90') | zar:2 }}</td><td class="num">{{ sum('overdue') | zar:2 }}</td>
+              <td class="num total">{{ sum('total') | zar:2 }}</td><td class="num">{{ sum('inPacks') | zar }}</td><td></td>
             </tr></tfoot>
           </table>
         </div>
@@ -227,20 +237,25 @@ type DocSortKey = 'vendorName' | 'docNumber' | 'docDate' | 'dueDate' | 'daysOver
   `,
   styles: [`
     :host { display: block; }
-    .sp { flex: 1; } .muted { color: var(--color-text-3); } .credit { color: var(--color-ok); }
-    .ag-companies { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); margin-bottom: var(--space-3); @media (max-width: 1400px) { grid-template-columns: repeat(4, minmax(0, 1fr)); } @media (max-width: 1000px) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .sp { flex: 1; } .muted { color: var(--color-text-3); } .credit { color: inherit; } /* negative = minus sign, same colour as any amount (review: green here, red on Cashflow) */
+    .ag-companies { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: var(--space-2); margin-bottom: var(--space-2);
+      @media (max-width: 1000px) { grid-template-columns: repeat(2, minmax(0, 1fr)); } @media (max-width: 560px) { grid-template-columns: 1fr; } }
+    .ag-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: var(--space-3); opacity: .75;
+      .lbl { font-size: var(--text-sm); color: var(--color-text-3); margin-right: 4px; } }
+    .ag-miss { font: inherit; font-size: var(--text-sm); padding: 2px 10px; border-radius: 999px; border: 1px dashed var(--color-line-strong); background: transparent; color: var(--color-text-2); cursor: pointer;
+      &:hover, &.active { border-style: solid; border-color: var(--color-primary); color: var(--color-primary); } }
     .ag-co { display: flex; align-items: center; gap: 10px; padding: 10px 12px; text-align: left; cursor: pointer; font: inherit; color: var(--color-text); background: var(--color-surface); border: 2px solid var(--color-line); border-radius: var(--radius-lg); transition: border-color .15s, box-shadow .15s, opacity .15s; min-width: 0;
       .mark { width: 64px; height: 38px; flex: 0 0 auto; display: grid; place-items: center; background: #fff; border: 1px solid var(--color-line); border-radius: var(--radius-sm); overflow: hidden; img { max-width: 84%; max-height: 80%; width: auto; height: auto; object-fit: contain; } }
       .mono { width: 100%; height: 100%; display: grid; place-items: center; font-weight: 800; font-size: var(--text-xs); letter-spacing: .06em; color: hsl(var(--hue) 45% 32%); background: linear-gradient(135deg, hsl(var(--hue) 55% 94%), hsl(var(--hue) 45% 86%)); }
       .txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-      .n { font-weight: 600; font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .v { font-size: var(--text-md); font-weight: 700; line-height: 1.1; font-family: var(--font-mono); } .d { font-size: var(--text-xs); color: var(--color-text-3); white-space: nowrap; }
+      .n { font-weight: 600; font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .v { font-size: var(--text-md); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; } .d { font-size: var(--text-xs); color: var(--color-text-3); white-space: nowrap; }
       .stale { font-style: normal; font-size: var(--text-xs); padding: 0 5px; border-radius: 999px; background: var(--color-ok-soft); color: var(--color-ok); &.amber { background: var(--color-warn-soft); color: var(--color-warn); } &.red { background: var(--color-danger-soft); color: var(--color-danger); } }
       &:hover { box-shadow: var(--shadow-sm); } &.active { border-color: var(--color-primary); background: var(--color-primary-soft); } &.dim { opacity: .6; } &.empty .mark { filter: grayscale(1); opacity: .7; } }
     .ag-snap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); mat-icon { color: var(--color-text-3); }
       select { height: 36px; padding: 0 var(--space-3); border: 1px solid var(--color-line-strong); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text); font: inherit; } }
     .ag-buckets { display: grid; grid-template-columns: 1.4fr repeat(5, 1fr); gap: var(--space-2); margin-bottom: var(--space-3); @media (max-width: 1100px) { grid-template-columns: repeat(3, 1fr); } }
     .ag-bucket { display: flex; flex-direction: column; gap: 4px; padding: var(--space-3) var(--space-4); text-align: left; cursor: pointer; font: inherit; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-md); border-top: 4px solid var(--c, var(--color-line-strong)); min-width: 0;
-      .l { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-3); } .v { font-size: var(--text-xl); font-weight: 700; line-height: 1.1; white-space: nowrap; font-family: var(--font-mono); } .s { font-size: var(--text-xs); color: var(--color-text-3); }
+      .l { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-3); } .v { font-size: var(--text-xl); font-weight: 700; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; } .s { font-size: var(--text-xs); color: var(--color-text-3); }
       .bar { display: block; height: 5px; border-radius: 999px; background: var(--color-surface-2); overflow: hidden; i { display: block; height: 100%; background: var(--c); } }
       &:hover { box-shadow: var(--shadow-sm); } &.active { outline: 2px solid var(--c, var(--color-primary)); outline-offset: -1px; }
       &.total { --c: var(--color-primary); .v { font-size: var(--text-2xl); } }
@@ -364,6 +379,10 @@ export class FinanceCreditorsAgingComponent implements OnInit {
   }
   snapshotsFor(code: string): ApAgingSnapshot[] { return (this.index()?.snapshots ?? []).filter(s => s.companyCode === code); }
   latestFor(code: string): ApAgingSnapshot | undefined { return this.snapshotsFor(code)[0]; }
+  /** Columns that split the cards into even rows (7 → 4 + 3, 10 → 5 + 5), at most 5 across. */
+  agingCols(): number { const n = this.withAging().length || 1; return Math.ceil(n / Math.ceil(n / 5)); }
+  withAging() { return (this.index()?.companies ?? []).filter(c => !!this.latestFor(c.code)); }
+  withoutAging() { return (this.index()?.companies ?? []).filter(c => !this.latestFor(c.code)); }
   staleDays(s: ApAgingSnapshot): number { return Math.max(0, Math.floor((Date.now() - new Date(s.asOfDate).getTime()) / 86400000)); }
   staleLevel(s: ApAgingSnapshot): string { const d = this.staleDays(s); return d > 14 ? 'red' : d > 7 ? 'amber' : ''; }
   clampPct(p: number): number { return Math.max(0, Math.min(100, p)); }

@@ -12,6 +12,7 @@ import { ToastService } from '../../ui/toast.service';
 import { CreditorPacksService, PaymentSchedule, ScheduleBatch, ScheduleItem, InProgressBatch, InProgressDoc, linesSuppliersLabel } from '../../services/creditor-packs.service';
 import { PackPreviewDialogComponent } from './pack-preview-dialog.component';
 import { ReconPreviewDialogComponent } from './recon-preview-dialog.component';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean; batches: ScheduleBatch[]; amount: number; }
 
@@ -23,7 +24,7 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
 @Component({
   selector: 'app-finance-payment-schedule',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule, MatMenuModule],
+  imports: [ZarPipe, CommonModule, FormsModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule, MatMenuModule],
   template: `
   <input #popInput type="file" accept="application/pdf,image/*" hidden (change)="onPopFile($event)">
 
@@ -35,22 +36,22 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
     <div class="ps-kpis">
       <button class="ps-kpi ip" [class.on]="filter() === 'InProgress'" (click)="toggleFilter('InProgress')">
         <div class="k-head"><mat-icon>hourglass_top</mat-icon> In progress</div>
-        <div class="k-val">{{ (data()!.totals.inProgress ?? 0) | currency:'ZAR':'R':'1.0-0' }}</div>
+        <div class="k-val">{{ (data()!.totals.inProgress ?? 0) | zar }}</div>
         <div class="k-sub">{{ data()!.totals.inProgressCount ?? 0 }} pack{{ data()!.totals.inProgressCount === 1 ? '' : 's' }} not yet signed</div>
       </button>
       <button class="ps-kpi" [class.on]="filter() === 'Approved'" (click)="toggleFilter('Approved')">
         <div class="k-head"><mat-icon>account_balance</mat-icon> To load on bank</div>
-        <div class="k-val">{{ data()!.totals.toLoad | currency:'ZAR':'R':'1.0-0' }}</div>
+        <div class="k-val">{{ data()!.totals.toLoad | zar }}</div>
         <div class="k-sub">{{ data()!.totals.toLoadCount }} signed batch{{ data()!.totals.toLoadCount === 1 ? '' : 'es' }}</div>
       </button>
       <button class="ps-kpi" [class.on]="filter() === 'LoadedOnBank'" (click)="toggleFilter('LoadedOnBank')">
         <div class="k-head"><mat-icon>schedule_send</mat-icon> Loaded · awaiting release</div>
-        <div class="k-val">{{ data()!.totals.loaded | currency:'ZAR':'R':'1.0-0' }}</div>
+        <div class="k-val">{{ data()!.totals.loaded | zar }}</div>
         <div class="k-sub">{{ data()!.totals.loadedCount }} batch{{ data()!.totals.loadedCount === 1 ? '' : 'es' }} on the bank</div>
       </button>
       <button class="ps-kpi" [class.on]="filter() === 'Paid'" (click)="toggleFilter('Paid')">
         <div class="k-head"><mat-icon>receipt_long</mat-icon> Paid · POP outstanding</div>
-        <div class="k-val">{{ data()!.totals.awaitingPop | currency:'ZAR':'R':'1.0-0' }}</div>
+        <div class="k-val">{{ data()!.totals.awaitingPop | zar }}</div>
         <div class="k-sub">{{ data()!.totals.awaitingPopCount }} batch{{ data()!.totals.awaitingPopCount === 1 ? '' : 'es' }} to close</div>
       </button>
       <div class="ps-kpi next">
@@ -73,17 +74,17 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
       <section class="run ip-run">
         <header class="run-head">
           <div class="run-date"><mat-icon>hourglass_top</mat-icon><b>In progress</b><span class="tag ip">Not signed yet</span></div>
-          <div class="run-sum">{{ inProgress().length }} pack{{ inProgress().length === 1 ? '' : 's' }} · <b>{{ inProgressAmount() | currency:'ZAR':'R':'1.2-2' }}</b></div>
+          <div class="run-sum">{{ inProgress().length }} pack{{ inProgress().length === 1 ? '' : 's' }} · <b>{{ inProgressAmount() | zar:2 }}</b></div>
         </header>
         <p class="ip-note"><mat-icon>visibility</mat-icon> For information only. These packs are still with the preparer, the accountant or a director, so there is nothing to load yet. Each one moves to a pay-run once a director signs it.</p>
         @for (b of inProgress(); track b.id) {
           <article class="batch ip" [class.open]="open() === -b.id">
             <div class="b-row" (click)="toggle(-b.id)">
               <div class="b-co"><span class="code">{{ b.companyCode }}</span><div><b>{{ sup(b.items) }}</b><small>{{ b.companyName }} · {{ b.batchNumber }} · {{ b.paymentTypeTitle }}</small></div></div>
-              <div class="b-amt"><b>{{ b.amount | currency:'ZAR':'R':'1.2-2' }}</b><small>{{ b.itemCount }} payment{{ b.itemCount === 1 ? '' : 's' }} · {{ b.documentCount }} document{{ b.documentCount === 1 ? '' : 's' }}</small></div>
+              <div class="b-amt"><b>{{ b.amount | zar:2 }}</b><small>{{ b.itemCount }} payment{{ b.itemCount === 1 ? '' : 's' }} · {{ b.documentCount }} document{{ b.documentCount === 1 ? '' : 's' }}</small></div>
               <ol class="ip-steps" [attr.aria-label]="'Stage: ' + b.statusTitle">
                 @for (s of ipSteps; track s; let k = $index) {
-                  <li [class.done]="k < b.stage" [class.cur]="k === b.stage" [class.back]="k === b.stage && b.sentBack">{{ s }}</li>
+                  <li [class.done]="k < b.stage" [class.cur]="k === b.stage" [class.back]="k === b.stage && b.sentBack" [attr.title]="s"><span class="sr-only">{{ s }}{{ k < b.stage ? ' (done)' : k === b.stage ? ' (now)' : '' }}</span></li>
                 }
               </ol>
               <div class="b-status">
@@ -91,9 +92,9 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
                 <small>{{ whereNow(b) }}</small>
               </div>
               <div class="b-actions" (click)="$event.stopPropagation()">
-                <button mat-icon-button aria-label="Preview the full pack" matTooltip="Preview the full pack: approval sheet and every document" (click)="previewPack(b)"><mat-icon>visibility</mat-icon></button>
-                <button aria-label="Open the pack" mat-icon-button matTooltip="Open the pack" (click)="openPack(b)"><mat-icon>open_in_new</mat-icon></button>
-                <mat-icon class="chev">{{ open() === -b.id ? 'expand_less' : 'expand_more' }}</mat-icon>
+                <button mat-button class="lbl-btn" matTooltip="Preview the full pack: approval sheet and every document" (click)="previewPack(b)"><mat-icon>visibility</mat-icon> Preview</button>
+                <button mat-button class="lbl-btn" matTooltip="Open the pack" (click)="openPack(b)"><mat-icon>open_in_new</mat-icon> Open</button>
+                <span class="chev-lbl" aria-hidden="true">{{ open() === -b.id ? 'Less' : 'Details' }}<mat-icon class="chev">{{ open() === -b.id ? 'expand_less' : 'expand_more' }}</mat-icon></span>
               </div>
             </div>
             @if (open() === -b.id) {
@@ -117,7 +118,7 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
                       <tr>
                         <td><b>{{ i.supplierName }}</b>@if (i.complianceTitle) { <span class="cmp-tag">Compliance · {{ i.complianceTitle }}</span> }@if (i.description) { <small>{{ i.description }}</small> }@if (i.decisionStatus === 'Queried') { <small class="warn">Queried</small> }</td>
                         <td>{{ i.invoiceNumbers || '—' }}</td>
-                        <td class="r"><b>{{ i.amount | currency:'ZAR':'R':'1.2-2' }}</b></td>
+                        <td class="r"><b>{{ i.amount | zar:2 }}</b></td>
                         <td>
                           <div class="ip-docs">
                             @for (d of i.documents; track d.id) { <button class="doc" (click)="previewDoc(b, d, i.supplierName)" [matTooltip]="(d.originalFileName || d.title) + (d.uploadedByName ? ' · ' + d.uploadedByName : '')"><mat-icon>{{ d.textMethod === 'sheet' ? 'table_view' : 'picture_as_pdf' }}</mat-icon>{{ d.title }}</button> }
@@ -144,14 +145,14 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
       <section class="run" [class.next]="run.isNext" [class.past]="run.isPast">
         <header class="run-head">
           <div class="run-date"><mat-icon>{{ run.isPast ? 'history' : 'event' }}</mat-icon><b>{{ run.label }}</b>@if (run.isNext) { <span class="tag next">Next pay-run</span> }@if (run.isPast) { <span class="tag past">Past pay-run</span> }</div>
-          <div class="run-sum">{{ run.batches.length }} batch{{ run.batches.length === 1 ? '' : 'es' }} · <b>{{ run.amount | currency:'ZAR':'R':'1.2-2' }}</b></div>
+          <div class="run-sum">{{ run.batches.length }} batch{{ run.batches.length === 1 ? '' : 'es' }} · <b>{{ run.amount | zar:2 }}</b></div>
         </header>
 
         @for (b of run.batches; track b.id) {
           <article class="batch" [class.open]="open() === b.id" [class]="'batch st-' + b.status">
             <div class="b-row" (click)="toggle(b.id)">
               <div class="b-co"><span class="code">{{ b.companyCode }}</span><div><b>{{ sup(b.items) }}</b><small>{{ b.companyName }} · {{ b.batchNumber }} · {{ b.paymentTypeTitle }}</small></div></div>
-              <div class="b-amt"><b>{{ b.approvedAmount | currency:'ZAR':'R':'1.2-2' }}</b><small>{{ b.approvedItems }} payment{{ b.approvedItems === 1 ? '' : 's' }}</small></div>
+              <div class="b-amt"><b>{{ b.approvedAmount | zar:2 }}</b><small>{{ b.approvedItems }} payment{{ b.approvedItems === 1 ? '' : 's' }}</small></div>
               <div class="b-sign"><mat-icon>verified</mat-icon><div><b>{{ b.directorName || '—' }}</b><small>signed {{ b.directorSignedAt | date:'d MMM HH:mm' }}</small></div></div>
               <div class="b-status">
                 <span class="pill" [class]="'pill s-' + b.status">{{ b.statusTitle }}</span>
@@ -170,9 +171,9 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
                 @if (b.can.markLoaded) { <button mat-flat-button color="primary" [disabled]="busy()" (click)="setStatus(b, 'LoadedOnBank')"><mat-icon>account_balance</mat-icon> Loaded on bank</button> }
                 @if (b.can.markPaid && b.status === 'LoadedOnBank') { <button mat-flat-button color="primary" [disabled]="busy()" (click)="setStatus(b, 'Paid')"><mat-icon>price_check</mat-icon> Mark paid</button> }
                 @if (b.can.close) { <button mat-flat-button color="primary" [disabled]="busy() || b.popMissing > 0 || b.openPrepayments > 0" [matTooltip]="b.popMissing > 0 ? 'Upload proof of payment for every payment first' : (b.openPrepayments > 0 ? 'Prepayments still open (tax invoice + GRV)' : 'Close the batch')" (click)="setStatus(b, 'Closed')"><mat-icon>inventory</mat-icon> Close</button> }
-                <button mat-icon-button aria-label="Preview the full pack" matTooltip="Preview the full pack: approval sheet and every document" (click)="previewPack(b)"><mat-icon>visibility</mat-icon></button>
-                <button aria-label="Open the pack" mat-icon-button matTooltip="Open the pack" (click)="openPack(b)"><mat-icon>open_in_new</mat-icon></button>
-                <mat-icon class="chev">{{ open() === b.id ? 'expand_less' : 'expand_more' }}</mat-icon>
+                <button mat-button class="lbl-btn" matTooltip="Preview the full pack: approval sheet and every document" (click)="previewPack(b)"><mat-icon>visibility</mat-icon> Preview</button>
+                <button mat-button class="lbl-btn" matTooltip="Open the pack" (click)="openPack(b)"><mat-icon>open_in_new</mat-icon> Open</button>
+                <span class="chev-lbl" aria-hidden="true">{{ open() === b.id ? 'Less' : 'Details' }}<mat-icon class="chev">{{ open() === b.id ? 'expand_less' : 'expand_more' }}</mat-icon></span>
               </div>
             </div>
 
@@ -208,7 +209,7 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
                         <td><b>{{ i.supplierName }}</b>@if (i.complianceTitle) { <span class="cmp-tag">Compliance · {{ i.complianceTitle }}</span> }@if (i.description) { <small>{{ i.description }}</small> }</td>
                         <td>{{ i.invoiceNumbers || '—' }}@if (i.paymentReference) { <small>ref {{ i.paymentReference }}</small> }</td>
                         <td>{{ i.bankName || '—' }}@if (i.accountNumber) { <small>{{ i.accountNumber }}@if (i.branchCode) { · {{ i.branchCode }} }</small> }</td>
-                        <td class="r"><b>{{ i.amount | currency:'ZAR':'R':'1.2-2' }}</b></td>
+                        <td class="r"><b>{{ i.amount | zar:2 }}</b></td>
                         <td class="pop">
                           @if (i.hasPop) {
                             <span class="ok"><mat-icon>task_alt</mat-icon> Uploaded</span>
@@ -245,11 +246,16 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
     .ip-run { border-style: dashed; }
     .tag.ip { background: var(--color-info-soft); color: var(--color-info); }
     .ip-note { display:flex; align-items:center; gap: var(--space-2); margin:0; padding: var(--space-2) var(--space-4); font-size: var(--text-sm); color: var(--color-text-2); border-bottom:1px solid var(--color-line); mat-icon { font-size:16px; width:16px; height:16px; flex-shrink:0; } }
-    .ip-steps { list-style:none; display:flex; gap:2px; margin:0; padding:0; flex-wrap:wrap;
-      li { font-size: var(--text-xs); padding:2px var(--space-2); border-radius:999px; background: var(--color-surface-3); color: var(--color-text-3); white-space:nowrap;
-        &.done { background: var(--color-ok-soft); color: var(--color-ok); }
-        &.cur { background: var(--color-info-soft); color: var(--color-info); font-weight:700; }
-        &.back { background: var(--color-warn-soft); color: var(--color-warn); } } }
+    /* Stage as a mini progress line (dots), not four separate tags; the stage name is in the status beside it. */
+    .ip-steps { list-style:none; display:flex; align-items:center; margin:0; padding:0;
+      li { position: relative; width: 12px; height: 12px; border-radius: 50%; background: var(--color-surface-3); border: 2px solid var(--color-line-strong); flex: none;
+        &:not(:last-child) { margin-right: 18px; }
+        &:not(:last-child)::after { content: ''; position: absolute; left: 100%; top: 50%; width: 18px; height: 2px; margin-top: -1px; background: var(--color-line-strong); }
+        &.done { background: var(--color-ok); border-color: var(--color-ok); &::after { background: var(--color-ok); } }
+        &.cur { background: var(--color-surface); border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-soft); }
+        &.back { border-color: var(--color-warn); box-shadow: 0 0 0 3px var(--color-warn-soft); } } }
+    .lbl-btn { min-width: 0; padding: 0 8px; mat-icon { margin-right: 4px; } }
+    .chev-lbl { display: inline-flex; align-items: center; gap: 2px; font-size: var(--text-sm); color: var(--color-text-3); }
     .pill.cur { background: var(--color-info-soft); color: var(--color-info); } .pill.back { background: var(--color-warn-soft); color: var(--color-warn); }
     .ip-back { display:flex; align-items:flex-start; gap: var(--space-2); margin:0 0 var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--text-sm); mat-icon { font-size:16px; width:16px; height:16px; flex-shrink:0; } }
     .ip-docs { display:flex; flex-wrap:wrap; align-items:center; gap: var(--space-1); .lbl { font-size: var(--text-xs); text-transform:uppercase; letter-spacing:.4px; color: var(--color-text-3); margin-right: var(--space-2); } }

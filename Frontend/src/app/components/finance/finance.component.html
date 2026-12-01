@@ -1,20 +1,18 @@
 <app-navbar></app-navbar>
 <div class="finance-container">
-  <app-page-header class="finance-header" [crumbs]="['People and money', 'Finance', sideTitle]" [title]="'Finance · ' + sideTitle" [subtitle]="sideSubtitle"></app-page-header>
-
-  <!-- Debtors / Creditors switch -->
-  <div class="side-switch" role="tablist" aria-label="Finance area">
-    <button type="button" role="tab" class="side debtors" [class.on]="side === 'debtors'" [attr.aria-selected]="side === 'debtors'" (click)="setSide('debtors')">
-      <mat-icon>call_received</mat-icon>
-      <span class="t"><b>Debtors</b><small>Money owed to us — aging, remittances, PODs, credit notes, invoice packs</small></span>
-      @if (ov) { <span class="v">{{ ov.debtors.total | currency:'ZAR':'R':'1.0-0' }}</span> }
-    </button>
-    <button type="button" role="tab" class="side creditors" [class.on]="side === 'creditors'" [attr.aria-selected]="side === 'creditors'" (click)="setSide('creditors')">
-      <mat-icon>call_made</mat-icon>
-      <span class="t"><b>Creditors</b><small>Money we owe — approvals, supplier invoices, payment packs, compliance vault</small></span>
-      @if (ov) { <span class="v">{{ ov.creditors.totalPayable | currency:'ZAR':'R':'1.0-0' }}</span>@if (approvalsBadge > 0) { <span class="n">{{ approvalsBadge }}</span> } }
-    </button>
-  </div>
+  <app-page-header class="finance-header" [crumbs]="['People and money']" title="Finance" [section]="sideTitle">
+    <!-- Debtors / Creditors: a slim switch beside the title (it used to be two big cards above the tabs) -->
+    <div class="side-toggle" role="tablist" aria-label="Finance area">
+      <button type="button" role="tab" class="st" [class.on]="side === 'debtors'" [attr.aria-selected]="side === 'debtors'" (click)="setSide('debtors')"
+              matTooltip="Money owed to us — aging, remittances, PODs, credit notes, invoice packs">
+        Debtors @if (ov) { <span class="st-v">{{ ov.debtors.total | zar }}</span> }
+      </button>
+      <button type="button" role="tab" class="st" [class.on]="side === 'creditors'" [attr.aria-selected]="side === 'creditors'" (click)="setSide('creditors')"
+              matTooltip="Money we owe — approvals, supplier invoices, payment packs, compliance vault">
+        Creditors @if (ov) { <span class="st-v">{{ ov.creditors.totalPayable | zar }}</span>@if (approvalsBadge > 0) { <span class="st-n" [attr.aria-label]="approvalsBadge + ' awaiting approval'">{{ approvalsBadge }}</span> } }
+      </button>
+    </div>
+  </app-page-header>
 
   <mat-tab-group class="finance-tabs" animationDuration="150ms" [selectedIndex]="tabIndex" (selectedIndexChange)="onTabChange($event)" mat-stretch-tabs="false">
 
@@ -37,11 +35,11 @@
   <div class="kpi-grid animate-in delay-1">
     <button class="kpi kpi-debtors" (click)="goTab('aging')">
       <div class="kpi-head"><mat-icon>call_received</mat-icon><span>Debtors · owed to us</span></div>
-      <div class="kpi-value" [matTooltip]="(ov.debtors.total | currency:'ZAR':'R':'1.0-0') ?? ''" [countUp]="rAbbr(ov.debtors.total)"></div>
+      <div class="kpi-value" [matTooltip]="(ov.debtors.total | zar) ?? ''" [countUp]="rAbbr(ov.debtors.total)"></div>
       @if (ov.debtors.companiesLoaded > 0) {
         <div class="kpi-bar">@for (g of agingSegs(ov.debtors); track g.cls) {<span [class]="'seg ' + g.cls" [style.width.%]="g.pct"></span>}</div>
         <div class="kpi-foot">
-          <span><b>{{ debtorsOverduePct }}%</b> overdue · <b>{{ ov.debtors.d120 | currency:'ZAR':'R':'1.0-0' }}</b> at 120+ days</span>
+          <span><b>{{ debtorsOverduePct }}%</b> overdue · <b>{{ ov.debtors.d120 | zar }}</b> at 120+ days</span>
           <span class="kpi-sub">{{ ov.debtors.companiesLoaded }} of 4 companies · oldest aging {{ ov.debtors.oldestAsOf | date:'d MMM' }}</span>
         </div>
       } @else {
@@ -51,7 +49,7 @@
 
     <button class="kpi kpi-cash" (click)="goTab('remittances')">
       <div class="kpi-head"><mat-icon class="money-in">south_west</mat-icon><span>Received this month</span></div>
-      <div class="kpi-value money-in" [matTooltip]="(ov.remittances.thisMonthAmount | currency:'ZAR':'R':'1.0-0') ?? ''" [countUp]="rAbbr(ov.remittances.thisMonthAmount)"></div>
+      <div class="kpi-value money-in" [matTooltip]="(ov.remittances.thisMonthAmount | zar) ?? ''" [countUp]="rAbbr(ov.remittances.thisMonthAmount)"></div>
       <div class="kpi-foot">
         <span>on <b>{{ ov.remittances.thisMonth }}</b> remittance{{ ov.remittances.thisMonth === 1 ? '' : 's' }}</span>
         <span class="kpi-sub">{{ ov.remittances.new > 0 ? ov.remittances.new + ' new to allocate' : 'All remittances allocated' }}</span>
@@ -69,7 +67,7 @@
 
     <button class="kpi kpi-creditors" (click)="goTab('aging')">
       <div class="kpi-head"><mat-icon>warning_amber</mat-icon><span>120+ days</span></div>
-      <div class="kpi-value" [matTooltip]="(ov.debtors.d120 | currency:'ZAR':'R':'1.0-0') ?? ''" [countUp]="rAbbr(ov.debtors.d120)"></div>
+      <div class="kpi-value" [matTooltip]="(ov.debtors.d120 | zar) ?? ''" [countUp]="rAbbr(ov.debtors.d120)"></div>
       <div class="kpi-foot">
         <span><b>{{ barPct(ov.debtors.d120, ov.debtors.total) | number:'1.0-0' }}%</b> of the book is at risk</span>
         <span class="kpi-sub">Oldest buckets across all companies</span>
@@ -101,7 +99,7 @@
         </li>
         <li class="attn" [class.zero]="ov.debtors.d120 === 0" [class.danger]="ov.debtors.d120 > 0" (click)="goTab('aging')">
           <mat-icon>hourglass_bottom</mat-icon>
-          <div class="attn-text"><b>{{ ov.debtors.d120 | currency:'ZAR':'R':'1.0-0' }}</b> sitting at 120+ days<small>chase or hand over — these balances are the hardest to collect</small></div>
+          <div class="attn-text"><b>{{ ov.debtors.d120 | zar }}</b> sitting at 120+ days<small>chase or hand over — these balances are the hardest to collect</small></div>
           <mat-icon class="chev">chevron_right</mat-icon>
         </li>
         <li class="attn" [class.zero]="staleCompanies === 0" (click)="goTab('aging')">
@@ -136,11 +134,11 @@
                 <span class="co-age" [class.stale]="c.stale">
                   @if (c.stale) { <mat-icon>update</mat-icon>Out of date · }as at {{ c.asOfDate | date:'d MMM' }} ({{ daysOld(c.asOfDate) }}d old)
                 </span>
-                <span class="co-total">{{ c.total | currency:'ZAR':'R':'1.0-0' }}</span>
+                <span class="co-total">{{ c.total | zar }}</span>
               </div>
               <div class="co-bar">@for (g of agingSegs(c); track g.cls) {<span [class]="'seg ' + g.cls" [style.width.%]="g.pct" [matTooltip]="g.label + ' · ' + (g.pct | number:'1.0-0') + '%'"></span>}</div>
               <div class="co-foot">
-                <span>{{ barPct(c.overdue, c.total) | number:'1.0-0' }}% overdue · {{ c.d120 | currency:'ZAR':'R':'1.0-0' }} at 120+</span>
+                <span>{{ barPct(c.overdue, c.total) | number:'1.0-0' }}% overdue · {{ c.d120 | zar }} at 120+</span>
                 <span class="co-asof">{{ c.customerCount }} customers</span>
               </div>
             </li>
@@ -156,12 +154,12 @@
   <div class="kpi-grid animate-in delay-1">
     <button class="kpi kpi-creditors" (click)="goToCreditors()">
       <div class="kpi-head"><mat-icon>call_made</mat-icon><span>Creditors · payable</span></div>
-      <div class="kpi-value" [matTooltip]="(ov.creditors.totalPayable | currency:'ZAR':'R':'1.0-0') ?? ''" [countUp]="rAbbr(ov.creditors.totalPayable)"></div>
+      <div class="kpi-value" [matTooltip]="(ov.creditors.totalPayable | zar) ?? ''" [countUp]="rAbbr(ov.creditors.totalPayable)"></div>
       <div class="kpi-foot kpi-breakdown">
-        <span>Supplier invoices <b>{{ ov.creditors.unpaidInvoices | currency:'ZAR':'R':'1.0-0' }}</b></span>
-        <span>Requisitions <b>{{ ov.creditors.requisitions | currency:'ZAR':'R':'1.0-0' }}</b></span>
-        <span>Commitments /mo <b>{{ ov.creditors.commitmentsMonthly | currency:'ZAR':'R':'1.0-0' }}</b></span>
-        @if (ov.creditors.pendingExpenses > 0) { <span>Expenses <b>{{ ov.creditors.pendingExpenses | currency:'ZAR':'R':'1.0-0' }}</b></span> }
+        <span>Supplier invoices <b>{{ ov.creditors.unpaidInvoices | zar }}</b></span>
+        <span>Requisitions <b>{{ ov.creditors.requisitions | zar }}</b></span>
+        <span>Commitments /mo <b>{{ ov.creditors.commitmentsMonthly | zar }}</b></span>
+        @if (ov.creditors.pendingExpenses > 0) { <span>Expenses <b>{{ ov.creditors.pendingExpenses | zar }}</b></span> }
       </div>
     </button>
 
@@ -169,7 +167,7 @@
       <div class="kpi-head"><mat-icon>request_quote</mat-icon><span>Payment requests waiting</span></div>
       <div class="kpi-value" [countUp]="ov.invoices.paymentRequested"></div>
       <div class="kpi-foot">
-        <span>{{ ov.invoices.paymentRequestedAmount | currency:'ZAR':'R':'1.0-0' }} asked by departments</span>
+        <span>{{ ov.invoices.paymentRequestedAmount | zar }} asked by departments</span>
         <span class="kpi-sub">{{ ov.invoices.paymentRequested > 0 ? 'Click to review, pay or send back' : 'Nothing waiting on Finance' }}</span>
       </div>
     </button>
@@ -178,17 +176,17 @@
       <div class="kpi-head"><mat-icon>receipt_long</mat-icon><span>Requisitions to pay</span></div>
       <div class="kpi-value" [countUp]="ov.requisitions.requested"></div>
       <div class="kpi-foot">
-        <span>{{ ov.requisitions.requestedAmount | currency:'ZAR':'R':'1.0-0' }} petty cash / e-wallet / diesel</span>
+        <span>{{ ov.requisitions.requestedAmount | zar }} petty cash / e-wallet / diesel</span>
         <span class="kpi-sub">{{ quoteCounts.pending }} quotation request{{ quoteCounts.pending === 1 ? '' : 's' }} also pending</span>
       </div>
     </button>
 
     <button class="kpi kpi-cash" (click)="selectedStatus='Paid'; goTab('invoices'); applyFilters()">
       <div class="kpi-head"><mat-icon class="money-out">north_east</mat-icon><span>Paid out this month</span></div>
-      <div class="kpi-value money-out" [matTooltip]="(ov.invoices.paidThisMonth | currency:'ZAR':'R':'1.0-0') ?? ''" [countUp]="rAbbr(ov.invoices.paidThisMonth)"></div>
+      <div class="kpi-value money-out" [matTooltip]="(ov.invoices.paidThisMonth | zar) ?? ''" [countUp]="rAbbr(ov.invoices.paidThisMonth)"></div>
       <div class="kpi-foot">
         <span>to suppliers on <b>{{ ov.invoices.paid }}</b> paid invoice{{ ov.invoices.paid === 1 ? '' : 's' }} total</span>
-        <span class="kpi-sub">{{ ov.invoices.overdue }} overdue · {{ ov.invoices.unpaidAmount | currency:'ZAR':'R':'1.0-0' }} still unpaid</span>
+        <span class="kpi-sub">{{ ov.invoices.overdue }} overdue · {{ ov.invoices.unpaidAmount | zar }} still unpaid</span>
       </div>
     </button>
   </div>
@@ -203,18 +201,18 @@
       <ul class="attn-list">
         <li class="attn" [class.zero]="ov.invoices.paymentRequested === 0" (click)="openRequestedPayments()">
           <mat-icon>request_quote</mat-icon>
-          <div class="attn-text"><b>{{ ov.invoices.paymentRequested }}</b> supplier invoice{{ ov.invoices.paymentRequested === 1 ? '' : 's' }} awaiting payment decision<small>{{ ov.invoices.paymentRequestedAmount | currency:'ZAR':'R':'1.0-0' }}</small></div>
+          <div class="attn-text"><b>{{ ov.invoices.paymentRequested }}</b> supplier invoice{{ ov.invoices.paymentRequested === 1 ? '' : 's' }} awaiting payment decision<small>{{ ov.invoices.paymentRequestedAmount | zar }}</small></div>
           <mat-icon class="chev">chevron_right</mat-icon>
         </li>
         <li class="attn" [class.zero]="ov.requisitions.requested === 0" (click)="goTab('approvals', 'requisitions')">
           <mat-icon>receipt_long</mat-icon>
-          <div class="attn-text"><b>{{ ov.requisitions.requested }}</b> requisition{{ ov.requisitions.requested === 1 ? '' : 's' }} to pay<small>{{ ov.requisitions.requestedAmount | currency:'ZAR':'R':'1.0-0' }} petty cash / e-wallet / diesel</small></div>
+          <div class="attn-text"><b>{{ ov.requisitions.requested }}</b> requisition{{ ov.requisitions.requested === 1 ? '' : 's' }} to pay<small>{{ ov.requisitions.requestedAmount | zar }} petty cash / e-wallet / diesel</small></div>
           <mat-icon class="chev">chevron_right</mat-icon>
         </li>
         @if (packMeta?.me?.accountant || packMeta?.me?.isAdmin) {
           <li class="attn" [class.zero]="packsForMe.length === 0" (click)="goTab('approvals', 'packs')">
             <mat-icon>fact_check</mat-icon>
-            <div class="attn-text"><b>{{ packsForMe.length }}</b> payment pack{{ packsForMe.length === 1 ? '' : 's' }} waiting for your approval<small>{{ packsForMeTotal | currency:'ZAR':'R':'1.0-0' }} · prepared and checked by the clerks</small></div>
+            <div class="attn-text"><b>{{ packsForMe.length }}</b> payment pack{{ packsForMe.length === 1 ? '' : 's' }} waiting for your approval<small>{{ packsForMeTotal | zar }} · prepared and checked by the clerks</small></div>
             <mat-icon class="chev">chevron_right</mat-icon>
           </li>
         }
@@ -258,7 +256,7 @@
           <div class="sp-title"><mat-icon>request_quote</mat-icon><h3>Requested Payments</h3></div>
           <div class="sp-filters">
             <span class="sp-filter sp-pending active">Waiting ({{ ov.invoices.paymentRequested }})</span>
-            @if (ov.invoices.paymentRequestedAmount) { <span class="sp-filter">{{ ov.invoices.paymentRequestedAmount | currency:'ZAR':'R':'1.0-0' }}</span> }
+            @if (ov.invoices.paymentRequestedAmount) { <span class="sp-filter">{{ ov.invoices.paymentRequestedAmount | zar }}</span> }
             @if (packMeta?.me?.accountant || packMeta?.me?.isAdmin) { <span class="sp-filter" [class.active]="packsForMe.length > 0" [class.sp-pending]="packsForMe.length > 0" matTooltip="Payment packs waiting for your approval">Packs ({{ packsForMe.length }})</span> }
           </div>
           <button mat-icon-button class="sp-collapse" [matTooltip]="ovCollapsed.payments ? 'Expand' : 'Minimise'" [attr.aria-label]="ovCollapsed.payments ? 'Expand' : 'Minimise'" (click)="toggleOv('payments')"><mat-icon>{{ ovCollapsed.payments ? 'expand_more' : 'expand_less' }}</mat-icon></button>
@@ -271,14 +269,14 @@
               @if (ov.invoices.paymentRequested) {
                 <button class="sp-item sp-pending mini-row" (click)="goTab('approvals', 'payments')">
                   <div class="sp-avatar"><mat-icon>description</mat-icon></div>
-                  <div class="sp-info"><div class="sp-name">{{ ov.invoices.paymentRequested }} supplier invoice{{ ov.invoices.paymentRequested === 1 ? '' : 's' }}</div><div class="sp-items-text">awaiting a payment decision · {{ ov.invoices.paymentRequestedAmount | currency:'ZAR':'R':'1.0-0' }}</div></div>
+                  <div class="sp-info"><div class="sp-name">{{ ov.invoices.paymentRequested }} supplier invoice{{ ov.invoices.paymentRequested === 1 ? '' : 's' }}</div><div class="sp-items-text">awaiting a payment decision · {{ ov.invoices.paymentRequestedAmount | zar }}</div></div>
                   <mat-icon class="mini-go">chevron_right</mat-icon>
                 </button>
               }
               @for (b of packsForMe.slice(0, 3); track b.id) {
                 <button class="sp-item sp-pending mini-row" (click)="openPack(b.id)">
                   <div class="sp-avatar">{{ b.companyCode }}</div>
-                  <div class="sp-info"><div class="sp-name">{{ packSuppliersLabel(b.suppliers) }} <span class="sp-dept">{{ b.batchNumber }} · {{ packCompanyName(b.companyCode) }}</span></div><div class="sp-items-text">{{ b.items }} payment{{ b.items === 1 ? '' : 's' }} · {{ b.totalAmount | currency:'ZAR':'R':'1.0-0' }} · by {{ b.preparedByName || '—' }}</div></div>
+                  <div class="sp-info"><div class="sp-name">{{ packSuppliersLabel(b.suppliers) }} <span class="sp-dept">{{ b.batchNumber }} · {{ packCompanyName(b.companyCode) }}</span></div><div class="sp-items-text">{{ b.items }} payment{{ b.items === 1 ? '' : 's' }} · {{ b.totalAmount | zar }} · by {{ b.preparedByName || '—' }}</div></div>
                   <mat-icon class="mini-go">chevron_right</mat-icon>
                 </button>
               }
@@ -307,7 +305,7 @@
               @for (q of ovPendingQuotes.slice(0, 3); track q.id) {
                 <button class="sp-item sp-pending mini-row" (click)="goTab('approvals', 'quotes')">
                   <div class="sp-avatar">{{ spInitials(q.requestedBy) }}</div>
-                  <div class="sp-info"><div class="sp-name">{{ q.subject }} <span class="sp-dept">{{ q.requestedBy }}</span></div><div class="sp-items-text">{{ q.department || q.company || '' }}@if (q.estimatedAmount) { · ~{{ q.estimatedAmount | currency:'ZAR':'R':'1.0-0' }} } · {{ q.submittedAt | date:'d MMM' }}</div></div>
+                  <div class="sp-info"><div class="sp-name">{{ q.subject }} <span class="sp-dept">{{ q.requestedBy }}</span></div><div class="sp-items-text">{{ q.department || q.company || '' }}@if (q.estimatedAmount) { · ~{{ q.estimatedAmount | zar }} } · {{ q.submittedAt | date:'d MMM' }}</div></div>
                   <span class="sp-priority" [class]="'sp-priority prio-' + (q.priority || 'normal').toLowerCase()">{{ q.priority }}</span>
                   <mat-icon class="mini-go">chevron_right</mat-icon>
                 </button>
@@ -337,7 +335,7 @@
               @for (r of ovRequestedReqs.slice(0, 3); track r.id) {
                 <button class="sp-item sp-requested mini-row" (click)="setRequisitionFilter('Requested'); goTab('approvals', 'requisitions')">
                   <div class="sp-avatar">{{ spInitials(r.paidTo) }}</div>
-                  <div class="sp-info"><div class="sp-name">{{ r.paidTo || 'Unknown' }} <span class="sp-dept">{{ r.department || 'Logistics' }}</span></div><div class="sp-items-text">{{ r.rfNumber ? 'RF ' + r.rfNumber : 'No RF' }} · {{ r.total | currency:'ZAR':'R':'1.0-0' }} · {{ r.date | date:'d MMM' }}</div></div>
+                  <div class="sp-info"><div class="sp-name">{{ r.paidTo || 'Unknown' }} <span class="sp-dept">{{ r.department || 'Logistics' }}</span></div><div class="sp-items-text">{{ r.rfNumber ? 'RF ' + r.rfNumber : 'No RF' }} · {{ r.total | zar }} · {{ r.date | date:'d MMM' }}</div></div>
                   <mat-icon class="mini-go">chevron_right</mat-icon>
                 </button>
               }
@@ -361,10 +359,10 @@
       <mat-icon class="tab-icon">account_balance</mat-icon> Cashflow
     </ng-template>
     <div class="tab-body">
-      <div class="tab-intro">
-        <h2>Group Cashflow</h2>
+      <details class="tab-intro">
+        <summary><mat-icon aria-hidden="true">info</mat-icon><span>About Group Cashflow</span></summary>
         <p>The group cashflow workbook, kept live. For each paying company: bank balance − payments in open packs − debit orders − monthly payments = closing balance. Click a company to capture its balance, see the payments making up the figure, and keep its debit orders and monthly payments. Excel gives the same workbook as the template.</p>
-      </div>
+      </details>
       @if (isTab('cashflow')) { <app-finance-cashflow [readOnly]="true" (openBatch)="openPack($event)"></app-finance-cashflow> }
     </div>
   </mat-tab>
@@ -375,10 +373,10 @@
       <mat-icon class="tab-icon">hourglass_bottom</mat-icon> Aging
     </ng-template>
     <div class="tab-body">
-      <div class="tab-intro">
-        <h2>Creditors Age Analysis</h2>
+      <details class="tab-intro">
+        <summary><mat-icon aria-hidden="true">info</mat-icon><span>About Creditors Age Analysis</span></summary>
         <p>Who each company owes and how old it is — the Sage aged payables per paying company, uploaded as dated snapshots. Pick a company, see every vendor's Current / 1–30 / 31–60 / 61–90 / Over 90, what is already in a payment pack, and start a payment straight from the row. These vendors are also offered first when adding payments to a pack.</p>
-      </div>
+      </details>
       @if (isTab('creditors-aging')) { <app-finance-creditors-aging (pay)="payFromAging($event)" (paidHistory)="historyFromAging($event)" (openBatch)="openPack($event)"></app-finance-creditors-aging> }
     </div>
   </mat-tab>
@@ -398,7 +396,7 @@
         <div class="sp-title"><mat-icon>request_quote</mat-icon><h3>Requested Payments</h3></div>
         <div class="sp-filters">
           <span class="sp-filter active">Waiting ({{ ov?.invoices?.paymentRequested ?? 0 }})</span>
-          @if (ov?.invoices?.paymentRequestedAmount) { <span class="sp-filter">{{ ov!.invoices.paymentRequestedAmount | currency:'ZAR':'R':'1.0-0' }}</span> }
+          @if (ov?.invoices?.paymentRequestedAmount) { <span class="sp-filter">{{ ov!.invoices.paymentRequestedAmount | zar }}</span> }
         </div>
         <button mat-flat-button color="primary" (click)="openRequestedPayments()"><mat-icon>rule</mat-icon> Review payments</button>
         <button mat-icon-button class="sp-collapse" [attr.aria-label]="collapsed.payments ? 'Expand' : 'Minimise'" [matTooltip]="collapsed.payments ? 'Expand' : 'Minimise'" [attr.aria-expanded]="!collapsed.payments" (click)="togglePanel('payments')"><mat-icon>{{ collapsed.payments ? 'expand_more' : 'expand_less' }}</mat-icon></button>
@@ -415,7 +413,7 @@
         <div class="sp-title"><mat-icon>fact_check</mat-icon><h3>Payment packs for your approval</h3></div>
         <div class="sp-filters">
           <span class="sp-filter sp-pending active">Yours ({{ packsForMe.length }})</span>
-          @if (packsForMeTotal) { <span class="sp-filter">{{ packsForMeTotal | currency:'ZAR':'R':'1.0-0' }}</span> }
+          @if (packsForMeTotal) { <span class="sp-filter">{{ packsForMeTotal | zar }}</span> }
           @if (packsForOthers.length) { <span class="sp-filter" matTooltip="Awaiting another company's accountant">Other accountants ({{ packsForOthers.length }})</span> }
         </div>
         <button mat-icon-button [disabled]="packsLoading" matTooltip="Refresh" aria-label="Refresh" (click)="loadPacksAwaiting()"><mat-icon>refresh</mat-icon></button>
@@ -434,7 +432,7 @@
               <div class="sp-avatar">{{ b.companyCode }}</div>
               <div class="sp-info">
                 <div class="sp-name">{{ packSuppliersLabel(b.suppliers) }} <span class="sp-dept">{{ b.batchNumber }} · {{ packCompanyName(b.companyCode) }}</span></div>
-                <div class="sp-items-text"><mat-icon>payments</mat-icon> {{ b.items }} payment{{ b.items === 1 ? '' : 's' }} · {{ b.totalAmount | currency:'ZAR':'R':'1.2-2' }} · {{ b.documents }} document{{ b.documents === 1 ? '' : 's' }}</div>
+                <div class="sp-items-text"><mat-icon>payments</mat-icon> {{ b.items }} payment{{ b.items === 1 ? '' : 's' }} · {{ b.totalAmount | zar:2 }} · {{ b.documents }} document{{ b.documents === 1 ? '' : 's' }}</div>
                 <div class="sp-meta">
                   <span class="sp-priority" [class]="'prio-' + (b.checksStatus === 'REVIEW' ? 'high' : 'normal')">Checks: {{ b.checksStatus || 'n/a' }}</span>
                   <span class="sp-date">Prepared by {{ b.preparedByName || '—' }} · submitted {{ (b.submittedAt || b.updatedAt || b.createdAt) | date:'d MMM, HH:mm' }}</span>
@@ -480,7 +478,7 @@
             <div class="sp-avatar">{{spInitials(r.paidTo)}}</div>
             <div class="sp-info">
               <div class="sp-name">{{r.paidTo || 'Unknown'}} <span class="sp-dept">{{r.department || 'Logistics'}}</span></div>
-              <div class="sp-items-text"><mat-icon>receipt_long</mat-icon> {{r.rfNumber ? 'RF ' + r.rfNumber : 'No RF'}} · {{r.total | currency:'ZAR':'symbol':'1.2-2'}}</div>
+              <div class="sp-items-text"><mat-icon>receipt_long</mat-icon> {{r.rfNumber ? 'RF ' + r.rfNumber : 'No RF'}} · {{r.total | zar:2}}</div>
               @if (r.reason) { <div class="sp-purpose">{{r.reason}}</div> }
               <div class="sp-meta">
                 @if (r.paymentMethod) { <span class="sp-priority prio-normal">{{r.paymentMethod}}</span> }
@@ -531,10 +529,10 @@
       <mat-icon class="tab-icon">payments</mat-icon> Payment packs
     </ng-template>
     <div class="tab-body">
-      <div class="tab-intro">
-        <h2>Creditors Payment Packs</h2>
+      <details class="tab-intro">
+        <summary><mat-icon aria-hidden="true">info</mat-icon><span>About Creditors Payment Packs</span></summary>
         <p>Pay suppliers the controlled way. Build a batch per paying company, attach the documents each payment type requires, let the system check them (bank letters, duplicates, VAT numbers, totals), then the company accountant approves, the director decides each payment and signs, the bank user loads and marks paid, and the batch closes with proof of payment. Everything is locked and audited once signed.</p>
-      </div>
+      </details>
       @if (isTab('creditors')) { <app-finance-creditors #creditorsRef></app-finance-creditors> }
     </div>
   </mat-tab>
@@ -545,10 +543,10 @@
       <mat-icon class="tab-icon">event_available</mat-icon> Payment schedule
     </ng-template>
     <div class="tab-body">
-      <div class="tab-intro">
-        <h2>Payment Schedule</h2>
+      <details class="tab-intro">
+        <summary><mat-icon aria-hidden="true">info</mat-icon><span>About Payment Schedule</span></summary>
         <p>Everything the directors have signed, booked on the next pay-run. We pay on <b>Mondays and Wednesdays</b>. The treasurer downloads the bank file, loads it, releases the payment, marks it paid and uploads each proof of payment — then the batch closes.</p>
-      </div>
+      </details>
       @if (isTab('schedule')) { <app-finance-payment-schedule></app-finance-payment-schedule> }
     </div>
   </mat-tab>
@@ -662,12 +660,24 @@
         </div>
       } @else if (invoices.length > 0) {
         <div class="table-wrapper">
+          <mat-menu #invMenu="matMenu" xPosition="before">
+            <ng-template matMenuContent let-invoice="inv">
+              @if (invoice.fileName) {
+                <button mat-menu-item (click)="openInvoiceFile(invoice)"><mat-icon>picture_as_pdf</mat-icon> Open PDF</button>
+                <button mat-menu-item (click)="downloadInvoice(invoice)"><mat-icon>download</mat-icon> Download</button>
+              }
+              <button mat-menu-item (click)="viewInvoice(invoice)"><mat-icon>open_in_new</mat-icon> Open in Books</button>
+              @if (invoice.hasPop) { <button mat-menu-item (click)="viewPop(invoice)"><mat-icon>receipt_long</mat-icon> Proof of payment</button> }
+              @if (invoice.status === 'Paid') { <button mat-menu-item (click)="markUnpaid(invoice)"><mat-icon>undo</mat-icon> Mark as unpaid</button> }
+              @else if (invoice.status !== 'Draft' && invoice.status !== 'Archived') { <button mat-menu-item (click)="markPaid(invoice)"><mat-icon>paid</mat-icon> Mark as paid</button> }
+            </ng-template>
+          </mat-menu>
           <table mat-table [dataSource]="invoices" class="modern-table">
             <!-- Invoice Number -->
             <ng-container matColumnDef="invoiceNumber">
               <th mat-header-cell *matHeaderCellDef>Invoice #</th>
               <td mat-cell *matCellDef="let invoice">
-                <span class="invoice-num">{{ invoice.invoiceNumber || 'N/A' }}</span>
+                @if (invoice.invoiceNumber) { <span class="invoice-num">{{ invoice.invoiceNumber }}</span> } @else { <span class="muted-cell" title="No invoice number captured">—</span> }
               </td>
             </ng-container>
 
@@ -709,7 +719,7 @@
             <ng-container matColumnDef="total">
               <th mat-header-cell *matHeaderCellDef class="num">Total</th>
               <td mat-cell *matCellDef="let invoice" class="num">
-                <span class="amount-cell">{{ invoice.total | currency:'ZAR':'R':'1.2-2' }}</span>
+                <span class="amount-cell">{{ invoice.total | zar:2 }}</span>
               </td>
             </ng-container>
 
@@ -728,33 +738,8 @@
             <ng-container matColumnDef="actions">
               <th mat-header-cell *matHeaderCellDef>Actions</th>
               <td mat-cell *matCellDef="let invoice">
-                <div class="action-btns">
-                  @if (invoice.fileName) {
-                    <button aria-label="Open PDF" class="action-btn view" (click)="openInvoiceFile(invoice)" matTooltip="Open PDF">
-                      <mat-icon>picture_as_pdf</mat-icon>
-                    </button>
-                    <button aria-label="Download" class="action-btn download" (click)="downloadInvoice(invoice)" matTooltip="Download">
-                      <mat-icon>download</mat-icon>
-                    </button>
-                  }
-                  <button aria-label="Open in Books" class="action-btn view" (click)="viewInvoice(invoice)" matTooltip="Open in Books">
-                    <mat-icon>open_in_new</mat-icon>
-                  </button>
-                  @if (invoice.hasPop) {
-                    <button aria-label="Proof of payment" class="action-btn paid" (click)="viewPop(invoice)" matTooltip="Proof of payment: {{ invoice.popFileName }}">
-                      <mat-icon>receipt_long</mat-icon>
-                    </button>
-                  }
-                  @if (invoice.status === 'Paid') {
-                    <button aria-label="Mark as Unpaid" class="action-btn unpaid" (click)="markUnpaid(invoice)" matTooltip="Mark as Unpaid">
-                      <mat-icon>undo</mat-icon>
-                    </button>
-                  } @else if (invoice.status !== 'Draft' && invoice.status !== 'Archived') {
-                    <button aria-label="Mark as Paid" class="action-btn paid" (click)="markPaid(invoice)" matTooltip="Mark as Paid">
-                      <mat-icon>paid</mat-icon>
-                    </button>
-                  }
-                </div>
+                <!-- One "⋯" menu per row (it was four coloured icons: busy and risky-looking) -->
+                <button mat-icon-button [matMenuTriggerFor]="invMenu" [matMenuTriggerData]="{ inv: invoice }" aria-label="Invoice actions" matTooltip="Actions"><mat-icon>more_horiz</mat-icon></button>
               </td>
             </ng-container>
 
@@ -794,10 +779,10 @@
       @if (vaultExpired + vaultExpiring > 0) { <span class="tab-badge" [class.danger]="vaultExpired > 0" [class.warn]="vaultExpired === 0">{{ vaultExpired + vaultExpiring }}</span> }
     </ng-template>
     <div class="tab-body">
-      <div class="tab-intro">
-        <h2>Compliance Vault</h2>
+      <details class="tab-intro">
+        <summary><mat-icon aria-hidden="true">info</mat-icon><span>About Compliance Vault</span></summary>
         <p>Statutory documents every company must keep current — tax clearance, B-BBEE, CSD, bank confirmation. Finance owns the renewals; the Tenders team reads the same vault.</p>
-      </div>
+      </details>
       @if (isTab('vault')) { <app-finance-vault></app-finance-vault> }
     </div>
   </mat-tab>
@@ -810,10 +795,10 @@
       <mat-icon class="tab-icon">menu_book</mat-icon> Book Keeping
     </ng-template>
     <div class="tab-body">
-      <div class="tab-intro">
-        <h2>Book Keeping</h2>
+      <details class="tab-intro">
+        <summary><mat-icon aria-hidden="true">info</mat-icon><span>About Book Keeping</span></summary>
         <p>Every sales invoice on one line: what we invoiced, whether it went out on a trip sheet, the credit note against it and the date the POD came back. Anything that went out but has no POD is what the branches still need to collect — filter on <b>Went out — POD needed</b> and export the list.</p>
-      </div>
+      </details>
       @if (isTab('bookkeeping')) { <app-finance-bookkeeping></app-finance-bookkeeping> }
     </div>
   </mat-tab>
@@ -825,10 +810,10 @@
       @if (podUnlinked > 0) { <span class="tab-badge warn">{{ podUnlinked }}</span> }
     </ng-template>
     <div class="tab-body">
-      <div class="tab-intro">
-        <h2>Proof of Delivery</h2>
+      <details class="tab-intro">
+        <summary><mat-icon aria-hidden="true">info</mat-icon><span>About Proof of Delivery</span></summary>
         <p>A signed POD is what lets Finance invoice and collect. Unlinked PODs are deliveries we can't yet bill — link them to their invoice numbers or run Reconcile.</p>
-      </div>
+      </details>
         @if (isTab('pods')) { <app-finance-pods></app-finance-pods> }
     </div>
   </mat-tab>
@@ -839,10 +824,10 @@
       <mat-icon class="tab-icon">hourglass_bottom</mat-icon> Aging
     </ng-template>
     <div class="tab-body">
-      <div class="tab-intro">
-        <h2>Debtors Age Analysis</h2>
+      <details class="tab-intro">
+        <summary><mat-icon aria-hidden="true">info</mat-icon><span>About Debtors Age Analysis</span></summary>
         <p>Who owes us, and for how long. Upload the Sage aging workbook for each company; every open invoice is bucketed into Current / 30 / 60 / 90 / 120+ days with drill-down to the documents and whether a POD is on file.</p>
-      </div>
+      </details>
       @if (isTab('aging')) { <app-finance-aging></app-finance-aging> }
     </div>
   </mat-tab>
@@ -853,10 +838,10 @@
       <mat-icon class="tab-icon">payments</mat-icon> Remittances
     </ng-template>
     <div class="tab-body">
-      <div class="tab-intro">
-        <h2>Remittance Advices</h2>
+      <details class="tab-intro">
+        <summary><mat-icon aria-hidden="true">info</mat-icon><span>About Remittance Advices</span></summary>
         <p>Every night at 00:00 the finance mailbox is checked for remittance / proof-of-payment emails. The email, its PDF attachments and the invoice numbers read from them are listed here and matched against the latest aging so you can see what was paid, what is still open, and whether a POD exists — then mark it Allocated once captured in Sage.</p>
-      </div>
+      </details>
       @if (isTab('remittances')) { <app-finance-remittances></app-finance-remittances> }
     </div>
   </mat-tab>
@@ -867,10 +852,10 @@
       <mat-icon class="tab-icon">undo</mat-icon> Credit Notes
     </ng-template>
     <div class="tab-body">
-      <div class="tab-intro">
-        <h2>Credit Notes</h2>
+      <details class="tab-intro">
+        <summary><mat-icon aria-hidden="true">info</mat-icon><span>About Credit Notes</span></summary>
         <p>Everything the group has credited, from the Sage sales history, stitched to the original invoice (same customer and products), to the aging (is the credit still unapplied on the debtor's account?) and to the signed authorisation PDF a manager uploaded. A credit with no signed copy is flagged — that's the control Sales and Finance both rely on.</p>
-      </div>
+      </details>
       @if (isTab('credit-notes')) { <app-finance-credit-notes></app-finance-credit-notes> }
     </div>
   </mat-tab>
@@ -881,10 +866,10 @@
       <mat-icon class="tab-icon">inventory_2</mat-icon> Packs
     </ng-template>
     <div class="tab-body">
-      <div class="tab-intro">
-        <h2>Invoice Packs</h2>
+      <details class="tab-intro">
+        <summary><mat-icon aria-hidden="true">info</mat-icon><span>About Invoice Packs</span></summary>
         <p>The complete paper trail for a sale in one PDF — delivery note, tax invoice, order confirmation, the customer's order e-mail and the filled-in order form — tracked by invoice number. Upload a scanned pack and we read the invoice number off it for you to confirm; Sage fills in the customer, order and totals. Packs can also be assembled from separate documents, and in time from what the intranet already holds.</p>
-      </div>
+      </details>
       @if (isTab('packs')) { <app-finance-packs></app-finance-packs> }
     </div>
   </mat-tab>
@@ -946,7 +931,7 @@
           </div>
           <div>
             <h2>Requested Payments</h2>
-            <p>{{ selectedCompany }} · {{ requestedPayments.length }} waiting · {{ requestedTotal | currency:'ZAR':'R':'1.0-0' }}</p>
+            <p>{{ selectedCompany }} · {{ requestedPayments.length }} waiting · {{ requestedTotal | zar }}</p>
           </div>
         </div>
         <button aria-label="Close" class="dialog-close" (click)="closeRequestedPayments()">
@@ -987,7 +972,7 @@
                   </div>
                 </div>
                 <div class="rp-card-center">
-                  <span class="rp-amount">{{ payment.total | currency:'ZAR':'R':'1.2-2' }}</span>
+                  <span class="rp-amount">{{ payment.total | zar:2 }}</span>
                   <span class="rp-date">{{ payment.invoiceDate | date:'dd MMM yyyy' }}</span>
                   <span class="rp-cat">{{ payment.category }}</span>
                 </div>
@@ -1066,7 +1051,7 @@
           </div>
           <div class="preview-field span2">
             <span class="preview-label">Total to pay</span>
-            <span class="preview-value amount">{{ previewPayment.total | currency:'ZAR':'R':'1.2-2' }}</span>
+            <span class="preview-value amount">{{ previewPayment.total | zar:2 }}</span>
           </div>
         </div>
 

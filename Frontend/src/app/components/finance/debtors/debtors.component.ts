@@ -14,6 +14,7 @@ import { PageHeaderComponent } from '../../../ui/page-header/page-header.compone
 import { KpiItem, KpiStripComponent } from '../../../ui/kpi-strip/kpi-strip.component';
 import { SkeletonRowsComponent } from '../../../ui/skeleton-rows/skeleton-rows.component';
 import { DataTableComponent, TableColumn, TableView, formatMoney } from '../../../ui/data-table/data-table.component';
+import { ZarPipe } from '../../../ui/zar.pipe';
 
 interface CustomerRow {
   customerNumber: string;
@@ -68,7 +69,7 @@ interface CustomerDetail {
 @Component({
   selector: 'app-debtors',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, MatButtonModule, MatTooltipModule, NavbarComponent, PageHeaderComponent, KpiStripComponent, SkeletonRowsComponent, DataTableComponent],
+  imports: [ZarPipe, CommonModule, FormsModule, MatIconModule, MatButtonModule, MatTooltipModule, NavbarComponent, PageHeaderComponent, KpiStripComponent, SkeletonRowsComponent, DataTableComponent],
   template: `
     <app-navbar></app-navbar>
     <main class="db-container">
@@ -87,14 +88,14 @@ interface CustomerDetail {
         <div class="db-companies">
           <button type="button" class="db-company" [class.active]="activeCompany() === null" [attr.aria-pressed]="activeCompany() === null" (click)="selectCompany(null)">
             <span class="db-company-name">All companies</span>
-            <span class="db-company-out">{{ s.totalOutstanding | currency:'ZAR':'symbol':'1.0-0' }}</span>
+            <span class="db-company-out">{{ s.totalOutstanding | zar }}</span>
             <span class="db-company-meta">{{ s.customerCount }} customers</span>
           </button>
           @for (co of s.byCompany; track co.code) {
             <button type="button" class="db-company" [class.active]="activeCompany() === co.code" [attr.aria-pressed]="activeCompany() === co.code" (click)="selectCompany(co.code ?? null)">
               <span class="db-company-name">{{ co.company }}</span>
-              <span class="db-company-out">{{ co.outstanding | currency:'ZAR':'symbol':'1.0-0' }}</span>
-              <span class="db-company-meta">{{ co.customerCount }} customers · {{ co.collected | currency:'ZAR':'symbol':'1.0-0' }} collected</span>
+              <span class="db-company-out">{{ co.outstanding | zar }}</span>
+              <span class="db-company-meta">{{ co.customerCount }} customers · {{ co.collected | zar }} collected</span>
             </button>
           }
         </div>
@@ -120,10 +121,10 @@ interface CustomerDetail {
           </div>
 
           <div class="db-dialog-metrics">
-            <div class="db-metric"><span class="db-metric-label">Net sales</span><span class="db-metric-value">{{ d.netSales | currency:'ZAR':'symbol':'1.2-2' }}</span></div>
-            <div class="db-metric"><span class="db-metric-label">Collected</span><span class="db-metric-value green">{{ d.collected | currency:'ZAR':'symbol':'1.2-2' }}</span></div>
-            <div class="db-metric"><span class="db-metric-label">Outstanding</span><span class="db-metric-value" [class.red]="d.outstanding > 0">{{ d.outstanding | currency:'ZAR':'symbol':'1.2-2' }}</span></div>
-            <button mat-flat-button color="primary" class="db-collect-btn" (click)="openCollect(d)"><mat-icon>payments</mat-icon> Record collection</button>
+            <div class="db-metric"><span class="db-metric-label">Net sales</span><span class="db-metric-value">{{ d.netSales | zar:2 }}</span></div>
+            <div class="db-metric"><span class="db-metric-label">Collected</span><span class="db-metric-value green">{{ d.collected | zar:2 }}</span></div>
+            <div class="db-metric"><span class="db-metric-label">Outstanding</span><span class="db-metric-value" [class.red]="d.outstanding > 0">{{ d.outstanding | zar:2 }}</span></div>
+            <button data-welly="finance.debtors.record-collection" mat-flat-button color="primary" class="db-collect-btn" (click)="openCollect(d)"><mat-icon>payments</mat-icon> Record collection</button>
           </div>
 
           <div class="db-dialog-body">
@@ -141,7 +142,7 @@ interface CustomerDetail {
                         <td>{{ p.paymentMethod || '—' }}</td>
                         <td>{{ p.paymentReference || '—' }}</td>
                         <td>{{ p.recordedByName || '—' }}</td>
-                        <td class="num db-collected">{{ p.amount | currency:'ZAR':'symbol':'1.2-2' }}</td>
+                        <td class="num db-collected">{{ p.amount | zar:2 }}</td>
                         <td><button mat-icon-button class="db-del" aria-label="Delete collection" (click)="deleteCollection(p, d)"><mat-icon>delete</mat-icon></button></td>
                       </tr>
                     }
@@ -161,7 +162,7 @@ interface CustomerDetail {
                       <td>{{ i.transactionType }}</td>
                       <td class="db-prod">{{ i.productDescription }}</td>
                       <td class="num">{{ i.quantity | number:'1.0-2' }}</td>
-                      <td class="num">{{ i.netSales | currency:'ZAR':'symbol':'1.2-2' }}</td>
+                      <td class="num">{{ i.netSales | zar:2 }}</td>
                     </tr>
                   }
                 </tbody>
@@ -181,7 +182,7 @@ interface CustomerDetail {
             <button aria-label="Close" mat-icon-button (click)="closeCollect()"><mat-icon>close</mat-icon></button>
           </div>
           <div class="db-collect-body">
-            <p class="db-collect-cust">{{ cf.customerName || cf.customerNumber }} · Outstanding {{ cf.outstanding | currency:'ZAR':'symbol':'1.2-2' }}</p>
+            <p class="db-collect-cust">{{ cf.customerName || cf.customerNumber }} · Outstanding {{ cf.outstanding | zar:2 }}</p>
             <label>Amount *</label>
             <input type="number" [(ngModel)]="collectAmount" placeholder="0.00" />
             <label>Date</label>

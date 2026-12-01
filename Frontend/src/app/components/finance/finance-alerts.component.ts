@@ -6,6 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { environment } from '../../../environments/environment';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 interface StaleCo { company: string; code: string; snapshotId?: number; asOf?: string; days?: number; level: 'ok' | 'amber' | 'red' | 'missing'; totalBalance: number; }
 interface UnsignedCn { number: string; company: string; customerNumber: string; customerName: string; date: string; value: number; }
@@ -28,7 +29,7 @@ export interface FinanceAlerts {
 @Component({
   selector: 'app-finance-alerts',
   standalone: true,
-  imports: [CommonModule, RouterModule, MatIconModule, MatButtonModule, MatTooltipModule],
+  imports: [ZarPipe, CommonModule, RouterModule, MatIconModule, MatButtonModule, MatTooltipModule],
   template: `
     @if (alerts(); as a) {
       <div class="alerts" [class.quiet]="a.total === 0">
@@ -58,14 +59,14 @@ export interface FinanceAlerts {
           <!-- Unsigned credits -->
           <button class="card" [class.red]="a.unsignedCredits.count > 0" (click)="go.emit('credit-notes:unsigned')">
             <div class="c-head"><mat-icon>draw</mat-icon> Credits without signed copy</div>
-            <div class="c-value">{{ a.unsignedCredits.count }} <small>{{ a.unsignedCredits.value | currency:'ZAR':'R':'1.0-0' }}</small></div>
+            <div class="c-value">{{ a.unsignedCredits.count }} <small>{{ a.unsignedCredits.value | zar }}</small></div>
             <div class="c-foot">posted in Sage &gt; {{ a.thresholds.unsignedAfterDays }} days ago · last 12 months</div>
           </button>
 
           <!-- No POD -->
           <button class="card" [class.red]="a.noPodInvoices.count > 0" (click)="go.emit('aging:nopod')">
             <div class="c-head"><mat-icon>gavel</mat-icon> 60+ days, no POD</div>
-            <div class="c-value">{{ a.noPodInvoices.count }} <small>{{ a.noPodInvoices.value | currency:'ZAR':'R':'1.0-0' }}</small></div>
+            <div class="c-value">{{ a.noPodInvoices.count }} <small>{{ a.noPodInvoices.value | zar }}</small></div>
             <div class="c-foot">
               @for (c of a.noPodInvoices.byCompany; track c.company) { <span>{{ shortCo(c.company) }} {{ c.count }}</span> }
               @if (a.noPodInvoices.count === 0) { <span>every old invoice has proof of delivery</span> }
@@ -96,7 +97,7 @@ export interface FinanceAlerts {
                 <table>
                   <tr><th>Invoice</th><th>Customer</th><th>Co</th><th class="r">Age</th><th class="r">Balance</th></tr>
                   @for (i of a.noPodInvoices.items; track i.documentNumber + i.code) {
-                    <tr><td class="mono">{{ i.documentNumber }}</td><td class="ell" [title]="i.customerName">{{ i.customerName }}</td><td>{{ i.code }}</td><td class="r">{{ i.ageDays }}d</td><td class="r mono">{{ i.balance | currency:'ZAR':'R':'1.0-0' }}</td></tr>
+                    <tr><td class="mono">{{ i.documentNumber }}</td><td class="ell" [title]="i.customerName">{{ i.customerName }}</td><td>{{ i.code }}</td><td class="r">{{ i.ageDays }}d</td><td class="r mono">{{ i.balance | zar }}</td></tr>
                   }
                 </table>
               </div>
@@ -107,7 +108,7 @@ export interface FinanceAlerts {
                 <table>
                   <tr><th>Credit</th><th>Customer</th><th>Co</th><th>Date</th><th class="r">Value</th></tr>
                   @for (c of a.unsignedCredits.items; track c.number + c.company) {
-                    <tr><td class="mono">{{ c.number }}</td><td class="ell" [title]="c.customerName">{{ c.customerName }}</td><td>{{ c.company }}</td><td>{{ c.date | date:'d MMM yy' }}</td><td class="r mono">{{ c.value | currency:'ZAR':'R':'1.0-0' }}</td></tr>
+                    <tr><td class="mono">{{ c.number }}</td><td class="ell" [title]="c.customerName">{{ c.customerName }}</td><td>{{ c.company }}</td><td>{{ c.date | date:'d MMM yy' }}</td><td class="r mono">{{ c.value | zar }}</td></tr>
                   }
                 </table>
               </div>

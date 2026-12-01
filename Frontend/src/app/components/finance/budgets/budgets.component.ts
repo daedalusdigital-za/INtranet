@@ -16,6 +16,7 @@ import { SkeletonRowsComponent } from '../../../ui/skeleton-rows/skeleton-rows.c
 import { EmptyStateComponent } from '../../../ui/empty-state/empty-state.component';
 import { ChipTone, StatusChipComponent } from '../../../ui/status-chip/status-chip.component';
 import { formatMoney } from '../../../ui/data-table/data-table.component';
+import { ZarPipe } from '../../../ui/zar.pipe';
 
 const STATUS_TONES: Record<string, ChipTone> = {
   'Draft': 'neutral',
@@ -27,7 +28,7 @@ const STATUS_TONES: Record<string, ChipTone> = {
 @Component({
   selector: 'app-budgets',
   standalone: true,
-  imports: [
+  imports: [ZarPipe, 
     CommonModule,
     RouterModule,
     MatButtonModule,

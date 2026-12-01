@@ -37,6 +37,7 @@ import { EmptyStateComponent } from '../../../ui/empty-state/empty-state.compone
 import { SkeletonRowsComponent } from '../../../ui/skeleton-rows/skeleton-rows.component';
 import { ChipTone, StatusChipComponent } from '../../../ui/status-chip/status-chip.component';
 import { NavbarComponent } from '../../shared/navbar/navbar.component';
+import { ZarPipe } from '../../../ui/zar.pipe';
 
 const VAT_RATE = 0.15; // South African VAT
 
@@ -48,7 +49,7 @@ interface Department {
 @Component({
   selector: 'app-expenses',
   standalone: true,
-  imports: [
+  imports: [ZarPipe, 
     CommonModule,
     RouterModule,
     FormsModule,
@@ -80,28 +81,28 @@ interface Department {
         <button type="button" class="sum-card pending" [class.active]="statusFilter === 'Pending'" [attr.aria-pressed]="statusFilter === 'Pending'" (click)="setFilter('Pending')">
           <div class="sum-icon"><mat-icon>pending_actions</mat-icon></div>
           <div class="sum-body">
-            <span class="sum-value">{{ totals.pending | currency:'ZAR':'symbol':'1.0-0' }}</span>
+            <span class="sum-value">{{ totals.pending | zar }}</span>
             <span class="sum-label">Pending · {{ counts.pending }}</span>
           </div>
         </button>
         <button type="button" class="sum-card approved" [class.active]="statusFilter === 'Approved'" [attr.aria-pressed]="statusFilter === 'Approved'" (click)="setFilter('Approved')">
           <div class="sum-icon"><mat-icon>verified</mat-icon></div>
           <div class="sum-body">
-            <span class="sum-value">{{ totals.approved | currency:'ZAR':'symbol':'1.0-0' }}</span>
+            <span class="sum-value">{{ totals.approved | zar }}</span>
             <span class="sum-label">Approved · {{ counts.approved }}</span>
           </div>
         </button>
         <button type="button" class="sum-card paid" [class.active]="statusFilter === 'Paid'" [attr.aria-pressed]="statusFilter === 'Paid'" (click)="setFilter('Paid')">
           <div class="sum-icon"><mat-icon>task_alt</mat-icon></div>
           <div class="sum-body">
-            <span class="sum-value">{{ totals.paid | currency:'ZAR':'symbol':'1.0-0' }}</span>
+            <span class="sum-value">{{ totals.paid | zar }}</span>
             <span class="sum-label">Paid · {{ counts.paid }}</span>
           </div>
         </button>
         <button type="button" class="sum-card all" [class.active]="statusFilter === ''" [attr.aria-pressed]="statusFilter === ''" (click)="setFilter('')">
           <div class="sum-icon"><mat-icon>summarize</mat-icon></div>
           <div class="sum-body">
-            <span class="sum-value">{{ totals.all | currency:'ZAR':'symbol':'1.0-0' }}</span>
+            <span class="sum-value">{{ totals.all | zar }}</span>
             <span class="sum-label">All · {{ counts.all }}</span>
           </div>
         </button>
@@ -166,9 +167,9 @@ interface Department {
                   <td>{{ e.categoryName || '—' }}</td>
                   <td>{{ e.department || '—' }}</td>
                   <td>{{ e.expenseDate | date:'dd MMM yyyy' }}</td>
-                  <td class="num">{{ e.amount | currency:'ZAR':'symbol':'1.2-2' }}</td>
-                  <td class="num">{{ (e.vatAmount || 0) | currency:'ZAR':'symbol':'1.2-2' }}</td>
-                  <td class="num strong">{{ e.totalAmount | currency:'ZAR':'symbol':'1.2-2' }}</td>
+                  <td class="num">{{ e.amount | zar:2 }}</td>
+                  <td class="num">{{ (e.vatAmount || 0) | zar:2 }}</td>
+                  <td class="num strong">{{ e.totalAmount | zar:2 }}</td>
                   <td><app-status-chip [status]="e.status" [tone]="statusTone(e.status)"></app-status-chip></td>
                   <td class="actions-col">
                     <button [attr.aria-label]="'Actions for ' + e.expenseNumber" mat-icon-button [matMenuTriggerFor]="menu"><mat-icon>more_vert</mat-icon></button>
@@ -377,7 +378,7 @@ export class ExpensesComponent implements OnInit {
 @Component({
   selector: 'app-expense-dialog',
   standalone: true,
-  imports: [
+  imports: [ZarPipe, 
     CommonModule,
     FormsModule,
     MatDialogModule,
@@ -445,7 +446,7 @@ export class ExpensesComponent implements OnInit {
         </mat-form-field>
         <div class="total-box">
           <span class="tl">Total (incl. VAT)</span>
-          <span class="tv">{{ total | currency:'ZAR':'symbol':'1.2-2' }}</span>
+          <span class="tv">{{ total | zar:2 }}</span>
         </div>
       </div>
 

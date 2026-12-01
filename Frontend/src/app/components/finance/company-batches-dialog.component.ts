@@ -4,6 +4,7 @@ import { MatDialog, MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angu
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { BatchRow, complianceKindsLabel, packSuppliers, packSuppliersLabel } from '../../services/creditor-packs.service';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 export interface CompanyBatchesData {
   code: string; name: string; logo: string | null; monogram: string; hue: number;
@@ -15,12 +16,12 @@ export interface CompanyBatchesData {
 @Component({
   selector: 'app-company-batches-dialog',
   standalone: true,
-  imports: [CommonModule, MatDialogModule, MatIconModule, MatButtonModule],
+  imports: [ZarPipe, CommonModule, MatDialogModule, MatIconModule, MatButtonModule],
   template: `
   <div class="cb">
     <header>
       <span class="mark">@if (d.logo) { <img [src]="d.logo" [alt]="d.name"> } @else { <span class="mono" [style.--hue]="d.hue">{{ d.monogram }}</span> }</span>
-      <div class="nm"><h2>{{ d.name }}</h2><small>{{ d.code }} · {{ d.rows.length }} batch{{ d.rows.length === 1 ? '' : 'es' }} · {{ openCount }} open · R {{ openAmount | number:'1.2-2' }} outstanding</small></div>
+      <div class="nm"><h2>{{ d.name }}</h2><small>{{ d.code }} · {{ d.rows.length }} batch{{ d.rows.length === 1 ? '' : 'es' }} · {{ openCount }} open · {{ openAmount | zar:2 }} outstanding</small></div>
       <button mat-icon-button mat-dialog-close aria-label="Close"><mat-icon>close</mat-icon></button>
     </header>
     <div class="body">
@@ -32,7 +33,7 @@ export interface CompanyBatchesData {
               <td class="sup" [title]="supTip(r)"><b>{{ supLabel(r) }}</b></td>
               <td><span class="ref">{{ r.batchNumber }}</span><br><small>{{ r.batchDate | date:'dd MMM yyyy' }} · {{ r.items }} payment{{ r.items === 1 ? '' : 's' }}</small></td>
               <td>{{ d.typeTitle(r.paymentType) }}@if (r.complianceKinds?.length) { <small> · {{ kinds(r) }}</small> }</td>
-              <td class="num">R {{ r.totalAmount | number:'1.2-2' }}</td>
+              <td class="num">{{ r.totalAmount | zar:2 }}</td>
               <td>
                 <span [class]="'badge ' + d.badge(r.status)">{{ r.statusTitle }}</span>
                 @if (r.returnReason && d.isSentBack(r.status)) { <div class="reason">{{ r.returnReason }}</div> }
@@ -58,7 +59,7 @@ export interface CompanyBatchesData {
       th { text-align: left; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-3); padding: 10px 16px; background: var(--color-surface-2); border-bottom: 1px solid var(--color-line); position: sticky; top: 0; }
       td { padding: 10px 16px; border-bottom: 1px solid var(--color-line); font-size: var(--text-sm); vertical-align: top; small { color: var(--color-text-3); } }
       tbody tr { cursor: pointer; &:hover td { background: var(--color-surface-2); } &.back td:first-child { box-shadow: inset 3px 0 0 var(--color-danger); } }
-      .ref { font-family: var(--font-mono); font-weight: 600; } .sup { max-width: 240px; b { font-weight: 600; } } .num { text-align: right; font-family: var(--font-mono); white-space: nowrap; } .who { color: var(--color-text-2); } .go { color: var(--color-text-3); text-align: right; }
+      .ref { font-family: var(--font-mono); font-weight: 600; } .sup { max-width: 240px; b { font-weight: 600; } } .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } .who { color: var(--color-text-2); } .go { color: var(--color-text-3); text-align: right; }
       .reason { font-size: var(--text-xs); color: var(--color-danger); margin-top: 2px; max-width: 300px; &.warn { color: var(--color-warn); } } }
     .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: var(--text-xs); font-weight: 600; background: var(--color-surface-3); color: var(--color-text-2);
       &.ok { background: var(--color-ok-soft); color: var(--color-ok); } &.warn { background: var(--color-warn-soft); color: var(--color-warn); } &.bad { background: var(--color-danger-soft); color: var(--color-danger); } &.info { background: var(--color-primary-soft); color: var(--color-primary); } }

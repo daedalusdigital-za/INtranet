@@ -18,6 +18,7 @@ import { FinancePaymentScheduleComponent } from '../finance/finance-payment-sche
 import { PaymentHistoryComponent } from '../finance/payment-history.component';
 import { PackPreviewDialogComponent } from '../finance/pack-preview-dialog.component';
 import { FinanceCashflowComponent } from '../finance/finance-cashflow.component';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 interface PaidInvoice {
   id: number; supplierName: string; invoiceNumber?: string; invoiceDate: string; total: number; companyName?: string; departmentName?: string;
@@ -34,7 +35,7 @@ type Tab = typeof TABS[number];
 @Component({
   selector: 'app-treasury',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatButtonModule, MatIconModule, MatTabsModule, MatTooltipModule, MatProgressSpinnerModule,
+  imports: [ZarPipe, CommonModule, FormsModule, MatButtonModule, MatIconModule, MatTabsModule, MatTooltipModule, MatProgressSpinnerModule,
     NavbarComponent, PageHeaderComponent, FinancePaymentScheduleComponent, PaymentHistoryComponent, FinanceCashflowComponent],
   template: `
 <app-navbar></app-navbar>
@@ -88,7 +89,7 @@ type Tab = typeof TABS[number];
                     <td>{{ i.companyName || '—' }}</td>
                     <td>{{ i.departmentName || '—' }}</td>
                     <td>{{ i.paymentDate ? (i.paymentDate | date:'d MMM yyyy') : '—' }}@if (i.paymentReference) {<div class="sub">{{ i.paymentReference }}</div>}</td>
-                    <td class="num">{{ i.total | currency:'ZAR':'R':'1.2-2' }}</td>
+                    <td class="num">{{ i.total | zar:2 }}</td>
                     <td>
                       @if (i.hasPop) {
                         <span class="ok"><mat-icon>check_circle</mat-icon>{{ i.popFileName }}</span>

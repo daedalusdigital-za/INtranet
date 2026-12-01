@@ -43,6 +43,7 @@ import { QuoteApprovalsComponent } from './quote-approvals.component';
 import { FinancePacksComponent } from './finance-packs.component';
 import { TenderService } from '../../services/tender.service';
 import { CreditorPacksService, BatchRow, CreditorMeta, packSuppliersLabel } from '../../services/creditor-packs.service';
+import { ZarPipe, formatZar } from '../../ui/zar.pipe';
 
 /**
  * Finance is split in two, like Company projects: Debtors (money owed to us) and Creditors (money we owe).
@@ -112,7 +113,7 @@ interface Overview {
 @Component({
   selector: 'app-finance',
   standalone: true,
-  imports: [
+  imports: [ZarPipe, 
     CommonModule,
     RouterModule,
     FormsModule,
@@ -216,14 +217,8 @@ export class FinanceComponent implements OnInit {
   }
   readonly companyLogo = companyLogo;
 
-  /** KPI cards abbreviate money ("R 41.1M", "R 812K"); tables keep the full figure. */
-  rAbbr(n: number | null | undefined): string {
-    const v = Math.round(n || 0), a = Math.abs(v);
-    if (a >= 1_000_000_000) return 'R ' + (v / 1_000_000_000).toFixed(1) + 'B';
-    if (a >= 1_000_000) return 'R ' + (v / 1_000_000).toFixed(1) + 'M';
-    if (a >= 10_000) return 'R ' + Math.round(v / 1_000) + 'K';
-    return 'R ' + v.toLocaleString('en-ZA');
-  }
+  /** KPI cards use the same money format as the tables (review: "R 193K" vs "R 193 021" vs "R193,021"). */
+  rAbbr(n: number | null | undefined): string { return formatZar(n ?? 0); }
 
   /**
    * Aging as a stacked bar, green to red: Current, 30-89, 90-119, 120+ days.

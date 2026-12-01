@@ -14,6 +14,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { environment } from '../../../environments/environment';
 import { companyLogo } from '../../core/company-logos';
 import { FinanceAccessService } from '../../services/finance-access.service';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 interface CreditRef { number: string; date: string; amount: number; }
 interface Row {
@@ -36,7 +37,7 @@ type Status = 'all' | 'needs-pod' | 'has-pod' | 'not-dispatched' | 'credited';
 @Component({
   selector: 'app-finance-bookkeeping',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, MatIconModule, MatButtonModule, MatTooltipModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatPaginatorModule, MatProgressSpinnerModule],
+  imports: [ZarPipe, CommonModule, FormsModule, RouterModule, MatIconModule, MatButtonModule, MatTooltipModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatPaginatorModule, MatProgressSpinnerModule],
   template: `
     <!-- ── Summary ── -->
     @if (summary(); as s) {
@@ -128,7 +129,7 @@ type Status = 'all' | 'needs-pod' | 'has-pod' | 'not-dispatched' | 'credited';
                 <td>
                   @if (r.creditNotes.length) {
                     @for (c of r.creditNotes; track c.number) {
-                      <div class="cn" [matTooltip]="(c.date | date:'dd MMM yyyy') + ' · ' + (c.amount | currency:'ZAR':'R':'1.2-2')">
+                      <div class="cn" [matTooltip]="(c.date | date:'dd MMM yyyy') + ' · ' + (c.amount | zar:2)">
                         <mat-icon>undo</mat-icon> <span class="mono">{{ c.number }}</span>
                       </div>
                     }

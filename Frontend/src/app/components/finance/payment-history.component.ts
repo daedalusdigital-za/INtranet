@@ -11,6 +11,7 @@ import * as XLSX from 'xlsx';
 import { ToastService } from '../../ui/toast.service';
 import { CreditorPacksService, HistoryBatch, HistoryLine, PaymentHistory, linesSuppliersLabel } from '../../services/creditor-packs.service';
 import { PackPreviewDialogComponent } from './pack-preview-dialog.component';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 /**
  * Payment history — every batch that has been paid or closed, with the proofs of payment.
@@ -19,7 +20,7 @@ import { PackPreviewDialogComponent } from './pack-preview-dialog.component';
 @Component({
   selector: 'app-payment-history',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatButtonModule, MatIconModule, MatTooltipModule, MatProgressSpinnerModule],
+  imports: [ZarPipe, CommonModule, FormsModule, MatButtonModule, MatIconModule, MatTooltipModule, MatProgressSpinnerModule],
   template: `
 <div class="ph">
   <div class="ph-filters">
@@ -48,7 +49,7 @@ import { PackPreviewDialogComponent } from './pack-preview-dialog.component';
   @else if (data) {
     <div class="ph-kpis">
       <div><span class="v">{{ data.count }}</span><span class="l">batches</span></div>
-      <div><span class="v">{{ data.total | currency:'ZAR':'R':'1.0-0' }}</span><span class="l">paid out</span></div>
+      <div><span class="v">{{ data.total | zar }}</span><span class="l">paid out</span></div>
       <div [class.warn]="data.popMissing > 0"><span class="v">{{ data.popMissing }}</span><span class="l">POPs still missing</span></div>
     </div>
 
@@ -65,7 +66,7 @@ import { PackPreviewDialogComponent } from './pack-preview-dialog.component';
           <span class="chip" [class.closed]="b.status === 'Closed'" [class.paid]="b.status === 'Paid'">{{ b.statusTitle }}</span>
           <span class="meta">paid {{ (b.paidAt || b.closedAt) | date:'EEE d MMM yyyy' }} · {{ b.items }} payment{{ b.items === 1 ? '' : 's' }}</span>
           @if (b.popMissing > 0) { <span class="chip warn">{{ b.popMissing }} POP missing</span> } @else { <span class="chip ok"><mat-icon>check</mat-icon>all POPs</span> }
-          <span class="amt">{{ b.amount | currency:'ZAR':'R':'1.2-2' }}</span>
+          <span class="amt">{{ b.amount | zar:2 }}</span>
           <button aria-label="Open pack" mat-icon-button matTooltip="Open pack" (click)="$event.stopPropagation(); openPack(b.id)"><mat-icon>open_in_new</mat-icon></button>
         </div>
         @if (open.has(b.id)) {
@@ -87,7 +88,7 @@ import { PackPreviewDialogComponent } from './pack-preview-dialog.component';
                     <td>{{ l.invoiceNumbers || '—' }}</td>
                     <td>{{ l.bankName || '—' }}<div class="sub">{{ l.accountNumber }}</div></td>
                     <td>{{ l.paymentReference || '—' }}</td>
-                    <td class="num">{{ l.amount | currency:'ZAR':'R':'1.2-2' }}</td>
+                    <td class="num">{{ l.amount | zar:2 }}</td>
                     <td>
                       @if (l.popDocId) {
                         <button mat-stroked-button (click)="viewPop(b, l)"><mat-icon>visibility</mat-icon>View</button>

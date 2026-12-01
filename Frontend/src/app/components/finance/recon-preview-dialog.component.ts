@@ -6,6 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 export interface ReconPreviewData { sheetUrl: string; fileUrl: string; title: string; subtitle?: string; fileName?: string; }
 
@@ -21,7 +22,7 @@ interface SheetResponse {
 @Component({
   selector: 'app-recon-preview-dialog',
   standalone: true,
-  imports: [CommonModule, MatDialogModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule],
+  imports: [ZarPipe, CommonModule, MatDialogModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule],
   template: `
   <div class="rp">
     <header class="rp__head">
@@ -39,8 +40,8 @@ interface SheetResponse {
         <div class="facts">
           <div class="fact">
             <span class="k">Amount on recon</span>
-            <span class="v">{{ r.extracted.amount != null ? ('R ' + (r.extracted.amount | number:'1.2-2')) : '—' }}</span>
-            @if (r.extracted.scheduleAmount != null) { <small>schedule pays R {{ r.extracted.scheduleAmount | number:'1.2-2' }} · for information only, layouts vary</small> }
+            <span class="v">{{ r.extracted.amount != null ? ((r.extracted.amount | zar:2)) : '—' }}</span>
+            @if (r.extracted.scheduleAmount != null) { <small>schedule pays {{ r.extracted.scheduleAmount | zar:2 }} · for information only, layouts vary</small> }
           </div>
           <div class="fact">
             <span class="k">Invoice numbers found</span>
@@ -98,7 +99,7 @@ interface SheetResponse {
         button { font: inherit; font-size: var(--text-sm); padding: 6px 12px; border: 0; border-bottom: 2px solid transparent; background: none; cursor: pointer; color: var(--color-text-2); span { color: var(--color-text-3); font-size: var(--text-xs); margin-left: 4px; } &.on { border-bottom-color: var(--color-primary); color: var(--color-text); font-weight: 600; } } }
       .scroll { flex: 1; overflow: auto; padding: 0 0 8px; }
       table { border-collapse: collapse; font-size: var(--text-xs); min-width: 100%; }
-      td { border: 1px solid var(--color-line); padding: 3px 8px; white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; &.num { text-align: right; font-family: var(--font-mono); } &.hit { background: var(--color-ok-soft); font-weight: 600; } }
+      td { border: 1px solid var(--color-line); padding: 3px 8px; white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; &.num { text-align: right; font-variant-numeric: tabular-nums; } &.hit { background: var(--color-ok-soft); font-weight: 600; } }
       tr.hdr td { background: var(--color-surface-2); font-weight: 700; position: sticky; top: 0; }
       .more { margin: 8px 12px 0; color: var(--color-text-3); font-size: var(--text-xs); } }
   `]

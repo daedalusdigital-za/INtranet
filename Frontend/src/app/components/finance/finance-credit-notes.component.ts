@@ -11,6 +11,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { environment } from '../../../environments/environment';
 import { ToastService } from '../../ui/toast.service';
 import { companyLogo, companyName } from '../../core/company-logos';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 interface Doc { id: number; creditNoteNumber: string; company?: string; companyName: string; customerNumber?: string; customerName?: string; invoiceNumbers?: string; amount?: number; reason?: string; notes?: string; signedBy?: string; signedOn?: string; originalFileName?: string; contentType?: string; size: number; uploadedByName?: string; uploadedAt: string; isPdf: boolean; }
 interface DocRow { doc: Doc; inSage: boolean; sageValue?: number; sageCustomer?: string; sageCompany?: string; sageDate?: string; amountMismatch: boolean; }
@@ -42,24 +43,24 @@ interface Summary {
 @Component({
   selector: 'app-finance-credit-notes',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule],
+  imports: [ZarPipe, CommonModule, FormsModule, RouterModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule],
   template: `
     <!-- ── Summary ───────────────────────────────────────────────── -->
     @if (summary(); as s) {
       <div class="cn-kpis">
         <div class="cn-kpi">
           <span class="k">Credited (all time in history)</span>
-          <b>{{ s.totalValue | currency:'ZAR':'R':'1.0-0' }}</b>
+          <b>{{ s.totalValue | zar }}</b>
           <small>{{ s.totalDocs }} credit notes across {{ s.byCompany.length }} companies</small>
         </div>
         <div class="cn-kpi">
           <span class="k">Last 30 days</span>
-          <b>{{ s.last30.value | currency:'ZAR':'R':'1.0-0' }}</b>
+          <b>{{ s.last30.value | zar }}</b>
           <small>{{ s.last30.docs }} credit notes · {{ s.thisMonth.docs }} this month</small>
         </div>
         <div class="cn-kpi" [class.warn]="s.open.docs > 0">
           <span class="k">Unapplied on debtor accounts</span>
-          <b>{{ s.open.value | currency:'ZAR':'R':'1.0-0' }}</b>
+          <b>{{ s.open.value | zar }}</b>
           <small>{{ s.open.docs }} still sitting as CR on the latest aging</small>
         </div>
         <div class="cn-kpi" [class.bad]="s.unsignedDocs > 0" [class.ok]="s.unsignedDocs === 0">
@@ -73,7 +74,7 @@ interface Summary {
         <button class="cn-co all" [class.active]="company() === 'ALL'" (click)="company.set('ALL'); page.set(1); load()">
           <span class="cn-logo all-logo"><mat-icon>apps</mat-icon></span>
           <div class="cn-co-body">
-            <div class="cn-co-top"><b>All companies</b><span>{{ s.totalValue | currency:'ZAR':'R':'1.0-0' }}</span></div>
+            <div class="cn-co-top"><b>All companies</b><span>{{ s.totalValue | zar }}</span></div>
             <div class="cn-co-foot"><span>{{ s.totalDocs }} notes</span></div>
           </div>
         </button>
@@ -81,12 +82,12 @@ interface Summary {
           <button class="cn-co" [class.active]="company() === c.code" [class.dim]="company() !== 'ALL' && company() !== c.code" (click)="company.set(company() === c.code ? 'ALL' : c.code); page.set(1); load()" [attr.aria-pressed]="company() === c.code">
             <img class="cn-logo" [src]="logo(c.code)" [alt]="c.name">
             <div class="cn-co-body">
-              <div class="cn-co-top"><b>{{ c.name }}</b><span>{{ c.value | currency:'ZAR':'R':'1.0-0' }}</span></div>
+              <div class="cn-co-top"><b>{{ c.name }}</b><span>{{ c.value | zar }}</span></div>
               <div class="cn-co-bar"><i [style.width.%]="barPct(c.value, s.totalValue)"></i></div>
               <div class="cn-co-foot">
                 <span>{{ c.docs }} notes</span>
                 <span matTooltip="Credits as a percentage of invoiced sales in the same history">{{ c.creditPct }}% of sales</span>
-                @if (c.open > 0) { <span class="warn">{{ c.open }} unapplied · {{ c.openValue | currency:'ZAR':'R':'1.0-0' }}</span> }
+                @if (c.open > 0) { <span class="warn">{{ c.open }} unapplied · {{ c.openValue | zar }}</span> }
               </div>
             </div>
           </button>
@@ -124,7 +125,7 @@ interface Summary {
       @else if (items().length === 0) {
         <div class="cn-empty"><mat-icon>search_off</mat-icon><p>No credit notes match. The list is built from the Sage sales history import — if a recent credit is missing, re-import the sales history.</p></div>
       } @else {
-        <div class="cn-resultline">{{ total() }} credit notes · {{ totalValue() | currency:'ZAR':'R':'1.0-0' }}</div>
+        <div class="cn-resultline">{{ total() }} credit notes · {{ totalValue() | zar }}</div>
         <div class="cn-tablewrap">
           <table class="cn-table">
             <thead><tr>
@@ -137,7 +138,7 @@ interface Summary {
                   <td>{{ c.date | date:'dd MMM yyyy' }}</td>
                   <td><img class="row-logo" [src]="logo(c.companyCode)" [alt]="c.company" [matTooltip]="c.company"></td>
                   <td class="cust"><span>{{ c.customerName }}</span><small>{{ c.customerNumber }}</small></td>
-                  <td class="r mono"><b>{{ c.value | currency:'ZAR':'R':'1.2-2' }}</b></td>
+                  <td class="r mono"><b>{{ c.value | zar:2 }}</b></td>
                   <td>{{ c.lines }}<small> / {{ c.products }} prod</small></td>
                   <td>
                     @if (c.invoices.length) {
@@ -188,8 +189,8 @@ interface Summary {
                 <tr>
                   <td class="mono"><b>{{ r.doc.creditNoteNumber }}</b><small>{{ r.doc.companyName }}</small></td>
                   <td class="cust"><span>{{ r.doc.customerName || r.sageCustomer || '—' }}</span>@if (r.doc.invoiceNumbers) { <small>Inv {{ r.doc.invoiceNumbers }}</small> }</td>
-                  <td class="r mono">{{ (r.doc.amount ?? r.sageValue) | currency:'ZAR':'R':'1.2-2' }}
-                    @if (r.amountMismatch) { <small class="bad" [matTooltip]="'Sage shows ' + (r.sageValue | currency:'ZAR':'R':'1.2-2')">≠ Sage</small> }</td>
+                  <td class="r mono">{{ (r.doc.amount ?? r.sageValue) | zar:2 }}
+                    @if (r.amountMismatch) { <small class="bad" [matTooltip]="'Sage shows ' + (r.sageValue | zar:2)">≠ Sage</small> }</td>
                   <td>{{ r.doc.reason || '—' }}</td>
                   <td>{{ r.doc.signedBy || '—' }}@if (r.doc.signedOn) { <small>{{ r.doc.signedOn | date:'dd MMM yyyy' }}</small> }</td>
                   <td>{{ r.doc.uploadedAt | date:'dd MMM HH:mm' }}<small>{{ r.doc.uploadedByName }}</small></td>
@@ -215,7 +216,7 @@ interface Summary {
           <h3><mat-icon>trending_up</mat-icon> Monthly credits</h3>
           <div class="cn-trend">
             @for (m of s.trend; track m.month) {
-              <div class="bar" [matTooltip]="m.month + ' · ' + m.docs + ' notes · ' + (m.value | currency:'ZAR':'R':'1.0-0')">
+              <div class="bar" [matTooltip]="m.month + ' · ' + m.docs + ' notes · ' + (m.value | zar)">
                 <i [style.height.%]="barPct(m.value, maxTrend(s))"></i><span>{{ m.month.slice(5) }}</span>
               </div>
             }
@@ -225,7 +226,7 @@ interface Summary {
           <h3><mat-icon>groups</mat-icon> Most credited customers</h3>
           <table class="cn-mini"><tbody>
             @for (c of s.topCustomers; track c.customerNumber + c.company) {
-              <tr (click)="search.set(c.customerNumber); view.set('list'); page.set(1); load()"><td><b>{{ c.customerName }}</b><small>{{ c.company }} · {{ c.docs }} notes</small></td><td class="r mono">{{ c.value | currency:'ZAR':'R':'1.0-0' }}</td></tr>
+              <tr (click)="search.set(c.customerNumber); view.set('list'); page.set(1); load()"><td><b>{{ c.customerName }}</b><small>{{ c.company }} · {{ c.docs }} notes</small></td><td class="r mono">{{ c.value | zar }}</td></tr>
             }
           </tbody></table>
         </div>
@@ -233,7 +234,7 @@ interface Summary {
           <h3><mat-icon>inventory_2</mat-icon> Most credited products</h3>
           <table class="cn-mini"><tbody>
             @for (p of s.topProducts; track p.productCode) {
-              <tr (click)="search.set(p.productCode); view.set('list'); page.set(1); load()"><td><b>{{ p.productDescription || p.productCode }}</b><small>{{ p.productCode }} · {{ p.qty | number:'1.0-0' }} units · {{ p.docs }} notes</small></td><td class="r mono">{{ p.value | currency:'ZAR':'R':'1.0-0' }}</td></tr>
+              <tr (click)="search.set(p.productCode); view.set('list'); page.set(1); load()"><td><b>{{ p.productDescription || p.productCode }}</b><small>{{ p.productCode }} · {{ p.qty | number:'1.0-0' }} units · {{ p.docs }} notes</small></td><td class="r mono">{{ p.value | zar }}</td></tr>
             }
           </tbody></table>
         </div>
@@ -322,14 +323,14 @@ interface Summary {
               <div class="sub">{{ d.customerName }} <small>{{ d.customerNumber }}</small></div>
             </div>
             <div class="hv">
-              <b>{{ d.value | currency:'ZAR':'R':'1.2-2' }}</b>
-              <small>cost {{ d.cost | currency:'ZAR':'R':'1.0-0' }}</small>
+              <b>{{ d.value | zar:2 }}</b>
+              <small>cost {{ d.cost | zar }}</small>
             </div>
             <button aria-label="Close" mat-icon-button (click)="closeDetail()"><mat-icon>close</mat-icon></button>
           </header>
 
           <div class="cn-status-row">
-            @if (d.status === 'Open') { <span class="st open">Unapplied on account · {{ d.openBalance | currency:'ZAR':'R':'1.2-2' }} · {{ d.openAgeDays }} days (aging {{ d.agingAsOf | date:'dd MMM' }})</span> }
+            @if (d.status === 'Open') { <span class="st open">Unapplied on account · {{ d.openBalance | zar:2 }} · {{ d.openAgeDays }} days (aging {{ d.agingAsOf | date:'dd MMM' }})</span> }
             @else if (d.status === 'Applied') { <span class="st applied">Applied — no longer on the debtor's aging</span> }
             @else { <span class="st open">{{ d.status }}</span> }
             @if (d.orderNumber) { <span class="st neutral">Order {{ d.orderNumber }}</span> }
@@ -349,7 +350,7 @@ interface Summary {
             <h4>What was credited <small>{{ d.lines.length }} lines</small></h4>
             <table class="cn-lines"><thead><tr><th>Product</th><th class="r">Qty</th><th class="r">Value</th></tr></thead><tbody>
               @for (l of d.lines; track l.id) {
-                <tr><td><b>{{ l.productDescription || l.productCode }}</b><small>{{ l.productCode }}@if (l.brand) { · {{ l.brand }} }</small></td><td class="r mono">{{ l.qty | number:'1.0-2' }}</td><td class="r mono">{{ l.value | currency:'ZAR':'R':'1.2-2' }}</td></tr>
+                <tr><td><b>{{ l.productDescription || l.productCode }}</b><small>{{ l.productCode }}@if (l.brand) { · {{ l.brand }} }</small></td><td class="r mono">{{ l.qty | number:'1.0-2' }}</td><td class="r mono">{{ l.value | zar:2 }}</td></tr>
               }
             </tbody></table>
           </section>
@@ -364,18 +365,18 @@ interface Summary {
                   <span>{{ i.date | date:'dd MMM yyyy' }} · {{ i.daysBefore }}d before</span>
                   <span class="conf" [class.hi]="i.confidence >= 0.8" [class.lo]="i.confidence < 0.5">{{ i.confidence * 100 | number:'1.0-0' }}% match</span>
                   <span class="sp"></span>
-                  <span class="mono">{{ i.total | currency:'ZAR':'R':'1.2-2' }}</span>
+                  <span class="mono">{{ i.total | zar:2 }}</span>
                 </div>
                 <div class="cn-inv-meta">
-                  <span>{{ i.overlapProducts }}/{{ i.totalProductsOnCredit }} credited products on this invoice ({{ i.overlapValue | currency:'ZAR':'R':'1.0-0' }})</span>
-                  @if (i.stillOpen != null) { <span class="warn">Invoice still open on aging: {{ i.stillOpen | currency:'ZAR':'R':'1.2-2' }}</span> } @else { <span class="ok">Invoice settled / not on aging</span> }
+                  <span>{{ i.overlapProducts }}/{{ i.totalProductsOnCredit }} credited products on this invoice ({{ i.overlapValue | zar }})</span>
+                  @if (i.stillOpen != null) { <span class="warn">Invoice still open on aging: {{ i.stillOpen | zar:2 }}</span> } @else { <span class="ok">Invoice settled / not on aging</span> }
                   @if (i.hasPod) { <span class="ok"><mat-icon>task</mat-icon> POD on file</span> } @else { <span class="muted">No POD linked</span> }
                   @if (i.loadId) { <span class="muted">Load #{{ i.loadId }}</span> }
                 </div>
                 @if (i.lines_?.length) {
                   <table class="cn-lines small"><tbody>
                     @for (l of i.lines_; track l.productCode) {
-                      <tr [class.hit]="l.credited"><td>{{ l.productDescription || l.productCode }}<small>{{ l.productCode }}</small></td><td class="r mono">{{ l.quantity | number:'1.0-2' }}</td><td class="r mono">{{ l.salesAmount | currency:'ZAR':'R':'1.2-2' }}</td><td>@if (l.credited) { <mat-icon class="hitico" matTooltip="This product is on the credit note">undo</mat-icon> }</td></tr>
+                      <tr [class.hit]="l.credited"><td>{{ l.productDescription || l.productCode }}<small>{{ l.productCode }}</small></td><td class="r mono">{{ l.quantity | number:'1.0-2' }}</td><td class="r mono">{{ l.salesAmount | zar:2 }}</td><td>@if (l.credited) { <mat-icon class="hitico" matTooltip="This product is on the credit note">undo</mat-icon> }</td></tr>
                     }
                   </tbody></table>
                 }
@@ -400,7 +401,7 @@ interface Summary {
             <section>
               <h4>Mentioned in remittances</h4>
               @for (r of d.remittances; track r.id) {
-                <div class="cn-remit"><mat-icon>mark_email_read</mat-icon><div><b>{{ r.subject }}</b><small>{{ r.fromEmail }} · {{ r.receivedAt | date:'dd MMM yyyy' }} · {{ r.status }}</small></div>@if (r.totalAmount) { <span class="mono">{{ r.totalAmount | currency:'ZAR':'R':'1.0-0' }}</span> }</div>
+                <div class="cn-remit"><mat-icon>mark_email_read</mat-icon><div><b>{{ r.subject }}</b><small>{{ r.fromEmail }} · {{ r.receivedAt | date:'dd MMM yyyy' }} · {{ r.status }}</small></div>@if (r.totalAmount) { <span class="mono">{{ r.totalAmount | zar }}</span> }</div>
               }
             </section>
           }
@@ -410,7 +411,7 @@ interface Summary {
               <h4>Other credits for {{ d.customerName }} <small>{{ d.customerHistory!.length }} recent</small></h4>
               <div class="cn-hist">
                 @for (h of d.customerHistory; track h.number) {
-                  <button (click)="open(h.number, detail()?.companyCode)"><b class="mono">{{ h.number }}</b><span>{{ h.date | date:'dd MMM yy' }}</span><span class="mono">{{ h.value | currency:'ZAR':'R':'1.0-0' }}</span></button>
+                  <button (click)="open(h.number, detail()?.companyCode)"><b class="mono">{{ h.number }}</b><span>{{ h.date | date:'dd MMM yy' }}</span><span class="mono">{{ h.value | zar }}</span></button>
                 }
               </div>
             </section>
@@ -451,7 +452,7 @@ interface Summary {
           </label>
         </div>
         @if (upSage(); as sg) {
-          <div class="sage-hit"><mat-icon>link</mat-icon> Found in Sage: <b>{{ sg.customerName }}</b> · {{ sg.company }} · {{ sg.value | currency:'ZAR':'R':'1.2-2' }} · {{ sg.date | date:'dd MMM yyyy' }}@if (sg.hasSignedCopy) { · <span class="warn">already has {{ sg.documents.length }} signed cop{{ sg.documents.length === 1 ? 'y' : 'ies' }}</span> }</div>
+          <div class="sage-hit"><mat-icon>link</mat-icon> Found in Sage: <b>{{ sg.customerName }}</b> · {{ sg.company }} · {{ sg.value | zar:2 }} · {{ sg.date | date:'dd MMM yyyy' }}@if (sg.hasSignedCopy) { · <span class="warn">already has {{ sg.documents.length }} signed cop{{ sg.documents.length === 1 ? 'y' : 'ies' }}</span> }</div>
         } @else if (upLookedUp() && up.creditNoteNumber) {
           <div class="sage-miss"><mat-icon>info</mat-icon> {{ up.creditNoteNumber | uppercase }} isn't in the imported sales history yet. You can still upload — it will link automatically after the next sales import.</div>
         }

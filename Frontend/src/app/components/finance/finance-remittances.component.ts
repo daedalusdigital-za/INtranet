@@ -8,6 +8,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { environment } from '../../../environments/environment';
 import { ToastService } from '../../ui/toast.service';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 interface Attachment { id: number; fileName: string; contentType?: string; size: number; isPdf: boolean; hasText?: boolean; }
 interface Remit {
@@ -23,7 +24,7 @@ interface ListResp { mailboxes: string[]; keywords: string[]; lastScan?: Scan; c
 @Component({
   selector: 'app-finance-remittances',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule],
+  imports: [ZarPipe, CommonModule, FormsModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule],
   template: `
     <div class="rm-toolbar">
       <div class="rm-status">
@@ -77,7 +78,7 @@ interface ListResp { mailboxes: string[]; keywords: string[]; lastScan?: Scan; c
                 <td class="r nowrap">
                   @if (r.invoiceCount) { <span [class.ok]="r.matchedCount === r.invoiceCount" [class.warn]="r.matchedCount < r.invoiceCount">{{ r.matchedCount }}/{{ r.invoiceCount }}</span> } @else { <span class="muted">—</span> }
                 </td>
-                <td class="r nowrap">{{ r.totalAmount ? (r.totalAmount | currency:'ZAR':'R':'1.2-2') : '—' }}</td>
+                <td class="r nowrap">{{ r.totalAmount ? (r.totalAmount | zar:2) : '—' }}</td>
                 <td><span class="st" [ngClass]="r.status.toLowerCase()">{{ r.status }}</span></td>
               </tr>
             }
@@ -112,8 +113,8 @@ interface ListResp { mailboxes: string[]; keywords: string[]; lastScan?: Scan; c
             <!-- Summary cards -->
             <div class="d-cards">
               <div class="c"><span class="l">Customer</span><span class="v">{{ d.customerName || 'Not matched' }}</span><span class="s">{{ d.customerCode || 'no aging match' }}</span></div>
-              <div class="c"><span class="l">Remittance total</span><span class="v">{{ d.totalAmount ? (d.totalAmount | currency:'ZAR':'R':'1.2-2') : '—' }}</span><span class="s">{{ d.extraction.paymentReference ? 'ref ' + d.extraction.paymentReference : '' }} {{ d.extraction.paymentDate ? '· ' + d.extraction.paymentDate : '' }}</span></div>
-              <div class="c"><span class="l">Aging balance (matched)</span><span class="v">{{ d.matchedBalance ? (d.matchedBalance | currency:'ZAR':'R':'1.2-2') : '—' }}</span>
+              <div class="c"><span class="l">Remittance total</span><span class="v">{{ d.totalAmount ? (d.totalAmount | zar:2) : '—' }}</span><span class="s">{{ d.extraction.paymentReference ? 'ref ' + d.extraction.paymentReference : '' }} {{ d.extraction.paymentDate ? '· ' + d.extraction.paymentDate : '' }}</span></div>
+              <div class="c"><span class="l">Aging balance (matched)</span><span class="v">{{ d.matchedBalance ? (d.matchedBalance | zar:2) : '—' }}</span>
                 <span class="s" [class.ok]="variance(d) === 0" [class.warn]="variance(d) !== 0">{{ varianceText(d) }}</span></div>
               <div class="c"><span class="l">Invoices</span><span class="v">{{ d.matchedCount }}/{{ d.invoiceCount }}</span><span class="s">found in aging</span></div>
             </div>
@@ -143,10 +144,10 @@ interface ListResp { mailboxes: string[]; keywords: string[]; lastScan?: Scan; c
                   @for (i of d.extraction.invoices; track i.invoiceNumber) {
                     <tr [class.miss]="!i.inAging">
                       <td class="mono">{{ i.invoiceNumber }}</td>
-                      <td class="r">{{ i.amount != null ? (i.amount | currency:'ZAR':'R':'1.2-2') : '—' }}</td>
+                      <td class="r">{{ i.amount != null ? (i.amount | zar:2) : '—' }}</td>
                       <td class="r nowrap">
                         @if (i.inAging) {
-                          <span>{{ i.agingBalance | currency:'ZAR':'R':'1.2-2' }}</span>
+                          <span>{{ i.agingBalance | zar:2 }}</span>
                           @if (i.shortPaid) { <mat-icon class="warn-ic" matTooltip="Paid less than the outstanding balance">warning</mat-icon> }
                         } @else { <span class="muted">not in aging</span> }
                       </td>

@@ -10,6 +10,7 @@ import { ExplainerDialogComponent } from './explainer-dialog.component';
 import { companyWideLogo, companyMonogram, companyHue } from '../../core/company-logos';
 import { ToastService } from '../../ui/toast.service';
 import { CreditorPacksService, Cashflow, CashCompany, CashLine, CashLineInput, CashSection } from '../../services/creditor-packs.service';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 interface LineForm extends CashLineInput { id?: number }
 
@@ -22,7 +23,7 @@ interface LineForm extends CashLineInput { id?: number }
 @Component({
   selector: 'app-finance-cashflow',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule],
+  imports: [ZarPipe, CommonModule, FormsModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule],
   template: `
   @if (!cf()) {
     <div class="cf-state"><mat-spinner diameter="36"></mat-spinner><p>Working out the group cashflow…</p></div>
@@ -52,11 +53,12 @@ interface LineForm extends CashLineInput { id?: number }
                 <span class="mark">@if (logo(c.code); as src) { <img [src]="src" [alt]="c.name"> } @else { <span class="mono" [style.--hue]="hue(c.code)">{{ monogram(c.code, c.name) }}</span> }</span>
                 <span class="nm"><b>{{ c.name }}</b><small>{{ c.code }}@if (c.balanceAsAt) { · balance {{ c.balanceAsAt | date:'d MMM' }} }</small></span>
               </td>
-              <td class="num" [class.missing]="c.balance == null">@if (c.balance != null) { {{ c.balance | number:'1.2-2' }} } @else { <em>not captured</em> }</td>
-              <td class="num">{{ c.payments | number:'1.2-2' }}@if (c.batchCount) { <small>{{ c.batchCount }} pack{{ c.batchCount === 1 ? '' : 's' }}</small> }</td>
-              <td class="num">{{ c.debitOrders | number:'1.2-2' }}</td>
-              <td class="num">{{ c.monthly | number:'1.2-2' }}</td>
-              <td class="num cl">{{ c.closing | number:'1.2-2' }}</td>
+              <td class="num" [class.missing]="c.balance == null">@if (c.balance != null) { {{ c.balance | zar:2 }} } @else { <em>not captured</em> }</td>
+              <td class="num">{{ c.payments | zar:2 }}@if (c.batchCount) { <small>{{ c.batchCount }} pack{{ c.batchCount === 1 ? '' : 's' }}</small> }</td>
+              <td class="num">{{ c.debitOrders | zar:2 }}</td>
+              <td class="num">{{ c.monthly | zar:2 }}</td>
+              <!-- Negatives: minus sign in the normal colour (as on Aging); a company that ends short gets a red "Short" flag -->
+              <td class="num cl">@if (c.closing < 0) { <span class="short" matTooltip="Closing balance is below zero">Short</span> }{{ c.closing | zar:2 }}</td>
               <td class="chev"><mat-icon>{{ sel() === c.code ? 'expand_less' : 'expand_more' }}</mat-icon></td>
             </tr>
             @if (sel() === c.code) {
@@ -66,11 +68,11 @@ interface LineForm extends CashLineInput { id?: number }
         </tbody>
         <tfoot><tr>
           <td class="co">Total</td>
-          <td class="num">{{ cf()!.totals.balance | number:'1.2-2' }}</td>
-          <td class="num">{{ cf()!.totals.payments | number:'1.2-2' }}</td>
-          <td class="num">{{ cf()!.totals.debitOrders | number:'1.2-2' }}</td>
-          <td class="num">{{ cf()!.totals.monthly | number:'1.2-2' }}</td>
-          <td class="num cl" [class.negv]="cf()!.totals.closing < 0">{{ cf()!.totals.closing | number:'1.2-2' }}</td><td></td>
+          <td class="num">{{ cf()!.totals.balance | zar:2 }}</td>
+          <td class="num">{{ cf()!.totals.payments | zar:2 }}</td>
+          <td class="num">{{ cf()!.totals.debitOrders | zar:2 }}</td>
+          <td class="num">{{ cf()!.totals.monthly | zar:2 }}</td>
+          <td class="num cl">@if (cf()!.totals.closing < 0) { <span class="short">Short</span> }{{ cf()!.totals.closing | zar:2 }}</td><td></td>
         </tr></tfoot>
       </table>
       </div>
@@ -94,12 +96,12 @@ interface LineForm extends CashLineInput { id?: number }
             <button mat-flat-button color="primary" [disabled]="busy() || balForm.balance == null" (click)="saveBalance(c.code)">Save balance</button>
           </div>
         }
-        @if (c.balance != null) { <p class="muted small">Latest: <b>R {{ c.balance | number:'1.2-2' }}</b> as at {{ c.balanceAsAt | date:'d MMM yyyy' }}@if (c.balanceNote) { · {{ c.balanceNote }} }</p> }
+        @if (c.balance != null) { <p class="muted small">Latest: <b>{{ c.balance | zar:2 }}</b> as at {{ c.balanceAsAt | date:'d MMM yyyy' }}@if (c.balanceNote) { · {{ c.balanceNote }} }</p> }
       </section>
 
       <!-- Payments from packs -->
       <section>
-        <h4><mat-icon>receipt_long</mat-icon> Payments from packs <span class="cnt">{{ c.paymentLines.length }}</span><span class="sp"></span><b>R {{ c.payments | number:'1.2-2' }}</b></h4>
+        <h4><mat-icon>receipt_long</mat-icon> Payments from packs <span class="cnt">{{ c.paymentLines.length }}</span><span class="sp"></span><b>{{ c.payments | zar:2 }}</b></h4>
         @if (!c.paymentLines.length) { <p class="muted small">No open payment packs for this company — nothing going out through creditors.</p> }
         @else {
           <table class="cf-lines">
@@ -108,7 +110,7 @@ interface LineForm extends CashLineInput { id?: number }
               @for (l of c.paymentLines; track $index) {
                 <tr>
                   <td>{{ l.no }}</td><td>{{ l.supplier }}</td><td class="nowrap">{{ l.invoiceDate ? (l.invoiceDate | date:'dd.MM.yyyy') : '—' }}</td><td class="ref">{{ l.documentNumber || '—' }}</td>
-                  <td class="desc">{{ l.description || '' }}</td><td class="nowrap">{{ l.payableBy | date:'dd.MM.yyyy' }}</td><td class="num">{{ l.amount | number:'1.2-2' }}</td>
+                  <td class="desc">{{ l.description || '' }}</td><td class="nowrap">{{ l.payableBy | date:'dd.MM.yyyy' }}</td><td class="num">{{ l.amount | zar:2 }}</td>
                   <td><button type="button" class="lnk" (click)="openBatch.emit(batchId(c, l.batchNumber)); $event.stopPropagation()">{{ l.batchNumber }}</button><small class="st">{{ statusTitle(l.status) }}</small></td>
                 </tr>
               }
@@ -120,7 +122,7 @@ interface LineForm extends CashLineInput { id?: number }
       <!-- Debit orders & monthly -->
       @for (sec of sections; track sec.key) {
         <section>
-          <h4><mat-icon>{{ sec.icon }}</mat-icon> {{ sec.title }} <span class="cnt">{{ linesFor(c, sec.key).length }}</span><span class="sp"></span><b>R {{ (sec.key === 'DebitOrder' ? c.debitOrders : c.monthly) | number:'1.2-2' }}</b>
+          <h4><mat-icon>{{ sec.icon }}</mat-icon> {{ sec.title }} <span class="cnt">{{ linesFor(c, sec.key).length }}</span><span class="sp"></span><b>{{ (sec.key === 'DebitOrder' ? c.debitOrders : c.monthly) | zar:2 }}</b>
             @if (canEdit()) { <button mat-stroked-button (click)="startLine(c.code, sec.key)"><mat-icon>add</mat-icon> Add</button> }
           </h4>
           <p class="muted small">{{ sec.hint }}</p>
@@ -145,7 +147,7 @@ interface LineForm extends CashLineInput { id?: number }
                 @for (l of linesFor(c, sec.key); track l.id; let i = $index) {
                   <tr>
                     <td>{{ i + 1 }}</td><td><b>{{ l.payee }}</b></td><td class="ref">{{ l.reference || '—' }}</td><td>{{ l.frequency || '—' }}</td><td>{{ l.dueDay ? ('Day ' + l.dueDay) : '—' }}</td>
-                    <td class="desc">{{ l.description || '' }}</td><td class="num">{{ l.amount | number:'1.2-2' }}</td>
+                    <td class="desc">{{ l.description || '' }}</td><td class="num">{{ l.amount | zar:2 }}</td>
                     @if (canEdit()) {
                       <td class="nowrap">
                         <button aria-label="Edit" mat-icon-button (click)="editLine(l)" matTooltip="Edit"><mat-icon>edit</mat-icon></button>
@@ -176,14 +178,15 @@ interface LineForm extends CashLineInput { id?: number }
     .tbl-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); th, td { padding: 8px 10px; text-align: left; vertical-align: middle; } th { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-3); border-bottom: 1px solid var(--color-line-strong); small { display: block; text-transform: none; letter-spacing: 0; font-weight: 400; } } .num { text-align: right; font-family: var(--font-mono); white-space: nowrap; small { display: block; font-family: var(--font-body); color: var(--color-text-3); font-size: var(--text-xs); } } }
     .cf-sum {
-      tbody tr:not(.detail) { cursor: pointer; border-bottom: 1px solid var(--color-line); &:hover { background: var(--color-surface-2); } &.open { background: var(--color-primary-soft); } &.neg .cl { color: var(--color-danger); } }
+      tbody tr:not(.detail) { cursor: pointer; border-bottom: 1px solid var(--color-line); &:hover { background: var(--color-surface-2); } &.open { background: var(--color-primary-soft); } }
+      .short { display: inline-block; margin-right: 8px; padding: 0 8px; border-radius: 999px; background: var(--color-danger-soft); color: var(--color-danger); font-size: var(--text-xs); font-weight: 700; vertical-align: 1px; }
       td.co { display: flex; align-items: center; gap: 10px; min-width: 260px; }
       .mark { width: 72px; height: 40px; flex: 0 0 auto; display: grid; place-items: center; background: #fff; border: 1px solid var(--color-line); border-radius: var(--radius-sm); overflow: hidden; img { max-width: 84%; max-height: 80%; width: auto; height: auto; object-fit: contain; display: block; } }
       .mono { width: 100%; height: 100%; display: grid; place-items: center; font-weight: 800; font-size: var(--text-xs); letter-spacing: .06em; color: hsl(var(--hue) 45% 32%); background: linear-gradient(135deg, hsl(var(--hue) 55% 94%), hsl(var(--hue) 45% 86%)); }
       .nm { display: flex; flex-direction: column; line-height: 1.2; b { font-size: var(--text-md); } small { color: var(--color-text-3); font-size: var(--text-xs); } }
       .cl { font-weight: 700; } .missing em { color: var(--color-warn); font-size: var(--text-xs); font-style: normal; }
       .chev { width: 32px; color: var(--color-text-3); }
-      tfoot td { border-top: 2px solid var(--color-text); font-weight: 700; padding-top: 10px; &.negv { color: var(--color-danger); } }
+      tfoot td { border-top: 2px solid var(--color-text); font-weight: 700; padding-top: 10px; }
       tr.detail td { padding: 0 0 var(--space-3); background: var(--color-surface-2); cursor: default; } }
     .cf-detail { padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-4);
       section { h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: var(--text-sm); mat-icon { color: var(--color-primary); font-size: 20px; width: 20px; height: 20px; } .cnt { font-size: var(--text-xs); background: var(--color-surface-3); padding: 1px 8px; border-radius: 999px; } b { font-family: var(--font-mono); } }

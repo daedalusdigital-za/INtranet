@@ -10,6 +10,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { environment } from '../../../environments/environment';
 import { ToastService } from '../../ui/toast.service';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 interface QuoteFile { id: number; fileName: string; contentType: string; size: number; quoteNumber: number; supplier?: string | null; amount?: number | null; }
 interface QuoteReq {
@@ -36,7 +37,7 @@ type Mode = 'accept' | 'change' | 'accountant' | 'director' | null;
 @Component({
   selector: 'app-quote-approvals',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule],
+  imports: [ZarPipe, CommonModule, FormsModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule],
   template: `
     <div class="qa">
       <div class="qa-tabs" role="tablist">
@@ -64,7 +65,7 @@ type Mode = 'accept' | 'change' | 'accountant' | 'director' | null;
                 </span>
                 <span class="qr-side">
                   <span class="pill" [class]="'pill p-' + q.status">{{ q.statusTitle }}</span>
-                  <small>{{ q.files.length }} quote{{ q.files.length === 1 ? '' : 's' }}@if (lowest(q); as lo) { · from R {{ lo | number:'1.2-2' }} }</small>
+                  <small>{{ q.files.length }} quote{{ q.files.length === 1 ? '' : 's' }}@if (lowest(q); as lo) { · from {{ lo | zar:2 }} }</small>
                   @if (needsMe(q)) { <span class="you">Your turn</span> }
                 </span>
                 <mat-icon class="chev">{{ openId() === q.id ? 'expand_less' : 'expand_more' }}</mat-icon>
@@ -80,7 +81,7 @@ type Mode = 'accept' | 'change' | 'accountant' | 'director' | null;
                   @if (q.details) { <p class="det">{{ q.details }}</p> }
                   <div class="facts">
                     <span><mat-icon>flag</mat-icon> {{ q.priority }} priority</span>
-                    @if (q.estimatedAmount) { <span><mat-icon>payments</mat-icon> Estimated R {{ q.estimatedAmount | number:'1.2-2' }}</span> }
+                    @if (q.estimatedAmount) { <span><mat-icon>payments</mat-icon> Estimated {{ q.estimatedAmount | zar:2 }}</span> }
                     @if (q.preparedByName) { <span><mat-icon>badge</mat-icon> Prepared by {{ q.preparedByName }}</span> }
                     @if (q.requestedAccountantNames && q.status === 'WithAccountant') { <span><mat-icon>fact_check</mat-icon> With {{ q.requestedAccountantNames }}</span> }
                     @if (q.requestedDirectorNames && q.status === 'WithDirector') { <span><mat-icon>draw</mat-icon> With {{ q.requestedDirectorNames }}</span> }
@@ -103,7 +104,7 @@ type Mode = 'accept' | 'change' | 'accountant' | 'director' | null;
                           <span class="qc-acts"><button mat-button (click)="saveEdit(q, f); $event.preventDefault()" [disabled]="busy()">Save</button><button mat-button (click)="editing.set(null); $event.preventDefault()">Cancel</button></span>
                         } @else {
                           <b class="sup">{{ f.supplier || 'Supplier not given' }}</b>
-                          <span class="amt">{{ f.amount != null ? ('R ' + (f.amount | number:'1.2-2')) : 'Amount not given' }}</span>
+                          <span class="amt">{{ f.amount != null ? ((f.amount | zar:2)) : 'Amount not given' }}</span>
                           <small class="fn" [title]="f.fileName">{{ f.fileName }}</small>
                           <span class="qc-acts">
                             <button mat-stroked-button (click)="view(q, f); $event.preventDefault()"><mat-icon>visibility</mat-icon> View</button>
@@ -272,7 +273,7 @@ type Mode = 'accept' | 'change' | 'accountant' | 'director' | null;
       &.add { border-style: dashed; background: var(--color-surface-2); } }
     .qn { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .04em; font-weight: 700; color: var(--color-primary); mat-icon { font-size: 16px; width: 16px; height: 16px; color: var(--color-ok, #16a34a); } }
     .sup { font-size: var(--text-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .amt { font-family: var(--font-mono); font-weight: 700; font-size: var(--text-lg); }
+    .amt { font-variant-numeric: tabular-nums; font-weight: 700; font-size: var(--text-lg); }
     .fn { color: var(--color-text-3); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .qc-acts { display: flex; align-items: center; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
     .in, .f input, .f select { height: 36px; padding: 0 10px; border: 1px solid var(--color-line-strong); border-radius: var(--radius-control, 6px); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--text-sm); min-width: 0; }

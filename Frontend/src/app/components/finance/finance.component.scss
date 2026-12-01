@@ -26,7 +26,8 @@
 .finance-container {
   padding: var(--space-5);
   padding-inline: var(--space-6); /* same side padding as every page */
-  max-width: var(--page-max);
+  // Finance is tables: it uses the whole screen width instead of the centred page column.
+  max-width: none;
   margin: 0 auto;
 }
 
@@ -40,38 +41,22 @@
 // ============================================================
 //  DEBTORS / CREDITORS SIDE SWITCH
 // ============================================================
-.side-switch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
+.side-toggle {
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+  border: 1px solid var(--color-line); border-radius: 999px; background: var(--color-surface);
 
-  .side {
-    display: flex; align-items: center; gap: var(--space-3);
-    text-align: left; font: inherit; cursor: pointer;
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-surface);
-    border: 1px solid var(--color-line);
-    border-left: 5px solid var(--color-line-strong);
-    border-radius: var(--radius-lg);
-    color: var(--color-text-2);
-    transition: border-color .15s, box-shadow .15s, background .15s;
-
-    mat-icon { font-size: 28px; width: 28px; height: 28px; color: var(--color-text-3); flex: 0 0 auto; }
-    .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;
-      b { font-size: var(--text-lg); color: var(--color-text); }
-      small { font-size: var(--text-xs); color: var(--color-text-3); } }
-    .v { font-family: var(--font-mono); font-weight: 700; font-size: var(--text-lg); color: var(--color-text); white-space: nowrap; }
-    .n { margin-left: 6px; font-size: var(--text-xs); font-weight: 700; background: var(--color-warn); color: var(--color-on-primary); border-radius: 999px; padding: 2px 8px; }
-
-    &:hover { border-color: var(--color-primary); box-shadow: var(--shadow-sm); }
-    &.on { background: var(--color-primary-soft); border-color: var(--color-primary); border-left-color: var(--color-primary);
-      mat-icon { color: var(--color-primary); } }
-    &.debtors.on { background: var(--color-ok-soft); border-color: var(--color-ok); border-left-color: var(--color-ok); mat-icon { color: var(--color-ok); } }
-    &.creditors.on { background: var(--color-warn-soft); border-color: var(--color-warn); border-left-color: var(--color-warn); mat-icon { color: var(--color-warn); } }
+  .st {
+    display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px;
+    border: 0; border-radius: 999px; background: transparent; color: var(--color-text-2);
+    font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap;
+    &:hover { background: var(--color-surface-2); }
+    &:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+    &.on { background: var(--color-primary); color: var(--color-on-primary); .st-v { color: inherit; opacity: .85; } }
   }
-
-  @media (max-width: 760px) { grid-template-columns: 1fr; .side .t small { display: none; } }
+  .st-v { font-weight: 600; color: var(--color-text-3); font-variant-numeric: tabular-nums; }
+  @media (max-width: 600px) { .st-v { display: none; } .st { padding: 0 12px; } }
+  .st-n { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--color-surface); color: var(--color-primary);
+    font-size: var(--text-xs); font-weight: 700; line-height: 20px; text-align: center; box-shadow: inset 0 0 0 1px var(--color-line); }
 }
 
 // ============================================================
@@ -805,8 +790,9 @@
 //  STATIONERY / REQUISITIONS PANEL (white panel, solid warn header)
 // ============================================================
 .stationery-panel {
-  --sp-tone: var(--color-warn);
-  --sp-tone-soft: var(--color-warn-soft);
+  /* Neutral frame: these panels are lists, not warnings (review: beige/amber read as alerts). */
+  --sp-tone: var(--color-primary);
+  --sp-tone-soft: var(--color-surface-2);
   background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
@@ -902,14 +888,23 @@
 }
 .tab-body { padding-top: var(--space-1); }
 .tab-intro {
-  margin-bottom: var(--space-4);
-  h2 { margin: 0 0 4px; font-size: var(--text-2xl); }
-  p { margin: 0; color: var(--color-text-2); max-width: 820px; }
+  // The explanation sits behind an "About" link instead of pushing the page down every visit.
+  margin: 0 0 var(--space-2);
+  summary { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; list-style: none;
+    color: var(--color-text-3); font-size: var(--text-sm); font-weight: 600;
+    &::-webkit-details-marker { display: none; }
+    mat-icon { font-size: 18px; width: 18px; height: 18px; }
+    &:hover { color: var(--color-primary); } }
+  p { margin: 6px 0 var(--space-3); padding: 10px 14px; border-radius: var(--radius-md); background: var(--color-surface);
+    border: 1px solid var(--color-line); color: var(--color-text-2); max-width: 900px; }
 }
 .approvals-grid { display: grid; grid-template-columns: 1fr; gap: var(--space-4); }
 .sp-hint { margin: 0; padding: var(--space-3) var(--space-4); color: var(--color-text-2); font-size: var(--text-sm); }
 .sp-header .mat-mdc-outlined-button { color: var(--color-on-primary); border-color: color-mix(in srgb, var(--color-on-primary) 55%, transparent); }
 .sp-filters span.sp-filter { cursor: default; }
+/* Counts like "Waiting (0)" / "Packs (3)" are labels, not alerts: neutral pills. */
+.sp-filters span.sp-filter, .sp-filters span.sp-filter.active, .sp-filters span.sp-filter.sp-pending.active {
+  background: var(--color-surface); color: var(--color-text-2); border-color: var(--color-line-strong); }
 
 // Big numbers shrink to fit their card instead of wrapping onto a second line (long rand
 // values, narrow screens). 100cqi is the card's width; the px is its icon and padding.
@@ -944,19 +939,18 @@
   &::before { content:''; position:absolute; inset:0 auto 0 0; width:4px; background: var(--kpi-accent, var(--color-primary)); }
   &:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover, 0 6px 24px rgba(0,0,0,.08)); }
   &.clickable { cursor:pointer; }
-  &.kpi-debtors  { --kpi-accent: var(--color-primary); }
-  &.kpi-creditors{ --kpi-accent: var(--color-cat-purple); }
-  &.kpi-requests { --kpi-accent: var(--color-warn); &.hot { --kpi-accent: var(--color-danger); background: color-mix(in srgb, var(--color-danger-soft) 55%, var(--color-surface)); } }
-  &.kpi-cash     { --kpi-accent: var(--color-ok); }
+  /* Edge colour means state, not which tile it is: neutral, amber when something waits on someone. */
+  --kpi-accent: var(--color-line-strong);
+  &.hot { --kpi-accent: var(--color-warn); }
 }
 .kpi-head { display:flex; align-items:center; gap:8px; color: var(--color-text-2); font-size: var(--text-sm); font-weight:600; text-transform:uppercase; letter-spacing:.04em;
   mat-icon { font-size:20px; width:20px; height:20px; color: var(--kpi-accent, var(--color-primary)); } }
 .kpi-value { font-weight:700; color: var(--color-text); white-space:nowrap; letter-spacing:-.02em; line-height:1.1; font-variant-numeric: tabular-nums;
   font-size: clamp(22px, calc((100cqi - 48px) / 6), 34px);
   &.money-in { color: var(--color-ok); }
-  &.money-out { color: var(--color-danger); } }
+  &.money-out { color: var(--color-text); } }  /* paying suppliers is normal: not red */
 .kpi-head mat-icon.money-in { color: var(--color-ok); }
-.kpi-head mat-icon.money-out { color: var(--color-danger); }
+.kpi-head mat-icon.money-out { color: var(--color-text-3); }
 .kpi-bar { display:flex; height:8px; border-radius:999px; overflow:hidden; background: var(--color-surface-2); }
 .seg { height:100%; min-width:0; transition: width .4s ease; }
 /* Aging green to red: current, 30-89, 90-119, 120+ */
@@ -1020,15 +1014,15 @@
 .mini-stats { display:grid; grid-template-columns: repeat(auto-fit, minmax(120px,1fr)); gap:10px; }
 /* ── Overview: mini replicas of the Approvals-tab stationery panels ── */
 .ov-approvals { display:flex; flex-direction:column; gap:10px; }
-.ov-badge { background:var(--color-warn-soft); color:var(--color-warn); border-radius:999px; min-width:20px; height:20px; padding:0 6px; font-size:var(--text-xs); font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
+.ov-badge { background:var(--color-primary-soft); color:var(--color-primary); border-radius:999px; min-width:20px; height:20px; padding:0 6px; font-size:var(--text-xs); font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
 .ov-approvals .stationery-panel.mini {
   --mini-tone: var(--color-danger);
   --sp-tone: var(--mini-tone);
   --sp-tone-soft: color-mix(in srgb, var(--mini-tone) 10%, var(--color-surface));
   margin:0; box-shadow:none; border-radius:var(--radius-md);
-  &.tone-red   { --mini-tone: var(--color-danger); }
-  &.tone-blue  { --mini-tone: var(--color-primary); }
-  &.tone-green { --mini-tone: var(--color-ok); }
+  /* One neutral tone for all three: the colour said nothing about state. */
+  &.tone-red, &.tone-blue, &.tone-green { --mini-tone: var(--color-primary); }
+  --sp-tone-soft: var(--color-surface-2);
   .sp-header { padding:8px 12px; gap:8px; }
   .ov-badge { background:var(--mini-tone); color:var(--color-on-primary); }
   .sp-avatar { background: color-mix(in srgb, var(--mini-tone) 14%, var(--color-surface)); color: var(--mini-tone); }
@@ -1100,3 +1094,5 @@ th.num, td.num { text-align:right; }
   textarea { width:100%; resize:vertical; font: inherit; padding:10px 12px; border-radius: var(--radius-md); border:1px solid var(--color-line); background: var(--color-surface); color: var(--color-text); &:focus { outline:none; border-color: var(--color-primary); } } }
 .preview-actions button:disabled { opacity:.5; cursor:not-allowed; }
 @media (max-width: 900px) { .preview-body.with-pdf { grid-template-columns: 1fr; } .preview-pdf { position:static; height:60vh; } }
+
+.muted-cell { color: var(--color-text-3); }

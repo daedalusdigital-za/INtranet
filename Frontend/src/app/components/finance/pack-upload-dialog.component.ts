@@ -14,6 +14,7 @@ import { environment } from '../../../environments/environment';
 import { ToastService } from '../../ui/toast.service';
 import { FinanceAccessService } from '../../services/finance-access.service';
 import { companyLogo, COMPANY_NAMES } from '../../core/company-logos';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 export type PackMode = 'scan' | 'assemble';
 
@@ -47,7 +48,7 @@ interface DetectResult {
 @Component({
   selector: 'app-pack-upload-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule, MatProgressBarModule],
+  imports: [ZarPipe, CommonModule, FormsModule, MatDialogModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule, MatProgressBarModule],
   template: `
   <div class="pk">
     <!-- ───────── header ───────── -->
@@ -175,7 +176,7 @@ interface DetectResult {
           @else if (!detect()) { Add the document and we'll read the invoice number off it. }
           @else {
             @if (detect(); as d) {
-              @if (d.invoiceNumber && d.invoiceSource === 'amount') { The invoice number itself wasn't legible, but the total <b>R {{ d.amountDue | number:'1.2-2' }}</b> matches Sage invoice <b>{{ d.invoiceNumber }}</b>{{ d.candidates.length > 1 ? ' (and ' + (d.candidates.length - 1) + ' other' + (d.candidates.length > 2 ? 's' : '') + ')' : '' }}. Check it against the paper. }
+              @if (d.invoiceNumber && d.invoiceSource === 'amount') { The invoice number itself wasn't legible, but the total <b>{{ d.amountDue | zar:2 }}</b> matches Sage invoice <b>{{ d.invoiceNumber }}</b>{{ d.candidates.length > 1 ? ' (and ' + (d.candidates.length - 1) + ' other' + (d.candidates.length > 2 ? 's' : '') + ')' : '' }}. Check it against the paper. }
               @else if (d.invoiceNumber && d.invoiceSource === 'order') { The invoice number itself wasn't legible, but the order number points to Sage invoice <b>{{ d.invoiceNumber }}</b>. Check it against the paper. }
               @else if (d.invoiceNumber && d.sageMatches.includes(d.invoiceNumber)) { We read <b>{{ d.invoiceNumber }}</b> and it matches a Sage invoice. Confirm it is the number on the paper. }
               @else if (d.invoiceNumber) { We read <b>{{ d.invoiceNumber }}</b> but it is not in Sage yet — check it against the paper. }
@@ -212,7 +213,7 @@ interface DetectResult {
           @if (l.sage; as s) {
             <div class="pk__sage">
               <img [src]="logo(s.company)" alt="" />
-              <div><b>{{ s.customerName }}</b> <span class="mono">{{ s.customerNumber }}</span><br><small>{{ s.date | date:'d MMM yyyy' }} · R {{ s.total | number:'1.2-2' }} · {{ s.lines }} line(s) · {{ s.pods ? s.pods + ' POD(s) on file' : 'no POD yet' }}</small></div>
+              <div><b>{{ s.customerName }}</b> <span class="mono">{{ s.customerNumber }}</span><br><small>{{ s.date | date:'d MMM yyyy' }} · {{ s.total | zar:2 }} · {{ s.lines }} line(s) · {{ s.pods ? s.pods + ' POD(s) on file' : 'no POD yet' }}</small></div>
             </div>
           }
         }

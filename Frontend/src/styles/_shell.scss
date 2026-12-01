@@ -81,3 +81,7 @@ body.has-shell.shell-collapsed {
     padding-inline: var(--space-4) !important;
   }
 }
+
+// Money and counts line up in columns everywhere: tabular figures in tables and money/number classes
+// (review: amounts switched between monospace and proportional fonts).
+td, th, .num, .amt, .money, .kpi-value, .stat-value { font-variant-numeric: tabular-nums; }

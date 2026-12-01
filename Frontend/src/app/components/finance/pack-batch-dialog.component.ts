@@ -14,6 +14,7 @@ import { ToastService } from '../../ui/toast.service';
 import { FinanceAccessService } from '../../services/finance-access.service';
 import { companyLogo, COMPANY_NAMES } from '../../core/company-logos';
 import { Analysis, PACK_KINDS } from './pack-upload-dialog.component';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 interface BPage {
   number: number; fileIndex: number; fileName: string; pageInFile: number;
@@ -52,7 +53,7 @@ interface BatchResult {
 @Component({
   selector: 'app-batch-page',
   standalone: true,
-  imports: [CommonModule, MatIconModule, MatTooltipModule],
+  imports: [ZarPipe, CommonModule, MatIconModule, MatTooltipModule],
   template: `
     <div class="bp" [class.sel]="selected" [class.unk]="page.type === 'UNK'" [class.faint]="page.textLength < 40" [class.shared]="shared" [matTooltip]="tip">
       <div class="bp__thumb">
@@ -97,7 +98,7 @@ export class BatchPageComponent {
 @Component({
   selector: 'app-pack-batch-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule, DragDropModule, BatchPageComponent],
+  imports: [ZarPipe, CommonModule, FormsModule, MatDialogModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule, DragDropModule, BatchPageComponent],
   template: `
   <div class="bt">
     <header class="bt__head">
@@ -179,7 +180,7 @@ export class BatchPageComponent {
                 <div class="bt__ginv">
                   <input class="bt__input bt__input--inv" [(ngModel)]="g.invoiceNumber" (ngModelChange)="g.error = null" placeholder="IN123456" [disabled]="!!g.saved" spellcheck="false" aria-label="Invoice number" />
                   @if (g.invoiceNumber && !invValid(g)) { <small class="bt__bad">IN + 5–7 digits</small> }
-                  @else if (g.sage) { <small class="bt__ok"><mat-icon>check_circle</mat-icon> In Sage · {{ g.sage.customerName }} · R {{ g.sage.total | number:'1.2-2' }}</small> }
+                  @else if (g.sage) { <small class="bt__ok"><mat-icon>check_circle</mat-icon> In Sage · {{ g.sage.customerName }} · {{ g.sage.total | zar:2 }}</small> }
                   @else if (invValid(g)) { <small class="bt__muted">Not in Sage yet</small> }
                 </div>
                 <span class="bt__badge" [class]="'bt__badge ' + badge(g)" [matTooltip]="badgeTip(g)"><mat-icon>{{ badge(g) === 'green' ? 'check_circle' : badge(g) === 'amber' ? 'warning_amber' : 'cancel' }}</mat-icon>{{ badgeLabel(g) }}</span>
@@ -216,8 +217,8 @@ export class BatchPageComponent {
                 <div class="bt__kinds" [matTooltip]="'Documents found: ' + docCount(g)">
                   @for (k of kinds; track k.key) { <mat-icon [class.on]="hasKind(g, k.code)" [matTooltip]="k.label">{{ k.icon }}</mat-icon> }
                 </div>
-                @if (g.record?.invoice_total != null) { <small class="bt__why"><mat-icon>receipt_long</mat-icon>Invoice R {{ g.record!.invoice_total | number:'1.2-2' }}</small> }
-                @if (g.record?.outstanding_value) { <small class="bt__why warn"><mat-icon>pending_actions</mat-icon>Outstanding R {{ g.record!.outstanding_value | number:'1.2-2' }}</small> }
+                @if (g.record?.invoice_total != null) { <small class="bt__why"><mat-icon>receipt_long</mat-icon>Invoice {{ g.record!.invoice_total | zar:2 }}</small> }
+                @if (g.record?.outstanding_value) { <small class="bt__why warn"><mat-icon>pending_actions</mat-icon>Outstanding {{ g.record!.outstanding_value | zar:2 }}</small> }
                 @for (why of g.reasons; track why) { <small class="bt__why"><mat-icon>info</mat-icon>{{ why }}</small> }
                 @if (g.existingPacks.length && !g.saved) {
                   <small class="bt__why warn"><mat-icon>warning_amber</mat-icon>A pack already exists for {{ g.invoiceNumber }} ({{ g.existingPacks[0].packNumber }}).

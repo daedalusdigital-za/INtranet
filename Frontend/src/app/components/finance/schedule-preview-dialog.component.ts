@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { GeneratedSchedule } from '../../services/creditor-packs.service';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 export interface SchedulePreviewData { schedule: GeneratedSchedule; logo: string | null; onDownload: () => void; }
 
@@ -12,7 +13,7 @@ export interface SchedulePreviewData { schedule: GeneratedSchedule; logo: string
 @Component({
   selector: 'app-schedule-preview-dialog',
   standalone: true,
-  imports: [CommonModule, MatDialogModule, MatIconModule, MatButtonModule, MatTooltipModule],
+  imports: [ZarPipe, CommonModule, MatDialogModule, MatIconModule, MatButtonModule, MatTooltipModule],
   template: `
   <div class="sp">
     <header class="sp__bar">
@@ -48,7 +49,7 @@ export interface SchedulePreviewData { schedule: GeneratedSchedule; logo: string
               </tr>
             }
           </tbody>
-          <tfoot><tr><td colspan="5">Total · {{ d.schedule.head.count }} payment{{ d.schedule.head.count === 1 ? '' : 's' }}</td><td class="num">R {{ d.schedule.head.total | number:'1.2-2' }}</td></tr></tfoot>
+          <tfoot><tr><td colspan="5">Total · {{ d.schedule.head.count }} payment{{ d.schedule.head.count === 1 ? '' : 's' }}</td><td class="num">{{ d.schedule.head.total | zar:2 }}</td></tr></tfoot>
         </table>
         <div class="doc__sign">
           <div><span></span>Prepared</div><div><span></span>Accountant</div><div><span></span>Director</div>

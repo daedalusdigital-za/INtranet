@@ -14,6 +14,7 @@ import { ToastService } from '../../ui/toast.service';
 import { AuthService } from '../../services/auth.service';
 import { companyLogo } from '../../core/company-logos';
 import { InvoiceDetailDialogComponent } from './invoice-detail-dialog.component';
+import { ZarPipe } from '../../ui/zar.pipe';
 
 interface Snapshot { id: number; company: string; asOfDate: string; sourceFileName?: string; uploadedAt: string; uploadedBy?: string; customerCount: number; documentCount: number; totalBalance: number; notes?: string; }
 interface Bucket { index: number; label: string; amount: number; pct?: number; }
@@ -24,7 +25,7 @@ type SortKey = keyof Pick<AgingCustomer, 'name' | 'current' | 'd30' | 'd60' | 'd
 @Component({
   selector: 'app-finance-aging',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule, MatMenuModule, MatDialogModule],
+  imports: [ZarPipe, CommonModule, FormsModule, RouterModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule, MatMenuModule, MatDialogModule],
   template: `
     <!-- Company + snapshot picker -->
     <div class="ag-toolbar">
@@ -35,7 +36,7 @@ type SortKey = keyof Pick<AgingCustomer, 'name' | 'current' | 'd30' | 'd60' | 'd
             <span class="txt">
               <span class="n">{{ c }}</span>
               @if (latestFor(c); as s) {
-                <span class="v">{{ s.totalBalance | currency:'ZAR':'R':'1.0-0' }}</span>
+                <span class="v">{{ s.totalBalance | zar }}</span>
                 <span class="d">as at {{ s.asOfDate | date:'dd MMM yyyy' }} <i class="stale {{ staleLevel(s) }}" [matTooltip]="staleDays(s) + ' days old — amber after 7, red after 14'">{{ staleDays(s) }}d</i></span>
               } @else { <span class="d"><i class="stale red">No aging uploaded yet</i></span> }
             </span>
@@ -72,13 +73,13 @@ type SortKey = keyof Pick<AgingCustomer, 'name' | 'current' | 'd30' | 'd60' | 'd
         <div class="ag-buckets">
           <button class="ag-bucket total" [class.active]="bucketFilter() === null" (click)="bucketFilter.set(null)">
             <span class="l">Total outstanding</span>
-            <span class="v">{{ a.total | currency:'ZAR':'R':'1.2-2' }}</span>
-            <span class="s">{{ a.customers.length }} customers · {{ a.overdue | currency:'ZAR':'R':'1.0-0' }} past due date</span>
+            <span class="v">{{ a.total | zar:2 }}</span>
+            <span class="s">{{ a.customers.length }} customers · {{ a.overdue | zar }} past due date</span>
           </button>
           @for (b of a.buckets; track b.index) {
             <button class="ag-bucket b{{ b.index }}" [class.active]="bucketFilter() === b.index" (click)="toggleBucket(b.index)" [matTooltip]="'Show only customers with money in ' + b.label">
               <span class="l">{{ b.label }}</span>
-              <span class="v">{{ b.amount | currency:'ZAR':'R':'1.0-0' }}</span>
+              <span class="v">{{ b.amount | zar }}</span>
               <span class="bar"><i [style.width.%]="b.pct"></i></span>
               <span class="s">{{ b.pct }}% of book</span>
             </button>
@@ -108,7 +109,7 @@ type SortKey = keyof Pick<AgingCustomer, 'name' | 'current' | 'd30' | 'd60' | 'd
 
         @if (showNoPod()) {
           <div class="ag-nopod-panel">
-            <div class="h"><mat-icon>gavel</mat-icon><b>Open 60+ days with no POD — {{ company() }}</b><small>These are the invoices a customer can dispute as "never received". Link the POD scan (Finance › PODs) or get the driver's POD attached to the load; the row disappears as soon as one exists.</small><span class="ag-spacer"></span><b class="mono">{{ noPodValue() | currency:'ZAR':'R':'1.0-0' }}</b></div>
+            <div class="h"><mat-icon>gavel</mat-icon><b>Open 60+ days with no POD — {{ company() }}</b><small>These are the invoices a customer can dispute as "never received". Link the POD scan (Finance › PODs) or get the driver's POD attached to the load; the row disappears as soon as one exists.</small><span class="ag-spacer"></span><b class="mono">{{ noPodValue() | zar }}</b></div>
             @if (noPodLoading()) { <div class="ag-inline"><mat-spinner diameter="20"></mat-spinner> Checking PODs…</div> }
             @else if (noPodForCompany().length === 0) { <div class="ag-inline ok"><mat-icon>verified</mat-icon> Every invoice older than 60 days for {{ company() }} has a POD.</div> }
             @else {
