@@ -226,11 +226,19 @@ namespace ProjectTracker.API.Controllers.Logistics
             if (!string.IsNullOrEmpty(search))
             {
                 var searchLower = search.ToLower();
+                // Ignore spaces and punctuation: "urine bag - leg bag" finds "URINE BAG-LEG BAG", "RT253-08006" finds RT25308006.
+                var norm = new string(search.Where(char.IsLetterOrDigit).ToArray());
+                // Stock codes carry trailing zeros (RT253080060000): match the invoice code without them.
+                var codeCore = norm.TrimEnd('0');
+                if (norm.Length < 3) norm = "";          // too short to be useful: matches nothing
+                if (codeCore.Length < 4) codeCore = "";
                 query = query.Where(i =>
                     i.TransactionNumber.ToLower().Contains(searchLower) ||
                     i.CustomerName.ToLower().Contains(searchLower) ||
                     (i.ProductCode != null && i.ProductCode.ToLower().Contains(searchLower)) ||
-                    (i.ProductDescription != null && i.ProductDescription.ToLower().Contains(searchLower)));
+                    (i.ProductDescription != null && i.ProductDescription.ToLower().Contains(searchLower)) ||
+                    (i.ProductDescription != null && i.ProductDescription.Replace(" ", "").Replace("-", "").Contains(norm)) ||
+                    (i.ProductCode != null && i.ProductCode.Replace(" ", "").Replace("-", "").Contains(codeCore)));
             }
 
             // Filter by delivery priority

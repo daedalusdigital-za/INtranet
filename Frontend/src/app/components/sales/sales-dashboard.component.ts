@@ -1,4 +1,4 @@
-import { Component, OnInit, DoCheck, OnDestroy, inject, signal, computed, Inject } from '@angular/core';
+import { Component, OnInit, DoCheck, OnDestroy, inject, signal, computed, effect, Inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router, ActivatedRoute, NavigationEnd, Params } from '@angular/router';
 import { Subject, Subscription } from 'rxjs';
@@ -693,19 +693,62 @@ export class SalesDashboardComponent implements OnInit, DoCheck, OnDestroy {
     return all.slice(start, start + this.customerPageSize());
   });
 
+  /**
+   * Does an invoice line match the search? Looks at the invoice number, customer, product code and
+   * description, ignoring spaces, dashes and other punctuation ("urine bag - leg bag" finds
+   * "URINE BAG-LEG BAG"), and finds a code with or without the trailing zeros stock codes carry
+   * (RT253080060000 finds RT25308006) — the same way Stock colours a code green.
+   */
+  private invoiceMatches(i: Invoice, search: string): boolean {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    const fields = [i.transactionNumber, i.customerName, i.customerNumber, i.productCode, i.productDescription];
+    if (fields.some(f => f?.toLowerCase().includes(q))) return true;
+    const norm = (t: string | null | undefined) => (t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const nq = norm(q);
+    if (nq.length < 3) return false;
+    if (fields.some(f => norm(f).includes(nq))) return true;
+    const code = norm(i.productCode).replace(/0+$/, ''), tq = nq.replace(/0+$/, '');
+    return tq.length >= 4 && code.length >= 4 && (code.includes(tq) || tq.startsWith(code));
+  }
+
+  /**
+   * The page holds the newest 10 000 invoice lines; a search also asks the server, so older lines
+   * (back to the first import) are found too.
+   */
+  invoiceServerHits = signal<Invoice[]>([]);
+  private invoiceSearchSeq = 0;
+  private invoiceServerSearch = effect(() => {
+    const q = this.invoiceSearch().trim();
+    const seq = ++this.invoiceSearchSeq;
+    if (q.length < 3) { this.invoiceServerHits.set([]); return; }
+    setTimeout(() => {
+      if (seq !== this.invoiceSearchSeq) return;
+      this.http.get<Invoice[]>(`${this.apiUrl}/logistics/importedinvoices`, { params: { search: q, pageSize: 2000 } }).subscribe({
+        next: rows => { if (seq === this.invoiceSearchSeq) this.invoiceServerHits.set(rows || []); },
+        error: () => {}
+      });
+    }, 350);
+  }, { allowSignalWrites: true });
+
+  /** Loaded invoices plus older ones only the server search found (newest first). */
+  private searchableInvoices = computed(() => {
+    const loaded = this.invoices();
+    const hits = this.invoiceServerHits();
+    if (!hits.length) return loaded;
+    const have = new Set(loaded.map(i => i.id));
+    const older = hits.filter(h => !have.has(h.id));
+    return older.length ? [...loaded, ...older] : loaded;
+  });
+
   // Full filtered invoices for counting
   allFilteredInvoices = computed(() => {
-    let list = this.invoices();
-    const search = this.invoiceSearch().toLowerCase();
+    let list = this.searchableInvoices();
+    const search = this.invoiceSearch();
     const status = this.invoiceStatusFilter();
 
-    if (search) {
-      list = list.filter(i =>
-        i.transactionNumber?.toLowerCase().includes(search) ||
-        i.customerName?.toLowerCase().includes(search) ||
-        i.customerNumber?.toLowerCase().includes(search) ||
-        i.productDescription?.toLowerCase().includes(search)
-      );
+    if (search.trim()) {
+      list = list.filter(i => this.invoiceMatches(i, search));
     }
 
     if (status !== 'all') {
@@ -1021,15 +1064,12 @@ export class SalesDashboardComponent implements OnInit, DoCheck, OnDestroy {
   /** Counts for open invoices, after search and status filters but before the stock filter. */
   invoiceStockCounts = computed(() => {
     const c = { full: 0, partial: 0, none: 0, unmapped: 0 };
-    const search = this.invoiceSearch().toLowerCase();
+    const search = this.invoiceSearch();
     const status = this.invoiceStatusFilter();
     let lines = 0, value = 0;
-    for (const inv of this.invoices()) {
+    for (const inv of this.searchableInvoices()) {
       if (status !== 'all' && inv.status !== status) continue;
-      if (search && !(inv.transactionNumber?.toLowerCase().includes(search) ||
-        inv.customerName?.toLowerCase().includes(search) ||
-        inv.customerNumber?.toLowerCase().includes(search) ||
-        inv.productDescription?.toLowerCase().includes(search))) continue;
+      if (!this.invoiceMatches(inv, search)) continue;
       const st = this.invoiceStockState(inv);
       if (!st) continue;
       c[st]++;
