@@ -920,14 +920,8 @@ export class NavbarComponent implements OnInit, OnDestroy {
 
   /** Groups with only the items this person may open; empty groups are dropped. */
   visibleNavGroups(): NavGroup[] {
-    // Admins and directors use Executive (Directors, Treasury) and Oversight (Cortex, Management) most:
-    // put them straight after Workspace so they are above the fold.
-    const top = ['Executive', 'Oversight'];
-    const groups = this.authService.isExecutive
-      ? [this.navGroups[0], ...top.map(l => this.navGroups.find(g => g.label === l)!).filter(Boolean),
-         ...this.navGroups.slice(1).filter(g => !top.includes(g.label))]
-      : this.navGroups;
-    return groups
+    // Same order for everyone: People and money, then Oversight, then Executive, just above Admin settings.
+    return this.navGroups
       .map(g => ({ ...g, items: g.items.filter(i => (!i.perm || this.hasPermission(i.perm)) && this.passesGate(i)) }))
       .filter(g => g.items.length > 0);
   }
