@@ -1149,23 +1149,30 @@ namespace ProjectTracker.API.Controllers.Logistics
             var tomorrow = today.AddDays(1);
             var closed = new[] { "Delivered", "Completed", "Cancelled" };
 
-            // Most loads are planned by pickup date only (ScheduledDeliveryDate is
-            // left blank), so the "due" date falls back to the pickup date. Loads
-            // actually delivered today are counted as well.
+            // Most loads are planned by pickup date only (ScheduledDeliveryDate is left blank), so the
+            // "due" date falls back to the pickup date. Only loads DUE today count: loads from earlier
+            // days that were closed off this morning used to be added in, which made "29 due today,
+            // 18 delivered" out of 11 real ones (they were yesterday's loads marked delivered in bulk).
             var rows = await _context.Loads.AsNoTracking()
-                .Where(l => l.Status != "Cancelled" && (
-                    ((l.ScheduledDeliveryDate ?? l.ScheduledPickupDate) >= today && (l.ScheduledDeliveryDate ?? l.ScheduledPickupDate) < tomorrow) ||
-                    (l.ActualDeliveryDate >= today && l.ActualDeliveryDate < tomorrow)))
+                .Where(l => l.Status != "Cancelled" &&
+                    (l.ScheduledDeliveryDate ?? l.ScheduledPickupDate) >= today && (l.ScheduledDeliveryDate ?? l.ScheduledPickupDate) < tomorrow)
                 .Select(l => new { l.Status, Warehouse = l.Warehouse != null ? (l.Warehouse.Code ?? l.Warehouse.Name) : null })
                 .ToListAsync();
+
+            // Earlier loads closed today, reported separately instead of inflating today's numbers.
+            var closedFromEarlier = await _context.Loads.AsNoTracking()
+                .CountAsync(l => (l.Status == "Delivered" || l.Status == "Completed")
+                    && l.ActualDeliveryDate >= today.AddHours(-2) && l.ActualDeliveryDate < tomorrow.AddHours(-2)
+                    && (l.ScheduledDeliveryDate ?? l.ScheduledPickupDate) < today);
 
             var overdue = await _context.Loads.AsNoTracking()
                 .CountAsync(l => (l.ScheduledDeliveryDate ?? l.ScheduledPickupDate) < today && !closed.Contains(l.Status));
 
-            static string Bucket(string s) => s switch
+            // Statuses are stored as "In Transit" (with a space); compare without spaces/case.
+            static string Bucket(string? s) => (s ?? "").Replace(" ", "").ToLowerInvariant() switch
             {
-                "Delivered" or "Completed" => "delivered",
-                "InTransit" => "inTransit",
+                "delivered" or "completed" => "delivered",
+                "intransit" => "inTransit",
                 _ => "notStarted"
             };
 
@@ -1176,6 +1183,7 @@ namespace ProjectTracker.API.Controllers.Logistics
                 inTransit = rows.Count(r => Bucket(r.Status) == "inTransit"),
                 notStarted = rows.Count(r => Bucket(r.Status) == "notStarted"),
                 overdue,
+                closedFromEarlier,
                 byWarehouse = rows
                     .GroupBy(r => r.Warehouse ?? "No warehouse")
                     .Select(g => new

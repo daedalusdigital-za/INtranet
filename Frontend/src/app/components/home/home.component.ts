@@ -51,6 +51,8 @@ interface HomeMeeting {
 
 interface DeliveriesToday {
   total: number;
+  /** Loads from earlier days marked delivered today — shown apart, not counted as today's. */
+  closedFromEarlier?: number;
   delivered: number;
   inTransit: number;
   notStarted: number;
@@ -275,6 +277,7 @@ interface Person { name: string; department: string; when: string; photo?: strin
                       <span class="l-info">{{ d.inTransit }} on the road</span>
                       <span class="l-idle">{{ d.notStarted }} not left yet</span>
                     </div>
+                    @if (d.closedFromEarlier) { <p class="del-note">Also {{ d.closedFromEarlier }} load{{ d.closedFromEarlier === 1 ? '' : 's' }} from earlier days marked delivered today.</p> }
                     @for (w of d.byWarehouse.slice(0, 5); track w.name) {
                       <div class="wh">
                         <span class="wh-n">{{ w.name }}</span>
@@ -472,6 +475,7 @@ interface Person { name: string; department: string; when: string; photo?: strin
     .b-ok { background: var(--color-ok); }
     .b-info { background: var(--color-primary); }
     .b-idle { background: var(--color-line-strong); }
+    .del-note { margin: 0; font-size: var(--text-xs); color: var(--color-text-3); }
     .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: var(--text-xs); font-weight: 600; color: var(--color-text-2); }
     .legend span::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; }
     .l-ok::before { background: var(--color-ok); }
