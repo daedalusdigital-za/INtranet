@@ -12,6 +12,7 @@ import { SkeletonRowsComponent } from '../../../ui/skeleton-rows/skeleton-rows.c
 import { StatusChipComponent } from '../../../ui/status-chip/status-chip.component';
 import { ToastService } from '../../../ui/toast.service';
 import { FlowCatalog, FlowDefinition, FlowRunSummary, FlowTask, FlowsService } from '../../../services/flows.service';
+import { AuthService } from '../../../services/auth.service';
 import { FlowStartDialogComponent } from '../../flows/flow-start-dialog.component';
 import { FlowTaskDialogComponent } from '../../flows/flow-task-dialog.component';
 import { FlowRunDialogComponent } from '../../flows/flow-run-dialog.component';
@@ -25,6 +26,7 @@ export class HomeFlowsStore {
   private readonly api = inject(FlowsService);
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(ToastService);
+  private readonly auth = inject(AuthService);
 
   readonly loading = signal(true);
   readonly failed = signal(false);
@@ -55,9 +57,10 @@ export class HomeFlowsStore {
     if (first) this.loading.set(true);
     forkJoin({
       catalog: this.catalog() ? of(this.catalog()!) : this.api.catalog(),
-      flows: this.api.definitions(false),
+      // The flow list and runs belong to the Flows module (admins only); everyone keeps the tasks handed to them.
+      flows: this.auth.canOpenFlows ? this.api.definitions(false) : of([] as FlowDefinition[]),
       tasks: this.api.myTasks(false),
-      runs: this.api.runs({ status: 'running,waiting,completed,failed', take: 200 }).pipe(catchError(() => of([] as FlowRunSummary[])))
+      runs: this.auth.canOpenFlows ? this.api.runs({ status: 'running,waiting,completed,failed', take: 200 }).pipe(catchError(() => of([] as FlowRunSummary[]))) : of([] as FlowRunSummary[])
     }).subscribe({
       next: r => {
         this.catalog.set(r.catalog); this.flows.set(r.flows); this.tasks.set(r.tasks); this.runs.set(r.runs);

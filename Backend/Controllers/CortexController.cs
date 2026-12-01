@@ -18,6 +18,11 @@ namespace ProjectTracker.API.Controllers
     [Route("api/cortex")]
     public class CortexController : ControllerBase
     {
+        /// <summary>Flows and Cortex live under Admin settings: admins only. A few endpoints stay open
+        /// to everyone (marked [Authorize] only) so people can still act on flow tasks handed to them and
+        /// Welly can answer "where do I find…".</summary>
+        private const string AdminOnly = "Super Admin,Admin";
+
         private readonly ApplicationDbContext _db;
         private readonly CortexGraphBuilder _builder;
         private readonly CortexFixService _fix;
@@ -32,6 +37,7 @@ namespace ProjectTracker.API.Controllers
         /// The graph. <paramref name="layers"/> = comma list of layer keys to include (default: all);
         /// <paramref name="root"/> = only the subtree under this key (zooming in); <paramref name="asOf"/> = replay the graph as it was then.
         /// </summary>
+        [Authorize(Roles = AdminOnly)]
         [HttpGet("graph")]
         public async Task<IActionResult> Graph([FromQuery] string? layers, [FromQuery] string? root, [FromQuery] DateTime? asOf, [FromQuery] bool includeInactive = false)
         {
@@ -100,6 +106,7 @@ namespace ProjectTracker.API.Controllers
             });
         }
 
+        [Authorize(Roles = AdminOnly)]
         [HttpGet("nodes/{key}")]
         public async Task<IActionResult> Node(string key)
         {
@@ -125,6 +132,7 @@ namespace ProjectTracker.API.Controllers
         }
 
         /// <summary>Gaps with owner, cost, priority and status — the to-do list. Never a named person as the problem.</summary>
+        [Authorize(Roles = AdminOnly)]
         [HttpGet("gaps")]
         public async Task<IActionResult> Gaps([FromQuery] string? status = "open")
         {
@@ -158,6 +166,7 @@ namespace ProjectTracker.API.Controllers
             return Ok(list);
         }
 
+        [Authorize(Roles = AdminOnly)]
         [HttpGet("changes")]
         public async Task<IActionResult> Changes([FromQuery] DateTime? since, [FromQuery] DateTime? until, [FromQuery] string? key, [FromQuery] int take = 200)
         {
@@ -169,6 +178,7 @@ namespace ProjectTracker.API.Controllers
             return Ok(rows.Select(c => new { c.Id, c.Target, c.TargetKey, c.Kind, c.Field, c.OldValue, c.NewValue, c.ChangedBy, c.UserName, c.OccurredAt }));
         }
 
+        [Authorize(Roles = AdminOnly)]
         [HttpGet("search")]
         public async Task<IActionResult> Search([FromQuery] string q, [FromQuery] int take = 20)
         {
@@ -184,6 +194,7 @@ namespace ProjectTracker.API.Controllers
         // ── Write ─────────────────────────────────────────────────────────────────
 
         /// <summary>Rebuild the derived graph from live data. Designers/admins only; cheap enough to run on demand.</summary>
+        [Authorize(Roles = AdminOnly)]
         [HttpPost("rebuild")]
         public async Task<IActionResult> Rebuild()
         {
@@ -205,6 +216,7 @@ namespace ProjectTracker.API.Controllers
         /// Write curated knowledge onto a node (knowledge / responsibilities / workflow nodes, or a decision). The owner of
         /// the node, the head of its department, or a designer may do so. Sets a review date (default +6 months).
         /// </summary>
+        [Authorize(Roles = AdminOnly)]
         [HttpPut("nodes/{key}/curate")]
         public async Task<IActionResult> Curate(string key, [FromBody] CurateRequest req)
         {
@@ -232,9 +244,11 @@ namespace ProjectTracker.API.Controllers
         public class ReviewRequest { public string? Reason { get; set; } }
 
         /// <summary>Confirm an inferred node or edge: it becomes curated fact. Logged with who confirmed.</summary>
+        [Authorize(Roles = AdminOnly)]
         [HttpPost("nodes/{key}/accept")]
         public Task<IActionResult> Accept(string key, [FromBody] ReviewRequest? req) => Review(key, true, req?.Reason);
         /// <summary>Reject an inferred item. Kept with the reason so Welly does not propose it again.</summary>
+        [Authorize(Roles = AdminOnly)]
         [HttpPost("nodes/{key}/reject")]
         public Task<IActionResult> Reject(string key, [FromBody] ReviewRequest? req) => Review(key, false, req?.Reason);
 
@@ -273,6 +287,7 @@ namespace ProjectTracker.API.Controllers
         /// recorded as the person who applied it. Snapshots the step's wait first; the maintenance service measures again
         /// after 14 days and writes the result next to it. Designers, or whoever may curate the finding.
         /// </summary>
+        [Authorize(Roles = AdminOnly)]
         [HttpPost("nodes/{key}/apply")]
         public async Task<IActionResult> Apply(string key, [FromBody] ApplyRequest? req)
         {
@@ -295,6 +310,7 @@ namespace ProjectTracker.API.Controllers
         }
 
         /// <summary>Set a hand-off class by hand. Allowed, but flagged as curated and logged; a rebuild will not overwrite it.</summary>
+        [Authorize(Roles = AdminOnly)]
         [HttpPut("edges/{id:int}/handoff")]
         public async Task<IActionResult> SetHandoff(int id, [FromBody] HandoffRequest req)
         {

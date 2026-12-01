@@ -5,10 +5,12 @@ export type SettingsSlug =
   | 'users' | 'payment-approvers' | 'cashflow' | 'clock-in' | 'email-accounts'
   | 'announcements' | 'gallery' | 'company-branding' | 'document-templates'
   | 'pod-uploader' | 'client-locations' | 'assets' | 'data-import'
-  | 'project-checker' | 'logs' | 'database';
+  | 'project-checker' | 'flows' | 'logs' | 'database';
 
 export interface SettingsSection extends SubPage<SettingsSlug> {
   group: string;
+  /** Opens its own page instead of a panel inside Admin settings (Flows, Cortex). */
+  route?: string;
 }
 
 /** The sections, grouped so any one is a click away in the side navigation. */
@@ -27,6 +29,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { group: 'Operations data', slug: 'assets', label: 'Assets', icon: 'inventory_2', hint: 'Company equipment and who has it' },
   { group: 'Operations data', slug: 'data-import', label: 'Data import', icon: 'upload_file', hint: 'Import invoices and other data from Excel or CSV' },
   { group: 'Tools', slug: 'project-checker', label: 'Project checker', icon: 'checklist', hint: 'Break a Word project document down into architecture, a timeline and a price estimate' },
+  { group: 'Automation', slug: 'flows', label: 'Flows', icon: 'account_tree', hint: 'Business processes, human flows, runs and Home widgets — admins only', route: '/flows' },
   { group: 'System', slug: 'logs', label: 'System logs', icon: 'history', hint: 'Activity and error logs' },
   { group: 'System', slug: 'database', label: 'Database & backup', icon: 'storage', hint: 'Backups, restores and database size' },
 ];

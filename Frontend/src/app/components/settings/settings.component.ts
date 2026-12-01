@@ -111,7 +111,7 @@ import * as XLSX from 'xlsx';
               <div class="st-group" [style.--grp]="groupAccent(g.label)" [style.--grp-soft]="groupAccent(g.label, true)">
                 <h2 class="st-group-label">{{ g.label }}</h2>
                 @for (s of g.sections; track s.slug) {
-                  <a class="st-link" [routerLink]="['/settings', s.slug]" [class.active]="section() === s.slug"
+                  <a class="st-link" [routerLink]="s.route ? s.route : ['/settings', s.slug]" [class.active]="section() === s.slug"
                      [attr.aria-current]="section() === s.slug ? 'page' : null" [title]="s.hint">
                     <span class="st-tile" aria-hidden="true"><mat-icon>{{ s.icon }}</mat-icon></span>
                     <span class="st-link-label">{{ s.label }}</span>
@@ -3918,7 +3918,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
   }
 
   openSection(slug: SettingsSlug): void {
-    this.router.navigate(['/settings', slug]);
+    const route = settingsSection(slug)?.route;
+    this.router.navigate(route ? [route] : ['/settings', slug]);
   }
 
   /** Enter in the search box opens the first section that matches. */
@@ -3937,6 +3938,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
       this.router.navigate(['/settings', SETTINGS_SECTIONS[0].slug], { replaceUrl: true });
       return;
     }
+    if (section.route) { this.router.navigateByUrl(section.route, { replaceUrl: true }); return; }
     this.section.set(section.slug);
   }
 

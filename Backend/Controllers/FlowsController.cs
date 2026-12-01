@@ -19,6 +19,11 @@ namespace ProjectTracker.API.Controllers
     [Route("api/flows")]
     public class FlowsController : ControllerBase
     {
+        /// <summary>Flows and Cortex live under Admin settings: admins only. A few endpoints stay open
+        /// to everyone (marked [Authorize] only) so people can still act on flow tasks handed to them and
+        /// Welly can answer "where do I find…".</summary>
+        private const string AdminOnly = "Super Admin,Admin";
+
         private readonly ApplicationDbContext _db;
         private readonly IFlowEngine _engine;
         private readonly IFlowDataSources _sources;
@@ -227,6 +232,7 @@ namespace ProjectTracker.API.Controllers
 
         // ── Definitions ───────────────────────────────────────────────────────────────
 
+        [Authorize(Roles = AdminOnly)]
         [HttpGet("definitions")]
         public async Task<IActionResult> ListDefinitions([FromQuery] bool templates = false)
         {
@@ -243,6 +249,7 @@ namespace ProjectTracker.API.Controllers
             return Ok(list);
         }
 
+        [Authorize(Roles = AdminOnly)]
         [HttpGet("definitions/{id:int}")]
         public async Task<IActionResult> GetDefinition(int id)
         {
@@ -252,6 +259,7 @@ namespace ProjectTracker.API.Controllers
             return Ok(await ToDtoAsync(d, await IsDesignerAsync(), role, perms, deptId));
         }
 
+        [Authorize(Roles = AdminOnly)]
         [HttpPost("definitions")]
         [RequireModule("flows")]
         public async Task<IActionResult> CreateDefinition([FromBody] SaveFlowRequest req)
@@ -265,6 +273,7 @@ namespace ProjectTracker.API.Controllers
             return Ok(await ToDtoAsync(d, true, role, perms, deptId));
         }
 
+        [Authorize(Roles = AdminOnly)]
         [HttpPut("definitions/{id:int}")]
         [RequireModule("flows")]
         public async Task<IActionResult> UpdateDefinition(int id, [FromBody] SaveFlowRequest req)
@@ -282,6 +291,7 @@ namespace ProjectTracker.API.Controllers
             return Ok(await ToDtoAsync(d, true, role, perms, deptId));
         }
 
+        [Authorize(Roles = AdminOnly)]
         [HttpPost("definitions/{id:int}/toggle")]
         [RequireModule("flows")]
         public async Task<IActionResult> Toggle(int id)
@@ -293,6 +303,7 @@ namespace ProjectTracker.API.Controllers
             return Ok(new { d.Id, d.IsEnabled });
         }
 
+        [Authorize(Roles = AdminOnly)]
         [HttpDelete("definitions/{id:int}")]
         [RequireModule("flows")]
         public async Task<IActionResult> DeleteDefinition(int id)
@@ -308,6 +319,7 @@ namespace ProjectTracker.API.Controllers
         }
 
         /// <summary>Clone a template (or any flow) into a new editable, disabled flow.</summary>
+        [Authorize(Roles = AdminOnly)]
         [HttpPost("definitions/{id:int}/clone")]
         [RequireModule("flows")]
         public async Task<IActionResult> Clone(int id)
@@ -332,6 +344,7 @@ namespace ProjectTracker.API.Controllers
         }
 
         /// <summary>Validate a graph without saving — returns warnings (unreachable steps, missing targets…).</summary>
+        [Authorize(Roles = AdminOnly)]
         [HttpPost("definitions/validate")]
         public IActionResult ValidateGraph([FromBody] SaveFlowRequest req)
         {
@@ -429,6 +442,7 @@ namespace ProjectTracker.API.Controllers
         /// them. Finds the user by email; creates one (Employee role, must change password) when asked and none exists.
         /// Also back-fills User.LinkedEmpId and the employee's department so the three records agree.
         /// </summary>
+        [Authorize(Roles = AdminOnly)]
         [HttpPost("definitions/{id:int}/link-owner")]
         [RequireModule("flows")]
         public async Task<IActionResult> LinkOwner(int id, [FromBody] LinkOwnerRequest req)
@@ -529,6 +543,7 @@ namespace ProjectTracker.API.Controllers
 
         // ── Runs ──────────────────────────────────────────────────────────────────────
 
+        [Authorize(Roles = AdminOnly)]
         [HttpPost("definitions/{id:int}/start")]
         public async Task<IActionResult> Start(int id, [FromBody] StartRunRequest? req)
         {
@@ -571,6 +586,7 @@ namespace ProjectTracker.API.Controllers
             }
         }
 
+        [Authorize(Roles = AdminOnly)]
         [HttpGet("runs")]
         public async Task<IActionResult> Runs([FromQuery] string? status, [FromQuery] int? definitionId, [FromQuery] string? q, [FromQuery] bool mine = false, [FromQuery] int take = 100)
         {
@@ -643,6 +659,7 @@ namespace ProjectTracker.API.Controllers
             };
         }
 
+        [Authorize(Roles = AdminOnly)]
         [HttpPost("runs/{id:int}/cancel")]
         public async Task<IActionResult> Cancel(int id, [FromBody] CancelRequest? req)
         {
@@ -680,6 +697,7 @@ namespace ProjectTracker.API.Controllers
             return Ok(tasks.Select(TaskDto));
         }
 
+        [Authorize(Roles = AdminOnly)]
         [HttpGet("tasks")]
         [RequireModule("flows")]
         public async Task<IActionResult> AllTasks([FromQuery] string? status = "open,escalated")
@@ -733,6 +751,7 @@ namespace ProjectTracker.API.Controllers
 
         // ── Dashboard ─────────────────────────────────────────────────────────────────
 
+        [Authorize(Roles = AdminOnly)]
         [HttpGet("stats")]
         public async Task<IActionResult> Stats()
         {
@@ -803,6 +822,7 @@ namespace ProjectTracker.API.Controllers
             return Ok(list.Select(WidgetDto));
         }
 
+        [Authorize(Roles = AdminOnly)]
         [HttpPost("widgets")]
         public async Task<IActionResult> CreateWidget([FromBody] SaveWidgetRequest req)
         {
@@ -815,6 +835,7 @@ namespace ProjectTracker.API.Controllers
             return Ok(WidgetDto(w));
         }
 
+        [Authorize(Roles = AdminOnly)]
         [HttpPut("widgets/{id:int}")]
         public async Task<IActionResult> UpdateWidget(int id, [FromBody] SaveWidgetRequest req)
         {
@@ -827,6 +848,7 @@ namespace ProjectTracker.API.Controllers
             return Ok(WidgetDto(w));
         }
 
+        [Authorize(Roles = AdminOnly)]
         [HttpDelete("widgets/{id:int}")]
         public async Task<IActionResult> DeleteWidget(int id)
         {
@@ -837,6 +859,7 @@ namespace ProjectTracker.API.Controllers
             return NoContent();
         }
 
+        [Authorize(Roles = AdminOnly)]
         [HttpPost("widgets/{id:int}/toggle")]
         public async Task<IActionResult> ToggleWidget(int id)
         {
@@ -848,6 +871,7 @@ namespace ProjectTracker.API.Controllers
         }
 
         /// <summary>Copy a template (or any widget) into a new, unpublished widget the designer can finish.</summary>
+        [Authorize(Roles = AdminOnly)]
         [HttpPost("widgets/{id:int}/clone")]
         public async Task<IActionResult> CloneWidget(int id)
         {

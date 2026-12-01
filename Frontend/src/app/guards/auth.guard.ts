@@ -75,7 +75,7 @@ export const executiveGuard: CanActivateFn = () => {
   return router.createUrlTree([authService.hasModulePermission('finance' as any) ? '/finance' : '/dashboard']);
 };
 
-/** Flows: everyone except accountants/clerks (unless the module was granted to them explicitly). */
+/** Flows: admins only. */
 export const flowsGuard: CanActivateFn = () => {
   const authService = inject(AuthService);
   const router = inject(Router);

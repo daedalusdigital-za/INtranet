@@ -149,12 +149,9 @@ export class AuthService {
     return perms.includes('exec.dashboard') || perms.includes('cred.director') || perms.includes('cred.bank');
   }
 
-  /** Flows is open to staff generally, but not to accountants/clerks unless the 'flows' module was granted explicitly. */
-  get canOpenFlows(): boolean {
-    if (this.isAdmin) return true;
-    if (this.isFinanceStaff) return this.parsePermissions().includes('flows');
-    return true;
-  }
+  /** Flows is for admins only; it lives under Admin settings. People still act on flow tasks
+   *  handed to them from Home ("Flow tasks for you"). */
+  get canOpenFlows(): boolean { return this.isAdmin; }
 
   private parsePermissions(): string[] {
     const raw = this.currentUserValue?.permissions;

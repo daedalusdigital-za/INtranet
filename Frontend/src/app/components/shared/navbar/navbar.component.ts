@@ -908,7 +908,6 @@ export class NavbarComponent implements OnInit, OnDestroy {
     ]},
     { label: 'Oversight', items: [
       { label: 'Management', icon: 'insights', route: '/management', perm: 'management' },
-      { label: 'Flows', icon: 'account_tree', route: '/flows', perm: 'flows', gate: 'flows' },
       { label: 'Support', icon: 'support_agent', route: '/support-ticket', perm: 'support_tickets' },
     ]},
     { label: 'Executive', items: [

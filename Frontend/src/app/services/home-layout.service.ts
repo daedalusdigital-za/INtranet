@@ -75,10 +75,10 @@ export const WIDGETS: WidgetMeta[] = [
   { type: 'early-birds', name: 'Early birds', icon: 'wb_twilight', description: 'The first people to clock in at the main office today. Wider shows more.', sizes: ['sm', 'md', 'lg'], defaultSize: 'sm', group: 'Business' },
   { type: 'late-birds', name: 'Late birds', icon: 'schedule', description: 'The last people to clock in at the main office today. Wider shows more.', sizes: ['sm', 'md', 'lg'], defaultSize: 'sm', group: 'Business' },
 
-  { type: 'flow-start', name: 'Start a flow', icon: 'play_circle', description: 'One-click buttons for the flows you start most.', sizes: ['sm', 'md', 'lg'], defaultSize: 'md', multiple: true, configurable: true, group: 'Flows' },
+  { type: 'flow-start', name: 'Start a flow', icon: 'play_circle', description: 'One-click buttons for the flows you start most.', sizes: ['sm', 'md', 'lg'], defaultSize: 'md', multiple: true, configurable: true, permission: 'flows-admin', group: 'Flows' },
   { type: 'flow-tasks', name: 'Flow tasks for you', icon: 'approval', description: 'Approvals and tasks that flows have handed to you.', sizes: ['md', 'lg', 'xl'], defaultSize: 'lg', group: 'Flows' },
-  { type: 'flow-runs', name: 'Flow activity', icon: 'account_tree', description: 'Live runs of one flow (or all flows) with where they are.', sizes: ['md', 'lg', 'xl'], defaultSize: 'md', multiple: true, configurable: true, group: 'Flows' },
-  { type: 'flow-kpi', name: 'Flow number', icon: 'pin', description: 'A single figure: active, waiting, completed or failed runs of a flow.', sizes: ['sm'], defaultSize: 'sm', multiple: true, configurable: true, group: 'Flows' },
+  { type: 'flow-runs', name: 'Flow activity', icon: 'account_tree', description: 'Live runs of one flow (or all flows) with where they are.', sizes: ['md', 'lg', 'xl'], defaultSize: 'md', multiple: true, configurable: true, permission: 'flows-admin', group: 'Flows' },
+  { type: 'flow-kpi', name: 'Flow number', icon: 'pin', description: 'A single figure: active, waiting, completed or failed runs of a flow.', sizes: ['sm'], defaultSize: 'sm', multiple: true, configurable: true, permission: 'flows-admin', group: 'Flows' },
 
   { type: 'links', name: 'My links', icon: 'link', description: 'Your own list of pages and websites.', sizes: ['sm', 'md'], defaultSize: 'sm', multiple: true, configurable: true, group: 'Personal' },
   { type: 'note', name: 'Sticky note', icon: 'sticky_note_2', description: 'A note only you can see.', sizes: ['sm', 'md'], defaultSize: 'sm', multiple: true, group: 'Personal' },
@@ -119,6 +119,8 @@ export class HomeLayoutService {
 
   can(permission?: string): boolean {
     if (!permission) return true;
+    // Starting flows and watching runs belong to the Flows module, which is admin-only.
+    if (permission === 'flows-admin') return this.auth.canOpenFlows;
     return this.auth.hasModulePermission(permission as any);
   }
 
