@@ -230,7 +230,7 @@ interface CompanyProject {
 
     .projects-container {
       padding: var(--space-5) clamp(20px, 5vw, 64px) 72px;
-      max-width: 1440px;
+      max-width: var(--page-max);
       margin: 0 auto;
       min-height: calc(100vh - 64px);
     }
@@ -407,7 +407,7 @@ interface CompanyProject {
     .progress-ring .ring-pct { font-size: 26px; font-weight: 700; fill: var(--color-text); font-variant-numeric: tabular-nums; }
     .ring-caption { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .ring-caption-label {
-      font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; color: var(--color-text-2);
+      font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; color: var(--color-text-2);
     }
     .ring-caption-hint { font-size: var(--text-sm); color: var(--color-text-3); line-height: 1.4; }
     .ring-section { display: flex; align-items: center; gap: 20px; }

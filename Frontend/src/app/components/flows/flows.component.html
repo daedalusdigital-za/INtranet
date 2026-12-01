@@ -87,7 +87,8 @@
                 <div class="fl-start-grid">
                   @for (f of startable(); track f.id) {
                     <button class="fl-start-card" (click)="viewFlow(f)">
-                      <span class="lvl l{{ f.level }}">L{{ f.level }}</span>
+                      @if (f.departmentName) { <span class="lvl dept">{{ f.departmentName }}</span> }
+                      @else { <span class="lvl l{{ f.level }}">L{{ f.level }}</span> }
                       <b>{{ f.name }}</b>
                       <small>{{ f.description }}</small>
                       <span class="go" (click)="$event.stopPropagation(); startFlow(f)"><mat-icon>play_arrow</mat-icon>Start</span>
@@ -185,7 +186,7 @@
                   }
                   @if (f.canStart) { <button mat-flat-button color="primary" (click)="startFlow(f)"><mat-icon>play_arrow</mat-icon>Start</button> }
                   @if (isDesigner()) { <button mat-stroked-button (click)="editFlow(f)"><mat-icon>edit</mat-icon>Edit</button> }
-                  <button mat-icon-button (click)="viewFlow(f)" matTooltip="Open full-screen walkthrough"><mat-icon>open_in_full</mat-icon></button>
+                  <button aria-label="Open full-screen walkthrough" mat-icon-button (click)="viewFlow(f)" matTooltip="Open full-screen walkthrough"><mat-icon>open_in_full</mat-icon></button>
                 </div>
                 @if (f.ownerEmployeeId) {
                   <div class="fl-bp-link" [class.ok]="f.ownerUserId">
@@ -375,7 +376,7 @@
                         @if (f.canStart) { <button mat-flat-button color="primary" (click)="startFlow(f)"><mat-icon>play_arrow</mat-icon>Start</button> }
                         @else if (f.triggerType === 'schedule' && isDesigner()) { <button mat-stroked-button (click)="startFlow(f)" matTooltip="Check the data source now"><mat-icon>play_arrow</mat-icon>Run now</button> }
                         @if (isDesigner()) {
-                          <button mat-icon-button [matMenuTriggerFor]="defMenu" [matMenuTriggerData]="{ f: f }"><mat-icon>more_vert</mat-icon></button>
+                          <button aria-label="More actions" mat-icon-button [matMenuTriggerFor]="defMenu" [matMenuTriggerData]="{ f: f }"><mat-icon>more_vert</mat-icon></button>
                         }
                       </div>
                     </div>
@@ -428,7 +429,7 @@
                           <button mat-flat-button color="primary" (click)="addToMyHome(w)"><mat-icon>add_to_home_screen</mat-icon>Add to my Home</button>
                         }
                         @if (isDesigner()) {
-                          <button mat-icon-button [matMenuTriggerFor]="widgetMenu" [matMenuTriggerData]="{ w: w }"><mat-icon>more_vert</mat-icon></button>
+                          <button aria-label="More actions" mat-icon-button [matMenuTriggerFor]="widgetMenu" [matMenuTriggerData]="{ w: w }"><mat-icon>more_vert</mat-icon></button>
                         }
                       </div>
                     </div>
@@ -488,7 +489,7 @@
                       @if (canAddWidget(w)) { <button mat-button (click)="addToMyHome(w)" matTooltip="Add this straight to your Home as-is"><mat-icon>add_to_home_screen</mat-icon>Add to my Home</button> }
                       @if (isDesigner()) {
                         <button mat-flat-button color="primary" (click)="useWidgetTemplate(w)"><mat-icon>content_copy</mat-icon>Use</button>
-                        <button mat-icon-button [matMenuTriggerFor]="widgetMenu" [matMenuTriggerData]="{ w: w }"><mat-icon>more_vert</mat-icon></button>
+                        <button aria-label="More actions" mat-icon-button [matMenuTriggerFor]="widgetMenu" [matMenuTriggerData]="{ w: w }"><mat-icon>more_vert</mat-icon></button>
                       }
                     </div>
                   </div>
@@ -531,7 +532,7 @@
                       <span class="spacer"></span>
                       <button mat-button (click)="viewFlow(f)"><mat-icon>account_tree</mat-icon>Diagram</button>
                       @if (f.canStart) { <button mat-flat-button color="primary" (click)="startFlow(f)"><mat-icon>play_arrow</mat-icon>Start</button> }
-                      @if (isDesigner()) { <button mat-icon-button [matMenuTriggerFor]="defMenu" [matMenuTriggerData]="{ f: f }"><mat-icon>more_vert</mat-icon></button> }
+                      @if (isDesigner()) { <button aria-label="More actions" mat-icon-button [matMenuTriggerFor]="defMenu" [matMenuTriggerData]="{ f: f }"><mat-icon>more_vert</mat-icon></button> }
                     </div>
                   </div>
                 }

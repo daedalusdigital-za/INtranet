@@ -1996,8 +1996,9 @@ import * as XLSX from 'xlsx';
     }
 
     .settings-container {
-      /* Full width: tables and grids in the sections use the whole screen. */
+      /* Same content width as every other page (--page-max). */
       padding: var(--space-5) var(--space-6) var(--space-8);
+      padding-inline: max(var(--space-6), calc((100% - var(--page-max)) / 2));
       background: transparent;
     }
 
@@ -2177,7 +2178,7 @@ import * as XLSX from 'xlsx';
       font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s;
     }
     .tier-tab mat-icon { font-size: 18px; width: 18px; height: 18px; }
-    .tier-tab .count { background: var(--color-surface-2); border-radius: 999px; padding: 1px 8px; font-size: 11px; }
+    .tier-tab .count { background: var(--color-surface-2); border-radius: 999px; padding: 1px 8px; font-size: var(--text-xs); }
     .tier-tab:hover { border-color: var(--color-primary); }
     .tier-tab.active { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
     .tier-tab.active .count { background: rgba(255,255,255,.25); color: #fff; }
@@ -2189,7 +2190,7 @@ import * as XLSX from 'xlsx';
     .users-toolbar .filter-field { width: 190px; }
     .role-badge {
       display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px 3px 7px; border-radius: 999px;
-      font-size: 12px; font-weight: 600; white-space: nowrap;
+      font-size: var(--text-xs); font-weight: 600; white-space: nowrap;
       background: var(--color-surface-2); color: var(--color-text-2);
     }
     .role-badge mat-icon { font-size: 15px; width: 15px; height: 15px; }
@@ -2204,8 +2205,8 @@ import * as XLSX from 'xlsx';
     .sig-cell { display: flex; align-items: center; gap: 4px; }
     .sig-thumb { height: 34px; max-width: 120px; object-fit: contain; background: #fff; border: 1px solid var(--color-line, #e5e7eb); border-radius: 6px; padding: 2px 6px; cursor: pointer; }
     .sig-x { width: 28px; height: 28px; line-height: 28px; mat-icon { font-size: 16px; width: 16px; height: 16px; } }
-    .sig-add { height: 30px; line-height: 30px; font-size: 12px; padding: 0 10px; mat-icon { font-size: 16px; width: 16px; height: 16px; margin-right: 2px; } }
-    .co-chip { font-size: 10px; font-weight: 700; letter-spacing: .3px; padding: 2px 6px; border-radius: 6px; background: var(--color-surface-2); color: var(--color-text-2); border: 1px solid var(--color-line); }
+    .sig-add { height: 30px; line-height: 30px; font-size: var(--text-xs); padding: 0 10px; mat-icon { font-size: 16px; width: 16px; height: 16px; margin-right: 2px; } }
+    .co-chip { font-size: var(--text-xs); font-weight: 700; letter-spacing: .3px; padding: 2px 6px; border-radius: 6px; background: var(--color-surface-2); color: var(--color-text-2); border: 1px solid var(--color-line); }
     tr.tier-row-executive td:first-child { border-left: 3px solid #6d28d9; }
     tr.tier-row-managers td:first-child { border-left: 3px solid #2563eb; }
     tr.tier-row-finance td:first-child { border-left: 3px solid #0e7490; }
@@ -2427,7 +2428,7 @@ import * as XLSX from 'xlsx';
       background: var(--color-line);
       padding: 2px 8px;
       border-radius: 4px;
-      font-size: 0.75rem;
+      font-size: var(--text-xs);
       color: var(--color-text-2);
     }
 
@@ -2518,7 +2519,7 @@ import * as XLSX from 'xlsx';
     .log-severity {
       padding: 2px 8px;
       border-radius: 4px;
-      font-size: 0.7rem;
+      font-size: var(--text-xs);
       font-weight: 600;
       text-transform: uppercase;
     }
@@ -2538,7 +2539,7 @@ import * as XLSX from 'xlsx';
       color: var(--color-danger);
       padding: 2px 8px;
       border-radius: 4px;
-      font-size: 0.7rem;
+      font-size: var(--text-xs);
       font-weight: 600;
     }
 
@@ -2571,7 +2572,7 @@ import * as XLSX from 'xlsx';
       color: var(--color-primary-hover);
       padding: 2px 8px;
       border-radius: 4px;
-      font-size: 0.75rem;
+      font-size: var(--text-xs);
       font-weight: 500;
     }
 
@@ -2855,7 +2856,7 @@ import * as XLSX from 'xlsx';
     }
 
     .module-permission-card .module-desc {
-      font-size: 0.75rem;
+      font-size: var(--text-xs);
       color: var(--color-text-2);
       white-space: nowrap;
       overflow: hidden;

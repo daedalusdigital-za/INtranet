@@ -219,7 +219,7 @@ interface RemoteSelection {
     }
 
     .remote-tag {
-      position: absolute; top: -1px; right: -1px; font-size: 9px; color: var(--color-on-dark);
+      position: absolute; top: -1px; right: -1px; font-size: var(--text-xs); color: var(--color-on-dark);
       padding: 1px 4px; border-radius: 0 0 0 4px; font-weight: 700; pointer-events: none;
       max-width: 90%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }

@@ -345,7 +345,7 @@ interface Permission {
     .sig-cell { display: flex; align-items: center; gap: 4px; }
     .sig-thumb { height: 34px; max-width: 120px; object-fit: contain; background: #fff; border: 1px solid var(--color-line, #e5e7eb); border-radius: 6px; padding: 2px 6px; cursor: pointer; }
     .sig-x { width: 28px; height: 28px; line-height: 28px; mat-icon { font-size: 16px; width: 16px; height: 16px; } }
-    .sig-add { height: 30px; line-height: 30px; font-size: 12px; padding: 0 10px; mat-icon { font-size: 16px; width: 16px; height: 16px; margin-right: 2px; } }
+    .sig-add { height: 30px; line-height: 30px; font-size: var(--text-xs); padding: 0 10px; mat-icon { font-size: 16px; width: 16px; height: 16px; margin-right: 2px; } }
     :host {
       display: block;
       min-height: 100vh;
@@ -355,8 +355,8 @@ interface Permission {
     }
 
     .user-management-container {
-      padding: 80px 40px 40px;
-      max-width: 1400px;
+      padding: var(--space-5) var(--space-6) var(--space-8);
+      max-width: var(--page-max);
       margin: 0 auto;
     }
 
@@ -557,7 +557,7 @@ interface Permission {
     tr.tier-row-finance td:first-child { border-left: 3px solid #0e7490; }
 
     .co-chips { display: flex; flex-wrap: wrap; gap: 4px; max-width: 220px; }
-    .co-chip { font-size: 10px; font-weight: 700; letter-spacing: .3px; padding: 2px 6px; border-radius: 6px; background: var(--color-surface-2); color: var(--color-text-2); border: 1px solid var(--color-line); }
+    .co-chip { font-size: var(--text-xs); font-weight: 700; letter-spacing: .3px; padding: 2px 6px; border-radius: 6px; background: var(--color-surface-2); color: var(--color-text-2); border: 1px solid var(--color-line); }
     .muted { color: var(--color-text-3); }
 
     .stat-icon.exec { background: linear-gradient(135deg, #312e81, #6d28d9); color: #fff; }
@@ -617,7 +617,7 @@ interface Permission {
 
     @media (max-width: 768px) {
       .user-management-container {
-        padding: 80px 16px 16px;
+        padding: var(--space-4);
       }
 
       .stats-row {

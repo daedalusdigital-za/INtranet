@@ -27,7 +27,7 @@ interface SheetResponse {
     <header class="rp__head">
       <mat-icon class="rp__icon">table_view</mat-icon>
       <div class="rp__title"><b>{{ data.title }}</b>@if (data.subtitle) { <small>{{ data.subtitle }}</small> }</div>
-      <button mat-icon-button type="button" (click)="download()" matTooltip="Download the file"><mat-icon>download</mat-icon></button>
+      <button aria-label="Download the file" mat-icon-button type="button" (click)="download()" matTooltip="Download the file"><mat-icon>download</mat-icon></button>
       <button mat-icon-button type="button" mat-dialog-close aria-label="Close"><mat-icon>close</mat-icon></button>
     </header>
 

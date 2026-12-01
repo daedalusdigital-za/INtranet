@@ -72,15 +72,26 @@
     background: transparent;
     box-shadow: none;
     border-radius: 0;
-    overflow: visible;
-    bottom: 18px;
-    right: 18px;
+    // A fixed box flush with the viewport corner, padded to keep the mascot 18px in: its pulse
+    // rings (up to ~1.9x) are clipped at the screen edge instead of widening the page, which put a
+    // horizontal scrollbar on desktop. pointer-events stay on the mascot only.
+    bottom: 0;
+    right: 0;
+    padding: 40px 18px 18px 40px;
+    overflow: clip;
+    pointer-events: none;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+    > * { pointer-events: auto; }
 
     &::before,
     &::after { display: none; }
 
     &:hover,
     &:active { transform: none; background: transparent; }
+
+    // While the page scrolls, Welly slides mostly off-screen so it never sits on the content being read.
+    &.chat-fab--tucked { transform: translateX(62%); opacity: 0.55; }
+    &.chat-fab--tucked:hover { transform: none; opacity: 1; }
   }
 }
 
@@ -619,9 +630,14 @@
     }
   }
 
-  .chat-fab {
+  .chat-fab:not(.chat-fab--mascot) {
     bottom: 20px;
     right: 20px;
+  }
+  // Smaller on phones, where it covered table rows and buttons.
+  .chat-fab--mascot {
+    padding: 24px 10px 10px 24px;
+    app-welly-mascot { zoom: 0.7; }
   }
 }
 

@@ -147,9 +147,9 @@ const WIDGETS_BY_TYPE = (type: string) => widgetMeta(type as WidgetType)?.name ?
               <div class="sc-row">
                 <mat-icon>{{ s.icon }}</mat-icon>
                 <span class="sc-l">{{ s.label }}<small>{{ s.flowId ? 'Starts a flow' : s.target }}</small></span>
-                <button mat-icon-button (click)="moveShortcut(i, -1)" [disabled]="i === 0" matTooltip="Move up"><mat-icon>arrow_upward</mat-icon></button>
-                <button mat-icon-button (click)="moveShortcut(i, 1)" [disabled]="i === layout.shortcuts.length - 1" matTooltip="Move down"><mat-icon>arrow_downward</mat-icon></button>
-                <button mat-icon-button (click)="removeShortcut(i)" matTooltip="Remove"><mat-icon>close</mat-icon></button>
+                <button aria-label="Move up" mat-icon-button (click)="moveShortcut(i, -1)" [disabled]="i === 0" matTooltip="Move up"><mat-icon>arrow_upward</mat-icon></button>
+                <button aria-label="Move down" mat-icon-button (click)="moveShortcut(i, 1)" [disabled]="i === layout.shortcuts.length - 1" matTooltip="Move down"><mat-icon>arrow_downward</mat-icon></button>
+                <button aria-label="Remove" mat-icon-button (click)="removeShortcut(i)" matTooltip="Remove"><mat-icon>close</mat-icon></button>
               </div>
             } @empty {
               <p class="hint">No shortcuts yet.</p>

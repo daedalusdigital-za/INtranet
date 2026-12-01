@@ -140,7 +140,7 @@ type View = 'pending' | 'ready' | 'tripsheets' | 'support' | 'logins';
                     <td>{{ handlingS(s) }}</td>
                     <td class="row-actions">
                       <button mat-flat-button color="primary" (click)="createTripsheet([s.id])"><mat-icon>local_shipping</mat-icon> Tripsheet</button>
-                      <button mat-icon-button matTooltip="Open in Client bookings" (click)="openShipment(s.id)"><mat-icon>open_in_new</mat-icon></button>
+                      <button aria-label="Open in Client bookings" mat-icon-button matTooltip="Open in Client bookings" (click)="openShipment(s.id)"><mat-icon>open_in_new</mat-icon></button>
                     </td>
                   </tr>
                 }
@@ -185,8 +185,8 @@ type View = 'pending' | 'ready' | 'tripsheets' | 'support' | 'logins';
                     <td>{{ t.portalStops }}<span class="muted"> of {{ t.totalStops }}</span>@if (t.distanceKm) { <div class="muted">{{ t.distanceKm | number:'1.0-0' }} km</div> }</td>
                     <td><app-status-chip [status]="t.status"></app-status-chip></td>
                     <td class="row-actions" (click)="$event.stopPropagation()">
-                      <button mat-icon-button matTooltip="Open tripsheet" (click)="openTripsheet(t)"><mat-icon>description</mat-icon></button>
-                      <button mat-icon-button matTooltip="Open load" (click)="openLoad(t)"><mat-icon>assignment</mat-icon></button>
+                      <button aria-label="Open tripsheet" mat-icon-button matTooltip="Open tripsheet" (click)="openTripsheet(t)"><mat-icon>description</mat-icon></button>
+                      <button aria-label="Open load" mat-icon-button matTooltip="Open load" (click)="openLoad(t)"><mat-icon>assignment</mat-icon></button>
                     </td>
                   </tr>
                   @if (expanded().has(t.loadId)) {
@@ -206,12 +206,12 @@ type View = 'pending' | 'ready' | 'tripsheets' | 'support' | 'logins';
                               <td>@if (w.deliveredAt) { {{ w.deliveredAt | date:'dd MMM HH:mm' }} } @else if (w.eta) { ETA {{ w.eta | date:'HH:mm' }} } @else { — }</td>
                               <td class="row-actions">
                                 @if (w.waybillNo) {
-                                  <button mat-icon-button matTooltip="Waybill PDF" (click)="waybillPdf(w)"><mat-icon>picture_as_pdf</mat-icon></button>
-                                  <button mat-icon-button matTooltip="Labels" (click)="labelsPdf(w)"><mat-icon>label</mat-icon></button>
-                                  <button mat-icon-button matTooltip="Copy tracking link" (click)="copyTracking(w)"><mat-icon>share</mat-icon></button>
+                                  <button aria-label="Waybill PDF" mat-icon-button matTooltip="Waybill PDF" (click)="waybillPdf(w)"><mat-icon>picture_as_pdf</mat-icon></button>
+                                  <button aria-label="Labels" mat-icon-button matTooltip="Labels" (click)="labelsPdf(w)"><mat-icon>label</mat-icon></button>
+                                  <button aria-label="Copy tracking link" mat-icon-button matTooltip="Copy tracking link" (click)="copyTracking(w)"><mat-icon>share</mat-icon></button>
                                 }
-                                @if (w.status === 'DELIVERED') { <button mat-icon-button matTooltip="POD" (click)="podPdf(w)"><mat-icon>verified</mat-icon></button> }
-                                <button mat-icon-button matTooltip="Open in Client bookings" (click)="openShipment(w.id)"><mat-icon>open_in_new</mat-icon></button>
+                                @if (w.status === 'DELIVERED') { <button aria-label="POD" mat-icon-button matTooltip="POD" (click)="podPdf(w)"><mat-icon>verified</mat-icon></button> }
+                                <button aria-label="Open in Client bookings" mat-icon-button matTooltip="Open in Client bookings" (click)="openShipment(w.id)"><mat-icon>open_in_new</mat-icon></button>
                               </td>
                             </tr>
                           }
@@ -315,7 +315,7 @@ type View = 'pending' | 'ready' | 'tripsheets' | 'support' | 'logins';
                       @else { <app-status-chip status="Active"></app-status-chip> }
                     </td>
                     <td class="row-actions">
-                      <button mat-icon-button [matMenuTriggerFor]="um"><mat-icon>more_vert</mat-icon></button>
+                      <button aria-label="More actions" mat-icon-button [matMenuTriggerFor]="um"><mat-icon>more_vert</mat-icon></button>
                       <mat-menu #um="matMenu">
                         <button mat-menu-item (click)="editUser(u)"><mat-icon>edit</mat-icon> Edit name / phone</button>
                         <button mat-menu-item (click)="resetPassword(u, true)"><mat-icon>mail</mat-icon> Email new temporary password</button>
@@ -340,7 +340,7 @@ type View = 'pending' | 'ready' | 'tripsheets' | 'support' | 'logins';
     .tabs button[role=tab] mat-icon { font-size: 18px; width: 18px; height: 18px; }
     .tabs button[role=tab].active { color: var(--color-primary, var(--color-brand)); border-bottom-color: var(--color-primary, #033142); }
     .spacer { flex: 1; }
-    .count { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--color-surface-2, #eef1f4); font-size: 11px; line-height: 18px; text-align: center; }
+    .count { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--color-surface-2, #eef1f4); font-size: var(--text-xs); line-height: 18px; text-align: center; }
     .count.hot { background: var(--color-warn, #e8a317); color: #fff; }
     .card { background: var(--color-surface, var(--color-surface)); border: 1px solid var(--color-border, var(--color-line)); border-radius: 12px; padding: 12px 16px; }
     .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
@@ -348,18 +348,18 @@ type View = 'pending' | 'ready' | 'tripsheets' | 'support' | 'logins';
     .toolbar .search { min-width: 320px; }
     .toolbar label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--color-text-2, var(--color-text-2)); }
     .tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-    .tbl th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--color-text-2, var(--color-text-2)); padding: 8px; border-bottom: 1px solid var(--color-border, var(--color-line)); }
+    .tbl th { text-align: left; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .03em; color: var(--color-text-2, var(--color-text-2)); padding: 8px; border-bottom: 1px solid var(--color-border, var(--color-line)); }
     .tbl td { padding: 9px 8px; border-bottom: 1px solid var(--color-border, #eef1f4); vertical-align: top; }
-    .tbl.small td, .tbl.small th { padding: 5px 6px; font-size: 12.5px; }
+    .tbl.small td, .tbl.small th { padding: 5px 6px; font-size: var(--text-xs); }
     .tbl tr.done td { opacity: .55; }
     .tbl tr.ts { cursor: pointer; } .tbl tr.ts:hover td { background: var(--color-surface-2, var(--color-surface-2)); }
     .tbl tr.sub td { background: var(--color-surface-2, var(--color-surface-2)); padding: 6px 10px 12px; }
     .chev { transition: transform .15s; } .chev.open { transform: rotate(90deg); }
-    .muted { color: var(--color-text-2, var(--color-text-2)); font-size: 12px; }
+    .muted { color: var(--color-text-2, var(--color-text-2)); font-size: var(--text-xs); }
     .late { color: var(--color-danger, #b3261e); font-weight: 600; }
     tr.sel td { background: var(--color-primary-soft, #eaf3f8); }
     .link { color: var(--color-primary, var(--color-brand)); font-weight: 600; cursor: pointer; text-decoration: none; }
-    .mono { font-family: ui-monospace, monospace; font-size: 12px; }
+    .mono { font-family: ui-monospace, monospace; font-size: var(--text-xs); }
     .row-actions { white-space: nowrap; text-align: right; }
     .booking { border: 1px solid var(--color-border, var(--color-line)); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
     .booking header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 8px; flex-wrap: wrap; }
@@ -383,7 +383,7 @@ type View = 'pending' | 'ready' | 'tripsheets' | 'support' | 'logins';
     .reply { display: flex; gap: 8px; align-items: flex-end; }
     .reply textarea { flex: 1; border: 1px solid var(--color-border, #cfd5db); border-radius: 8px; padding: 8px 10px; font: inherit; resize: vertical; }
     .new-user { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; padding: 12px; margin-bottom: 12px; border: 1px dashed var(--color-border, #cfd5db); border-radius: 10px; }
-    .new-user label { display: grid; gap: 4px; font-size: 12.5px; color: var(--color-text-2, var(--color-text-2)); }
+    .new-user label { display: grid; gap: 4px; font-size: var(--text-xs); color: var(--color-text-2, var(--color-text-2)); }
     .new-user input, .new-user select { height: 36px; border: 1px solid var(--color-border, #cfd5db); border-radius: 8px; padding: 0 10px; font: inherit; }
     .new-user .chk { display: flex; align-items: center; gap: 8px; align-self: end; } .new-user .chk input { height: auto; }
     .new-user .form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }

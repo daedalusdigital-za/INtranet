@@ -1362,7 +1362,7 @@ export class ControllerMonitoringComponent implements OnInit, AfterViewInit, OnD
             <div style="font-weight:700;font-size:.95rem;margin-bottom:4px;">${route.loadNumber}</div>
             <div style="font-size:.8rem;color:var(--color-text-2);margin-bottom:6px;">${route.customerName || ''}</div>
             <div><strong>${w.type?.toUpperCase() || 'STOP'}</strong>: ${w.label}</div>
-            <div style="font-size:.75rem;margin-top:6px;color:var(--color-text-2);">
+            <div style="font-size:var(--text-xs);margin-top:6px;color:var(--color-text-2);">
               Vehicle: ${route.vehicleReg || 'Unassigned'}<br>
               Driver: ${route.driverName || 'Unassigned'}<br>
               Status: ${route.status}

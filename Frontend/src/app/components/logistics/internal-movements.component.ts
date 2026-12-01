@@ -103,12 +103,12 @@ interface Ref { id: number; name: string; }
                   <td class="act">
                     @if (m.status === 'Requested') {
                       <button mat-raised-button color="primary" (click)="accept(m)" matTooltip="Accept this request and assign a vehicle and driver"><mat-icon>task_alt</mat-icon> Accept &amp; assign</button>
-                      <button mat-icon-button matTooltip="Decline" (click)="cancel(m)"><mat-icon>close</mat-icon></button>
+                      <button aria-label="Decline" mat-icon-button matTooltip="Decline" (click)="cancel(m)"><mat-icon>close</mat-icon></button>
                     }
                     @if (m.status === 'Available' || m.status === 'Assigned') {
-                      <button mat-icon-button matTooltip="Assign vehicle / driver" (click)="assign(m)"><mat-icon>badge</mat-icon></button>
+                      <button aria-label="Assign vehicle / driver" mat-icon-button matTooltip="Assign vehicle / driver" (click)="assign(m)"><mat-icon>badge</mat-icon></button>
                       <button mat-stroked-button color="primary" (click)="dispatch(m)" matTooltip="Stock leaves the source warehouse"><mat-icon>local_shipping</mat-icon> Dispatch</button>
-                      <button mat-icon-button matTooltip="Cancel" (click)="cancel(m)"><mat-icon>close</mat-icon></button>
+                      <button aria-label="Cancel" mat-icon-button matTooltip="Cancel" (click)="cancel(m)"><mat-icon>close</mat-icon></button>
                     }
                     @if (m.status === 'InTransit') {
                       <button mat-raised-button color="primary" (click)="receive(m)" matTooltip="Stock arrives at the destination warehouse"><mat-icon>inventory</mat-icon> Receive</button>

@@ -73,8 +73,8 @@ interface BatchResult {
     .bp__thumb { flex:1; min-height:100px; background:var(--color-line); display:grid; place-items:center; overflow:hidden; img { width:100%; height:100%; object-fit:cover; object-position:top; display:block; } mat-icon { color:var(--color-text-3); font-size:32px; width:32px; height:32px; } }
     .bp__no { position:absolute; top:4px; left:4px; background:rgba(17,24,39,.8); color:var(--color-on-dark); font-size:var(--text-xs); font-weight:800; padding:1px 6px; border-radius:999px; }
     .bp__type { position:absolute; top:4px; right:4px; min-width:30px; text-align:center; font-weight:800; font-size:var(--text-xs); padding:1px 5px; border-radius:6px; background: var(--color-primary-soft); color: var(--color-primary); &.unk { background:var(--color-surface-2); color:var(--color-text-3); } }
-    .bp__shared { position:absolute; bottom:22px; left:4px; display:inline-flex; align-items:center; gap:2px; background:var(--color-cat-teal); color:var(--color-on-primary); font-size:var(--text-xs); font-weight:800; padding:1px 5px; border-radius:999px; mat-icon { font-size:11px; width:11px; height:11px; } }
-    .bp__rot { position:absolute; bottom:22px; right:4px; color:var(--color-on-dark); background:rgba(17,24,39,.6); border-radius:50%; width:16px; height:16px; display:grid; place-items:center; mat-icon { font-size:12px; width:12px; height:12px; } }
+    .bp__shared { position:absolute; bottom:22px; left:4px; display:inline-flex; align-items:center; gap:2px; background:var(--color-cat-teal); color:var(--color-on-primary); font-size:var(--text-xs); font-weight:800; padding:1px 5px; border-radius:999px; mat-icon { font-size:var(--text-xs); width:11px; height:11px; } }
+    .bp__rot { position:absolute; bottom:22px; right:4px; color:var(--color-on-dark); background:rgba(17,24,39,.6); border-radius:50%; width:16px; height:16px; display:grid; place-items:center; mat-icon { font-size:var(--text-xs); width:12px; height:12px; } }
     .bp__num { font-family: ui-monospace, Menlo, Consolas, monospace; font-size:var(--text-xs); padding:3px 4px; text-align:center; background: var(--color-surface); border-top:1px solid var(--color-line); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   `]
 })
@@ -128,7 +128,7 @@ export class BatchPageComponent {
           </label>
           @if (pending.length) {
             <div class="bt__pending">
-              <ul>@for (f of pending; track f.name + f.size) { <li><mat-icon>{{ f.type.includes('pdf') ? 'picture_as_pdf' : 'image' }}</mat-icon><span>{{ f.name }}</span><small>{{ f.size / 1048576 | number:'1.1-1' }} MB</small><button mat-icon-button type="button" (click)="removePending(f)"><mat-icon>close</mat-icon></button></li> }</ul>
+              <ul>@for (f of pending; track f.name + f.size) { <li><mat-icon>{{ f.type.includes('pdf') ? 'picture_as_pdf' : 'image' }}</mat-icon><span>{{ f.name }}</span><small>{{ f.size / 1048576 | number:'1.1-1' }} MB</small><button aria-label="Close" mat-icon-button type="button" (click)="removePending(f)"><mat-icon>close</mat-icon></button></li> }</ul>
               <button mat-flat-button color="primary" type="button" (click)="start()"><mat-icon>play_arrow</mat-icon> Read {{ pending.length }} file{{ pending.length === 1 ? '' : 's' }}</button>
             </div>
           }
@@ -192,7 +192,7 @@ export class BatchPageComponent {
                   @for (c of companyCodes; track c) { <button type="button" class="bt__co" [class.on]="g.company === c" (click)="g.company = c; $event.stopPropagation()" [matTooltip]="access.canSee(c) ? companyNames[c] : access.lockReason(companyNames[c])" [style.opacity]="access.canSee(c) ? null : .4" [disabled]="!!g.saved || !access.canSee(c)"><img [src]="logo(c)" [alt]="c" /></button> }
                 </div>
                 <button mat-icon-button type="button" (click)="toggleDetails(g); $event.stopPropagation()" [matTooltip]="details.has(g.id) ? 'Hide details' : 'Order / customer / notes'"><mat-icon>{{ details.has(g.id) ? 'expand_less' : 'expand_more' }}</mat-icon></button>
-                <button mat-icon-button type="button" (click)="removeGroup(gi); $event.stopPropagation()" matTooltip="Dissolve this pack (pages go to unplaced)" [disabled]="!!g.saved"><mat-icon>playlist_remove</mat-icon></button>
+                <button aria-label="Dissolve this pack (pages go to unplaced)" mat-icon-button type="button" (click)="removeGroup(gi); $event.stopPropagation()" matTooltip="Dissolve this pack (pages go to unplaced)" [disabled]="!!g.saved"><mat-icon>playlist_remove</mat-icon></button>
               </div>
 
               @if (details.has(g.id)) {

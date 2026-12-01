@@ -212,7 +212,7 @@ interface CustomerDetail {
   `,
   styles: [`
     :host { display:block; }
-    .db-container { max-width:1320px; margin:0 auto; padding:var(--space-5) var(--space-5) var(--space-8); display:grid; gap:var(--space-4); }
+    .db-container { max-width: var(--page-max); margin:0 auto; padding:var(--space-5) var(--space-5) var(--space-8); display:grid; gap:var(--space-4); }
     @media (max-width:600px) { .db-container { padding:var(--space-4) var(--space-4) var(--space-6); } }
 
     .db-card { background:var(--color-surface); border:1px solid var(--color-line); border-radius:var(--radius-md); overflow:hidden; }

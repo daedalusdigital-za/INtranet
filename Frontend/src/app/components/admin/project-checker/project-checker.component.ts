@@ -303,22 +303,22 @@ export interface ProjectCheckerResult {
     .pc-card { background: var(--color-surface); border: 1px solid var(--color-line); border-radius: 12px; padding: 18px 20px; }
     .pc-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
     .pc-step h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 15px; color: var(--color-text); }
-    .pc-num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--color-primary); color: var(--color-on-primary); font-size: 12px; }
+    .pc-num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--color-primary); color: var(--color-on-primary); font-size: var(--text-xs); }
     .pc-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 150px; padding: 16px;
       border: 2px dashed var(--color-line-strong); border-radius: 10px; cursor: pointer; text-align: center; color: var(--color-text-2); transition: background .15s, border-color .15s; }
     .pc-drop:hover, .pc-drop.drag { border-color: var(--color-primary); background: var(--color-primary-soft); }
     .pc-drop.has-file { border-style: solid; border-color: var(--color-ok); background: var(--color-ok-soft); }
     .pc-drop mat-icon { font-size: 36px; width: 36px; height: 36px; color: var(--color-primary); }
     .pc-drop strong { color: var(--color-text); word-break: break-all; }
-    .pc-drop span { font-size: 12px; }
+    .pc-drop span { font-size: var(--text-xs); }
     .pc-app { border: 1px solid var(--color-line); border-radius: 10px; padding: 6px 10px; margin-bottom: 8px; }
     .pc-app.on { border-color: var(--color-primary); background: var(--color-primary-soft); }
     .pc-app-label { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
     .pc-app-label mat-icon { font-size: 18px; width: 18px; height: 18px; }
     .pc-fw { width: 100%; margin: 4px 0 6px; }
-    .pc-factor { color: var(--color-text-3); font-size: 12px; margin-left: 4px; }
+    .pc-factor { color: var(--color-text-3); font-size: var(--text-xs); margin-left: 4px; }
     .pc-rates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .pc-hint { font-size: 12px; color: var(--color-text-3); margin: 8px 0 12px; }
+    .pc-hint { font-size: var(--text-xs); color: var(--color-text-3); margin: 8px 0 12px; }
     .pc-notes { width: 100%; }
     .pc-actions { display: flex; justify-content: flex-end; align-items: center; gap: 16px; margin-top: 16px; flex-wrap: wrap; }
     .pc-busy { display: inline-flex; align-items: center; gap: 10px; color: var(--color-text-2); font-size: 13px; }
@@ -327,8 +327,8 @@ export interface ProjectCheckerResult {
     .pc-head h2 { margin: 0; font-size: 20px; color: var(--color-text); }
     .pc-client { color: var(--color-text-2); font-weight: 500; margin-top: 2px; }
     .pc-head p { margin: 8px 0; color: var(--color-text-2); max-width: 900px; }
-    .pc-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--color-text-3); }
-    .pc-badge { padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 11px; }
+    .pc-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--text-xs); color: var(--color-text-3); }
+    .pc-badge { padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: var(--text-xs); }
     .prov-claude { background: var(--color-cat-purple-soft); color: var(--color-cat-purple); }
     .prov-local-llm { background: var(--color-cat-teal-soft); color: var(--color-cat-teal); }
     .prov-rules { background: var(--color-warn-soft); color: var(--color-warn); }
@@ -336,13 +336,13 @@ export interface ProjectCheckerResult {
     .pc-warn { display: flex; gap: 8px; align-items: center; margin-top: 10px; padding: 8px 12px; border-radius: 8px; background: var(--color-warn-soft); color: var(--color-warn); font-size: 13px; }
     .pc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }
     .pc-kpis > div { background: var(--color-surface-2); border-radius: 10px; padding: 10px 14px; display: flex; flex-direction: column; }
-    .pc-kpis span { font-size: 12px; color: var(--color-text-3); }
+    .pc-kpis span { font-size: var(--text-xs); color: var(--color-text-3); }
     .pc-kpis strong { font-size: 18px; color: var(--color-text); }
-    .pc-kpis em { font-size: 12px; color: var(--color-text-3); font-style: normal; }
+    .pc-kpis em { font-size: var(--text-xs); color: var(--color-text-3); font-style: normal; }
     .pc-scope-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
-    .pc-scope-lbl { font-size: 12px; font-weight: 600; color: var(--color-text-2); margin-right: 4px; }
-    .pc-chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--color-surface-2); color: var(--color-text); border: 1px solid var(--color-line); }
-    .pc-chip em { font-style: normal; font-size: 10px; text-transform: uppercase; opacity: .7; margin-left: 3px; }
+    .pc-scope-lbl { font-size: var(--text-xs); font-weight: 600; color: var(--color-text-2); margin-right: 4px; }
+    .pc-chip { font-size: var(--text-xs); padding: 3px 9px; border-radius: 999px; background: var(--color-surface-2); color: var(--color-text); border: 1px solid var(--color-line); }
+    .pc-chip em { font-style: normal; font-size: var(--text-xs); text-transform: uppercase; opacity: .7; margin-left: 3px; }
     .cx-low { background: var(--color-ok-soft); border-color: transparent; }
     .cx-medium { background: var(--color-primary-soft); border-color: transparent; }
     .cx-high { background: var(--color-danger-soft); border-color: transparent; }
@@ -363,16 +363,16 @@ export interface ProjectCheckerResult {
     .pc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
     .pc-table th { text-align: left; background: var(--color-surface-2); color: var(--color-text-2); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--color-line-strong); white-space: nowrap; }
     .pc-table td { padding: 8px 10px; border-bottom: 1px solid var(--color-line); vertical-align: top; color: var(--color-text); }
-    .pc-table td em { color: var(--color-text-3); font-style: normal; font-size: 12px; }
+    .pc-table td em { color: var(--color-text-3); font-style: normal; font-size: var(--text-xs); }
     .pc-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .pc-table tfoot td { font-weight: 700; background: var(--color-surface-2); border-top: 2px solid var(--color-line-strong); }
     .pc-table tfoot .pc-cont td { font-weight: 500; background: transparent; color: var(--color-text-2); border-top: none; }
     .pc-nowrap { white-space: nowrap; }
-    .pc-basis { color: var(--color-text-3) !important; font-size: 12px; min-width: 260px; }
+    .pc-basis { color: var(--color-text-3) !important; font-size: var(--text-xs); min-width: 260px; }
     .pc-gantt-h { min-width: 140px; }
     .pc-gantt { position: relative; min-width: 140px; }
     .pc-bar { position: absolute; top: 14px; height: 10px; border-radius: 5px; background: var(--color-primary); min-width: 4px; }
-    .pc-freq { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--color-surface-2); white-space: nowrap; }
+    .pc-freq { font-size: var(--text-xs); padding: 2px 8px; border-radius: 999px; background: var(--color-surface-2); white-space: nowrap; }
     .f-monthly { background: var(--color-primary-soft); color: var(--color-primary); }
     .f-annual { background: var(--color-cat-teal-soft); color: var(--color-cat-teal); }
     .f-once-off { background: var(--color-cat-amber-soft); color: var(--color-cat-amber); }

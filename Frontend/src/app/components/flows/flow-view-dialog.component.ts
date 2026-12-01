@@ -23,7 +23,7 @@ import { STEP_COLOR, assigneeLabel } from './flow-step-factory';
       <span class="lvl l{{ def.level }}">L{{ def.level }}</span>
       @if (!def.isEnabled) { <span class="fv-off">paused</span> }
       <span class="spacer"></span>
-      <button mat-icon-button (click)="selected = null; canvas?.fit()" matTooltip="Fit diagram"><mat-icon>fit_screen</mat-icon></button>
+      <button aria-label="Fit diagram" mat-icon-button (click)="selected = null; canvas?.fit()" matTooltip="Fit diagram"><mat-icon>fit_screen</mat-icon></button>
     </h2>
     <mat-dialog-content class="fv-body">
       <div class="fv-canvas">
@@ -68,24 +68,24 @@ import { STEP_COLOR, assigneeLabel } from './flow-step-factory';
   styles: [`
     .spacer { flex: 1; }
     .fv-title { display: flex; align-items: center; gap: 10px; }
-    .fv-name { display: grid; line-height: 1.15; min-width: 0; b { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } small { font-size: 12px; color: var(--color-text-3); font-weight: 400; } }
-    .lvl { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--color-surface-3); color: #334155; &.l2 { background: var(--color-cat-purple-soft); color: #6d28d9; } &.l3 { background: var(--color-ok-soft); color: #15803d; } }
-    .fv-off { font-size: 11px; text-transform: uppercase; color: #b45309; background: var(--color-warn-soft); padding: 2px 8px; border-radius: 999px; }
+    .fv-name { display: grid; line-height: 1.15; min-width: 0; b { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } small { font-size: var(--text-xs); color: var(--color-text-3); font-weight: 400; } }
+    .lvl { font-size: var(--text-xs); font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--color-surface-3); color: #334155; &.l2 { background: var(--color-cat-purple-soft); color: #6d28d9; } &.l3 { background: var(--color-ok-soft); color: #15803d; } }
+    .fv-off { font-size: var(--text-xs); text-transform: uppercase; color: #b45309; background: var(--color-warn-soft); padding: 2px 8px; border-radius: 999px; }
     .fv-body { width: min(1500px, 94vw); height: 78vh; display: grid; grid-template-columns: 1fr 360px; gap: 12px; padding: 8px 16px !important; }
     .fv-canvas { min-width: 0; min-height: 0; }
     .fv-side { overflow: auto; min-height: 0; padding-right: 4px; }
     .fv-desc { font-size: 13.5px; color: var(--color-text-2); margin: 0 0 10px; line-height: 1.45; }
-    h4 { display: flex; align-items: center; gap: 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-3); margin: 14px 0 6px; mat-icon { font-size: 16px; width: 16px; height: 16px; } }
+    h4 { display: flex; align-items: center; gap: 6px; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-3); margin: 14px 0 6px; mat-icon { font-size: 16px; width: 16px; height: 16px; } }
     .fv-detail { border: 1px solid var(--color-border, var(--color-line)); border-left: 4px solid var(--color-line-strong); border-radius: 10px; padding: 10px 12px; background: var(--color-surface, var(--color-surface)); margin-bottom: 8px;
-      p { margin: 4px 0 0; font-size: 12.5px; color: var(--color-text-2); white-space: pre-wrap; } }
-    .fv-detail-head { display: flex; align-items: center; gap: 8px; b { font-size: 14px; } small { color: var(--color-text-3); font-size: 11.5px; } }
+      p { margin: 4px 0 0; font-size: var(--text-xs); color: var(--color-text-2); white-space: pre-wrap; } }
+    .fv-detail-head { display: flex; align-items: center; gap: 8px; b { font-size: 14px; } small { color: var(--color-text-3); font-size: var(--text-xs); } }
     .fv-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px;
       li { --c: #94a3b8; display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 8px; border: 1px solid transparent; cursor: pointer;
         mat-icon { color: var(--c); font-size: 18px; width: 18px; height: 18px; margin-top: 1px; }
-        div { display: grid; line-height: 1.25; min-width: 0; } b { font-size: 13px; } span { font-size: 11.5px; color: var(--color-text-3); }
+        div { display: grid; line-height: 1.25; min-width: 0; } b { font-size: 13px; } span { font-size: var(--text-xs); color: var(--color-text-3); }
         &:hover { background: var(--color-surface-2, var(--color-surface-2)); } &.sel { border-color: #7c3aed; background: var(--color-cat-purple-soft); }
         &.trig { --c: #16a34a; cursor: default; } } }
-    .fv-people { display: flex; flex-wrap: wrap; gap: 6px; span { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--color-surface-2, var(--color-surface-2)); border: 1px solid var(--color-border, var(--color-line)); } }
+    .fv-people { display: flex; flex-wrap: wrap; gap: 6px; span { font-size: var(--text-xs); padding: 3px 10px; border-radius: 999px; background: var(--color-surface-2, var(--color-surface-2)); border: 1px solid var(--color-border, var(--color-line)); } }
     .fv-actions { display: flex; gap: 6px; button { display: inline-flex; align-items: center; gap: 6px; } }
     @media (max-width: 900px) { .fv-body { grid-template-columns: 1fr; grid-template-rows: 55% 1fr; } }
   `]

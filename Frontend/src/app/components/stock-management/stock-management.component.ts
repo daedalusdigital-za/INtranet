@@ -142,7 +142,7 @@ interface ComprehensiveAnalysisResponse {
     <app-navbar></app-navbar>
 
     <div class="container">
-      <app-page-header [crumbs]="['Operations', 'Stock']" [title]="currentSection()?.label ?? 'Stock'"
+      <app-page-header [crumbs]="['Operations']" title="Stock" [section]="currentSection()?.label"
                        [subtitle]="selectedWarehouse ? selectedWarehouse.name + ' · ' + selectedWarehouse.location : 'All warehouses'">
         @if (selectedWarehouse) {
           <button mat-stroked-button (click)="whFilterId = null" matTooltip="Show all warehouses">
@@ -345,7 +345,8 @@ interface ComprehensiveAnalysisResponse {
                             }
                           </td>
                           <td class="num">{{ r.unitPrice ? ('R' + (r.unitPrice | number:'1.2-2')) : '—' }}</td>
-                          <td class="num">{{ r.lineValue ? ('R' + (r.lineValue | number:'1.0-0')) : '—' }}</td>
+                          <!-- One rule for blanks: "—" = no price on record (so no value either); a real zero shows as 0. -->
+                          <td class="num">{{ r.unitPrice ? ('R' + ((r.lineValue || 0) | number:'1.0-0')) : '—' }}</td>
                           <td><app-status-chip [status]="r.quantityOnHand > 0 ? 'In stock' : (r.quantityOnHand < 0 ? 'Negative' : 'Out of stock')"
                                 [tone]="r.quantityOnHand > 0 ? 'ok' : 'danger'"></app-status-chip></td>
                         </tr>
@@ -1000,7 +1001,8 @@ interface ComprehensiveAnalysisResponse {
 
     .container {
       padding: 24px 24px 64px;
-      max-width: 1600px;
+      padding-inline: var(--space-6); /* same side padding as every page */
+      max-width: var(--page-max);
       margin: 0 auto;
       min-height: calc(100vh - 64px);
     }
@@ -1168,17 +1170,17 @@ interface ComprehensiveAnalysisResponse {
       border-left: 4px solid var(--color-primary);
     }
 
-    .welly-summary-card.card-stock { border-left-color: var(--color-primary); }
+    .welly-summary-card.card-stock { border-left-color: var(--color-line-strong); }
     .welly-summary-card.card-stock .summary-icon { color: var(--color-primary); }
-    .welly-summary-card.card-value { border-left-color: var(--color-ok); }
+    .welly-summary-card.card-value { border-left-color: var(--color-line-strong); }
     .welly-summary-card.card-value .summary-icon { color: var(--color-ok); }
     .welly-summary-card.card-alert { border-left-color: var(--color-danger); }
     .welly-summary-card.card-alert .summary-icon { color: var(--color-danger); }
-    .welly-summary-card.card-invoice { border-left-color: var(--color-warn); }
+    .welly-summary-card.card-invoice { border-left-color: var(--color-line-strong); }
     .welly-summary-card.card-invoice .summary-icon { color: var(--color-warn); }
-    .welly-summary-card.card-delivery { border-left-color: var(--color-cat-teal); }
+    .welly-summary-card.card-delivery { border-left-color: var(--color-line-strong); }
     .welly-summary-card.card-delivery .summary-icon { color: var(--color-cat-teal); }
-    .welly-summary-card.card-rate { border-left-color: var(--color-cat-purple); }
+    .welly-summary-card.card-rate { border-left-color: var(--color-line-strong); }
     .welly-summary-card.card-rate .summary-icon { color: var(--color-cat-purple); }
 
     .summary-icon mat-icon {
@@ -4468,7 +4470,7 @@ interface WellySuggestion {
             <div class="ad-welly-head">
               <mat-icon>smart_toy</mat-icon>
               <div class="ad-welly-note">{{ welly.note }}</div>
-              <button mat-icon-button (click)="welly = null" matTooltip="Dismiss"><mat-icon>close</mat-icon></button>
+              <button aria-label="Dismiss" mat-icon-button (click)="welly = null" matTooltip="Dismiss"><mat-icon>close</mat-icon></button>
             </div>
             @if (welly.suggestions.length) {
               <table class="app-table ad-table ad-table-sm">

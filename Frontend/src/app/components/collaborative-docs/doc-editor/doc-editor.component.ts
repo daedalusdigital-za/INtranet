@@ -309,7 +309,7 @@ import { Awareness } from 'y-protocols/awareness';
                     <mat-icon>superscript</mat-icon>
                   </button>
                   <div class="color-btn-wrapper">
-                    <button class="ribbon-icon-btn" [matMenuTriggerFor]="textColorMenu" matTooltip="Font colour">
+                    <button aria-label="Font colour" class="ribbon-icon-btn" [matMenuTriggerFor]="textColorMenu" matTooltip="Font colour">
                       <mat-icon>format_color_text</mat-icon>
                       <div class="color-indicator" [style.background]="selectedTextColor"></div>
                     </button>

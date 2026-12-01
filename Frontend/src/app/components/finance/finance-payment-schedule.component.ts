@@ -65,7 +65,7 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
       <div class="ps-tools">
         <select [ngModel]="company()" (ngModelChange)="company.set($event)"><option value="">All companies</option>@for (c of companies(); track c.code) { <option [value]="c.code">{{ c.name }}</option> }</select>
         @if (filter() || company()) { <button mat-button (click)="filter.set(''); company.set('')"><mat-icon>filter_alt_off</mat-icon> Clear</button> }
-        <button mat-icon-button (click)="load()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
+        <button aria-label="Refresh" mat-icon-button (click)="load()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
       </div>
     </div>
 
@@ -92,7 +92,7 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
               </div>
               <div class="b-actions" (click)="$event.stopPropagation()">
                 <button mat-icon-button aria-label="Preview the full pack" matTooltip="Preview the full pack: approval sheet and every document" (click)="previewPack(b)"><mat-icon>visibility</mat-icon></button>
-                <button mat-icon-button matTooltip="Open the pack" (click)="openPack(b)"><mat-icon>open_in_new</mat-icon></button>
+                <button aria-label="Open the pack" mat-icon-button matTooltip="Open the pack" (click)="openPack(b)"><mat-icon>open_in_new</mat-icon></button>
                 <mat-icon class="chev">{{ open() === -b.id ? 'expand_less' : 'expand_more' }}</mat-icon>
               </div>
             </div>
@@ -171,7 +171,7 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
                 @if (b.can.markPaid && b.status === 'LoadedOnBank') { <button mat-flat-button color="primary" [disabled]="busy()" (click)="setStatus(b, 'Paid')"><mat-icon>price_check</mat-icon> Mark paid</button> }
                 @if (b.can.close) { <button mat-flat-button color="primary" [disabled]="busy() || b.popMissing > 0 || b.openPrepayments > 0" [matTooltip]="b.popMissing > 0 ? 'Upload proof of payment for every payment first' : (b.openPrepayments > 0 ? 'Prepayments still open (tax invoice + GRV)' : 'Close the batch')" (click)="setStatus(b, 'Closed')"><mat-icon>inventory</mat-icon> Close</button> }
                 <button mat-icon-button aria-label="Preview the full pack" matTooltip="Preview the full pack: approval sheet and every document" (click)="previewPack(b)"><mat-icon>visibility</mat-icon></button>
-                <button mat-icon-button matTooltip="Open the pack" (click)="openPack(b)"><mat-icon>open_in_new</mat-icon></button>
+                <button aria-label="Open the pack" mat-icon-button matTooltip="Open the pack" (click)="openPack(b)"><mat-icon>open_in_new</mat-icon></button>
                 <mat-icon class="chev">{{ open() === b.id ? 'expand_less' : 'expand_more' }}</mat-icon>
               </div>
             </div>
@@ -212,7 +212,7 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
                         <td class="pop">
                           @if (i.hasPop) {
                             <span class="ok"><mat-icon>task_alt</mat-icon> Uploaded</span>
-                            @if (i.popDocId) { <button mat-icon-button matTooltip="View POP" (click)="viewPop(b, i)"><mat-icon>visibility</mat-icon></button> }
+                            @if (i.popDocId) { <button aria-label="View POP" mat-icon-button matTooltip="View POP" (click)="viewPop(b, i)"><mat-icon>visibility</mat-icon></button> }
                           } @else if (b.status === 'Paid' && b.can.uploadPop) {
                             <button mat-stroked-button [disabled]="busy()" (click)="pickPop(b, i)"><mat-icon>upload_file</mat-icon> Upload POP</button>
                           } @else if (b.status === 'Paid') { <span class="bad">Missing</span> }

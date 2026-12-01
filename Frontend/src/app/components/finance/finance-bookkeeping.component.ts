@@ -77,7 +77,7 @@ type Status = 'all' | 'needs-pod' | 'has-pod' | 'not-dispatched' | 'credited';
       <mat-form-field appearance="outline" class="grow">
         <mat-label>Search invoice, customer no. or name</mat-label>
         <input matInput [(ngModel)]="search" (keyup.enter)="reload()" placeholder="e.g. IN123456 or 01-STM">
-        <button matSuffix mat-icon-button (click)="reload()"><mat-icon>search</mat-icon></button>
+        <button aria-label="Search" matSuffix mat-icon-button (click)="reload()"><mat-icon>search</mat-icon></button>
       </mat-form-field>
       <mat-form-field appearance="outline">
         <mat-label>Province</mat-label>
@@ -95,7 +95,7 @@ type Status = 'all' | 'needs-pod' | 'has-pod' | 'not-dispatched' | 'credited';
         <input matInput type="date" [(ngModel)]="to" (change)="reload(true)">
       </mat-form-field>
       <button mat-stroked-button (click)="exportCsv()" [disabled]="!rows().length" matTooltip="Download this view as CSV"><mat-icon>download</mat-icon> Export</button>
-      <button mat-icon-button (click)="reload(true)" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
+      <button aria-label="Refresh" mat-icon-button (click)="reload(true)" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
     </div>
 
     <!-- ── Register ── -->
@@ -145,9 +145,9 @@ type Status = 'all' | 'needs-pod' | 'has-pod' | 'not-dispatched' | 'credited';
                 <td><span class="state" [class]="'state ' + stateClass(r.state)">{{ r.state }}</span></td>
                 <td class="actions">
                   @if (r.podDocumentId) {
-                    <button mat-icon-button (click)="openPod(r.podDocumentId)" matTooltip="Open POD"><mat-icon>picture_as_pdf</mat-icon></button>
+                    <button aria-label="Open POD" mat-icon-button (click)="openPod(r.podDocumentId)" matTooltip="Open POD"><mat-icon>picture_as_pdf</mat-icon></button>
                   }
-                  <button mat-icon-button (click)="open360(r)" matTooltip="Customer 360"><mat-icon>account_circle</mat-icon></button>
+                  <button aria-label="Customer 360" mat-icon-button (click)="open360(r)" matTooltip="Customer 360"><mat-icon>account_circle</mat-icon></button>
                 </td>
               </tr>
             }

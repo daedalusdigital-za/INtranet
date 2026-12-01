@@ -639,7 +639,7 @@ import { EmptyStateComponent } from '../../../ui/empty-state/empty-state.compone
   `,
   styles: [`
     :host { display: block; }
-    .pads-dashboard { max-width: 1440px; margin: 0 auto; padding: 0 24px 40px; }
+    .pads-dashboard { max-width: var(--page-max); margin: 0 auto; padding: 0 24px 40px; }
 
     /* ── Header ── */
     .hero-header {

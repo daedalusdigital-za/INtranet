@@ -36,7 +36,9 @@ namespace ProjectTracker.API.Controllers
         [HttpGet("overview")]
         public async Task<ActionResult<object>> GetOverview()
         {
-            var today = DateTime.UtcNow.Date;
+            // Attendance and registers are stored by South African date; using the UTC date
+            // made "today" yesterday between 00:00 and 02:00.
+            var today = DateTime.UtcNow.AddHours(2).Date;
             var monthStart = new DateTime(today.Year, today.Month, 1);
             var in30Days = today.AddDays(30);
 
@@ -87,7 +89,24 @@ namespace ProjectTracker.API.Controllers
 
             var clockedInToday = todayAttendance.Select(a => a.EmpID).Distinct().Count();
             var lateToday = todayAttendance.Count(a => a.TimeIn != null && a.TimeIn.Value > WorkStart);
-            var notClockedIn = Math.Max(0, totalEmployees - clockedInToday);
+
+            // Only staff enrolled on the biometric device can clock in; every other site uses a
+            // manual register. Measuring clock-ins against the whole workforce called ~490
+            // register-site staff "absent" every day.
+            var biometricEnrolled = await _context.EmpRegistrations.AsNoTracking().CountAsync();
+
+            // The clock-in feed (device push) has not delivered anything for today yet: we cannot
+            // tell who is absent, so report when it last delivered data instead of "everyone absent".
+            var lastFeedRecord = await _context.AttendanceRecords.AsNoTracking()
+                .Where(a => a.Date != null)
+                .OrderByDescending(a => a.Date).ThenByDescending(a => a.TimeOut ?? a.TimeIn)
+                .Select(a => new { a.Date, a.TimeIn, a.TimeOut })
+                .FirstOrDefaultAsync();
+            DateTime? feedLastSyncAt = lastFeedRecord == null ? null
+                : lastFeedRecord.Date!.Value.Date + ((lastFeedRecord.TimeOut ?? lastFeedRecord.TimeIn)?.ToTimeSpan() ?? TimeSpan.Zero);
+            var feedSyncedToday = todayAttendance.Count > 0;
+
+            var notClockedIn = feedSyncedToday ? Math.Max(0, biometricEnrolled - clockedInToday) : 0;
 
             var arrivals = todayAttendance.Where(a => a.TimeIn.HasValue).Select(a => a.TimeIn!.Value).ToList();
             string? earliestArrival = arrivals.Count > 0 ? arrivals.Min().ToString("HH:mm") : null;
@@ -98,8 +117,8 @@ namespace ProjectTracker.API.Controllers
                 averageArrival = TimeOnly.FromTimeSpan(TimeSpan.FromTicks(avgTicks)).ToString("HH:mm");
             }
 
-            var attendanceRate = totalEmployees > 0
-                ? Math.Round((double)clockedInToday / totalEmployees * 100, 1)
+            var attendanceRate = biometricEnrolled > 0
+                ? Math.Round((double)clockedInToday / biometricEnrolled * 100, 1)
                 : 0;
 
             // Late arrivals detail (top 10, most late first)
@@ -233,9 +252,15 @@ namespace ProjectTracker.API.Controllers
                     "hourglass_bottom", $"{leave.stalePendingCount} leave request{(leave.stalePendingCount == 1 ? "" : "s")} unprocessed 3+ days",
                     "These requests have been waiting too long.", leave.stalePendingCount, "leave"));
 
-            if (notClockedIn > 0)
-                attention.Add(new AttentionItem("absent_today", notClockedIn > totalEmployees / 2 ? "critical" : "due_soon",
-                    "person_off", $"{notClockedIn} employee{(notClockedIn == 1 ? "" : "s")} not clocked in today",
+            if (!feedSyncedToday)
+                attention.Add(new AttentionItem("clock_feed_stale", "info",
+                    "sync_problem", "No clock-ins received today",
+                    feedLastSyncAt.HasValue
+                        ? $"The biometric feed last sent data on {feedLastSyncAt.Value:d MMM} at {feedLastSyncAt.Value:HH:mm}. Attendance will show once it syncs."
+                        : "The biometric feed has not sent any data yet.", 0, "attendance"));
+            else if (notClockedIn > 0)
+                attention.Add(new AttentionItem("absent_today", notClockedIn > biometricEnrolled / 2 ? "critical" : "due_soon",
+                    "person_off", $"{notClockedIn} of {biometricEnrolled} clock-in staff not clocked in today",
                     "No biometric clock-in recorded yet today.", notClockedIn, "attendance"));
 
             if (lateToday > 0)
@@ -264,7 +289,7 @@ namespace ProjectTracker.API.Controllers
                     terminatedCount,
                     newThisMonth,
                     onLeaveToday = leave.onLeaveTodayCount,
-                    absentToday = notClockedIn,
+                    absentToday = feedSyncedToday ? notClockedIn : (int?)null,
                     departments = byDepartment.Count,
                     byDepartment,
                     bySite,
@@ -276,6 +301,9 @@ namespace ProjectTracker.API.Controllers
                 {
                     clockedInToday,
                     notClockedIn,
+                    biometricEnrolled,
+                    feedSyncedToday,
+                    feedLastSyncAt,
                     lateToday,
                     attendanceRate,
                     earliestArrival,

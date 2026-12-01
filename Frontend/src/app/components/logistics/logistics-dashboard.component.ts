@@ -145,7 +145,7 @@ export class LogisticsDashboardComponent implements OnInit, OnDestroy {
     switch (this.section()) {
       case 'loads': {
         const { inTransit, pending } = this.stats();
-        return `${inTransit} ${inTransit === 1 ? 'load' : 'loads'} in transit · ${pending} pending`;
+        return `${inTransit} ${inTransit === 1 ? 'load' : 'loads'} in transit · ${pending} assigned, not yet departed`;
       }
       case 'fleet': {
         const { availableVehicles, totalVehicles } = this.stats();
@@ -1561,6 +1561,10 @@ Notes: ${record.notes || 'No notes'}
     return `${size.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
   }
 
+  private statusKey(status: string | null | undefined): string {
+    return (status ?? '').replace(/[\s_-]/g, '').toLowerCase();
+  }
+
   async loadDashboardData(): Promise<void> {
     this.loading.set(true);
 
@@ -1585,8 +1589,10 @@ Notes: ${record.notes || 'No notes'}
           this.stats.update(s => ({
             ...s,
             activeLoads: loads.length,
-            inTransit: loads.filter(l => l.status === 'InTransit').length,
-            pending: loads.filter(l => l.status === 'Pending' || l.status === 'Scheduled').length
+            // The API sends "In Transit" / "Assigned" (with the space); normalise so the
+            // subtitle counts the same loads as the Active Loads tile.
+            inTransit: loads.filter(l => this.statusKey(l.status) === 'intransit').length,
+            pending: loads.filter(l => ['assigned', 'pending', 'scheduled'].includes(this.statusKey(l.status))).length
           }));
           this.checkInitialLoadComplete();
           this.loadsArrived = true;

@@ -1,5 +1,5 @@
 <!-- Floating Welly mascot (replaces the old chat FAB) -->
-<div class="chat-fab chat-fab--mascot" *ngIf="!isOpen && !dialogOpen()">
+<div class="chat-fab chat-fab--mascot" *ngIf="!isOpen && !dialogOpen()" [class.chat-fab--tucked]="tucked()">
   <app-welly-mascot
     [size]="84"
     [mood]="mascotMood"

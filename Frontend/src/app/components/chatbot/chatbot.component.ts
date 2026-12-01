@@ -120,7 +120,18 @@ export class ChatbotComponent implements OnInit, OnDestroy {
 
   constructor(private chatService: ChatService) {}
 
+  /** True while the person is scrolling: Welly tucks into the corner so it doesn't cover content. */
+  readonly tucked = signal(false);
+  private tuckTimer: any;
+  private readonly onAnyScroll = () => {
+    if (!this.tucked()) this.tucked.set(true);
+    clearTimeout(this.tuckTimer);
+    this.tuckTimer = setTimeout(() => this.tucked.set(false), 1200);
+  };
+
   ngOnInit(): void {
+    // Any scroll on the page (window or an inner scroll area) tucks Welly away until it stops.
+    document.addEventListener('scroll', this.onAnyScroll, { capture: true, passive: true });
     // Hide the mascot while a dialog is open; reserve room for it at the bottom of the page.
     this.dialogOpen.set(this.dialog.openDialogs.length > 0);
     this.dialogSubscriptions.push(
@@ -142,6 +153,8 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    document.removeEventListener('scroll', this.onAnyScroll, { capture: true });
+    clearTimeout(this.tuckTimer);
     this.chatSubscription?.unsubscribe();
     this.actionSubscription?.unsubscribe();
     this.streamEventSubscription?.unsubscribe();

@@ -56,7 +56,7 @@ import { AvatarComponent } from '../../ui/avatar/avatar.component';
                        subtitle="Departments, boards and task management">
         <button mat-flat-button color="primary" (click)="openCreateBoardDialog()">
           <mat-icon>add</mat-icon>
-          Create New Board
+          Create board
         </button>
       </app-page-header>
 
@@ -125,11 +125,7 @@ import { AvatarComponent } from '../../ui/avatar/avatar.component';
             <div class="projects-list">
               @if (filteredProjects.length === 0) {
                 <app-empty-state icon="dashboard_customize" illustration="kanban" title="No boards to show"
-                                 message="No boards match the filters, or none have been created yet.">
-                  <button mat-flat-button color="primary" (click)="openCreateBoardDialog()">
-                    <mat-icon>add</mat-icon> Create board
-                  </button>
-                </app-empty-state>
+                                 message="No boards match the filters, or none have been created yet." />
               }
               @for (project of filteredProjects; track project.id) {
                 <mat-card class="project-list-item">
@@ -168,11 +164,7 @@ import { AvatarComponent } from '../../ui/avatar/avatar.component';
           @if (currentView === 'kanban') {
             @if (filteredProjects.length === 0) {
               <app-empty-state icon="view_kanban" illustration="kanban" title="No boards to show"
-                               message="No boards match the filters, or none have been created yet.">
-                <button mat-flat-button color="primary" (click)="openCreateBoardDialog()">
-                  <mat-icon>add</mat-icon> Create board
-                </button>
-              </app-empty-state>
+                               message="No boards match the filters, or none have been created yet." />
             }
             <div class="kanban-board">
               @for (stage of workflowStages; track stage) {
@@ -216,11 +208,7 @@ import { AvatarComponent } from '../../ui/avatar/avatar.component';
             <div class="timeline-view">
               @if (filteredProjects.length === 0) {
                 <app-empty-state icon="timeline" illustration="kanban" title="No boards to show"
-                                 message="No boards match the filters, or none have been created yet.">
-                  <button mat-flat-button color="primary" (click)="openCreateBoardDialog()">
-                    <mat-icon>add</mat-icon> Create board
-                  </button>
-                </app-empty-state>
+                                 message="No boards match the filters, or none have been created yet." />
               }
               @for (project of filteredProjects; track project.id) {
                 <div class="timeline-item">
@@ -280,8 +268,8 @@ import { AvatarComponent } from '../../ui/avatar/avatar.component';
     }
 
     .dashboard-container {
-      padding: 80px;
-      max-width: 1400px;
+      padding: var(--space-5) var(--space-6) var(--space-8);
+      max-width: var(--page-max);
       margin: 0 auto;
       min-height: calc(100vh - 64px);
     }

@@ -194,7 +194,7 @@ interface AssetSummary {
   `,
   styles: [`
     :host { display: block; min-height: 100vh; background: var(--color-canvas); }
-    .asset-container { max-width: 1400px; margin: 0 auto; padding: 24px 20px 60px; }
+    .asset-container { max-width: var(--page-max); margin: 0 auto; padding: 24px 20px 60px; }
     .asset-header { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:28px; flex-wrap:wrap; }
     .header-left { display:flex; align-items:center; gap:16px; }
     .header-icon-wrap { width:56px; height:56px; border-radius:var(--radius-lg); background:var(--color-primary-soft); display:flex; align-items:center; justify-content:center; flex-shrink:0; }

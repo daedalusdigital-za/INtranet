@@ -42,6 +42,11 @@ interface HrOverview {
   };
   attendance: {
     clockedInToday: number; notClockedIn: number; lateToday: number; attendanceRate: number;
+    /** Staff enrolled on the biometric device — the only people who can clock in. */
+    biometricEnrolled?: number;
+    /** False when the clock-in feed has sent nothing for today yet. */
+    feedSyncedToday?: boolean;
+    feedLastSyncAt?: string | null;
     earliestArrival: string | null; averageArrival: string | null;
     lateArrivals: { empId: string; name: string; department: string; timeIn: string; lateMinutes: number }[];
     byDepartment: { department: string; total: number; present: number; rate: number }[];
@@ -158,20 +163,34 @@ interface IncompleteRecord { empId: string; name: string; department: string; jo
                   <span class="kpi-label">Active Employees</span>
                 </div>
               </div>
-              <div class="kpi-card kpi-ok" matTooltip="Clocked in today">
-                <div class="kpi-icon"><mat-icon>how_to_reg</mat-icon></div>
-                <div class="kpi-body">
-                  <span class="kpi-value">{{ hrOverview.attendance.clockedInToday }}<small>/{{ hrOverview.workforce.totalEmployees }}</small></span>
-                  <span class="kpi-label">Present Today ({{ hrOverview.attendance.attendanceRate }}%)</span>
+              @if (feedStale) {
+                <!-- The clock-in feed has not synced today: say when it last did, don't mark everyone absent -->
+                <div class="kpi-card kpi-stale clickable" (click)="openMainOfficeDialog()"
+                     matTooltip="No clock-ins have arrived from the biometric device today">
+                  <div class="kpi-icon"><mat-icon>sync_problem</mat-icon></div>
+                  <div class="kpi-body">
+                    <span class="kpi-value">—</span>
+                    <span class="kpi-label">Clock-ins today</span>
+                    <span class="kpi-sub">{{ hrOverview.attendance.feedLastSyncAt ? 'Last sync ' + (hrOverview.attendance.feedLastSyncAt | date: 'd MMM HH:mm') : 'Not synced yet' }}</span>
+                  </div>
                 </div>
-              </div>
-              <div class="kpi-card kpi-danger clickable" (click)="openMainOfficeDialog()" matTooltip="Not clocked in">
-                <div class="kpi-icon"><mat-icon>person_off</mat-icon></div>
-                <div class="kpi-body">
-                  <span class="kpi-value">{{ hrOverview.attendance.notClockedIn }}</span>
-                  <span class="kpi-label">Absent Today</span>
+              } @else {
+                <div class="kpi-card kpi-ok" matTooltip="Clocked in on the biometric device today">
+                  <div class="kpi-icon"><mat-icon>how_to_reg</mat-icon></div>
+                  <div class="kpi-body">
+                    <span class="kpi-value">{{ hrOverview.attendance.clockedInToday }}<small>/{{ clockInBase }}</small></span>
+                    <span class="kpi-label">Clocked in ({{ hrOverview.attendance.attendanceRate }}%)</span>
+                  </div>
                 </div>
-              </div>
+                <div class="kpi-card clickable" [class.kpi-danger]="hrOverview.attendance.notClockedIn > 0"
+                     (click)="openMainOfficeDialog()" matTooltip="Clock-in staff with no clock-in today">
+                  <div class="kpi-icon"><mat-icon>person_off</mat-icon></div>
+                  <div class="kpi-body">
+                    <span class="kpi-value">{{ hrOverview.attendance.notClockedIn }}</span>
+                    <span class="kpi-label">Not clocked in</span>
+                  </div>
+                </div>
+              }
               <div class="kpi-card kpi-info clickable" (click)="openLeavePanel()" matTooltip="On approved leave today">
                 <div class="kpi-icon"><mat-icon>beach_access</mat-icon></div>
                 <div class="kpi-body">
@@ -250,7 +269,7 @@ interface IncompleteRecord { empId: string; name: string; department: string; jo
                 <div class="hs-body">
                   <span class="hs-value">{{ hrOverview.discipline?.terminated ?? 0 }}</span>
                   <span class="hs-label">Terminated</span>
-                  <span class="hs-sub">{{ hrOverview.workforce.terminatedCount ?? 0 }} total exits</span>
+                  <span class="hs-sub">All-time exits on record</span>
                 </div>
               </div>
             </div>
@@ -289,6 +308,11 @@ interface IncompleteRecord { empId: string; name: string; department: string; jo
                 <div class="cc-panel-head">
                   <div class="cc-panel-title"><mat-icon>schedule</mat-icon><h3>Today's Attendance</h3></div>
                 </div>
+                @if (feedStale) {
+                  <p class="feed-stale-note"><mat-icon>sync_problem</mat-icon>
+                    No clock-ins received today{{ hrOverview.attendance.feedLastSyncAt ? ' · last sync ' + (hrOverview.attendance.feedLastSyncAt | date: 'd MMM HH:mm') : '' }}
+                  </p>
+                }
                 <!-- Attendance donut: on time / late / absent / on leave -->
                 @let donut = attendanceDonut();
                 <div class="att-donut-row">
@@ -1063,7 +1087,7 @@ interface IncompleteRecord { empId: string; name: string; department: string; jo
 
     /* Page header */
     .people-header {
-      max-width: 1400px;
+      max-width: var(--page-max);
       margin: 0 auto var(--space-5);
     }
 
@@ -1128,7 +1152,7 @@ interface IncompleteRecord { empId: string; name: string; department: string; jo
 
     /* ============ HR COMMAND CENTRE ============ */
     .command-centre {
-      max-width: 1400px;
+      max-width: var(--page-max);
       margin: 0 auto var(--space-6);
     }
 
@@ -1323,6 +1347,24 @@ interface IncompleteRecord { empId: string; name: string; department: string; jo
       color: var(--color-danger);
     }
 
+    .feed-stale-note {
+      display: flex; align-items: center; gap: 6px; margin: 0 0 8px;
+      padding: 6px 10px; border-radius: var(--radius-md);
+      background: var(--color-warn-soft); color: var(--color-warn);
+      font-size: var(--text-sm); font-weight: 600;
+      mat-icon { font-size: 18px; width: 18px; height: 18px; }
+    }
+    .kpi-stale .kpi-icon {
+      background: var(--color-warn-soft);
+      color: var(--color-warn);
+    }
+    .kpi-sub {
+      font-size: var(--text-xs);
+      font-weight: 600;
+      color: var(--color-warn);
+      white-space: nowrap;
+    }
+
     .kpi-body,
     .hs-body {
       display: flex;
@@ -1398,7 +1440,7 @@ interface IncompleteRecord { empId: string; name: string; department: string; jo
       border-radius: 999px;
       background: var(--color-warn-soft);
       color: var(--color-warn);
-      font-size: 11px;
+      font-size: var(--text-xs);
       font-weight: 600;
       line-height: 1.6;
       white-space: nowrap;
@@ -1598,7 +1640,7 @@ interface IncompleteRecord { empId: string; name: string; department: string; jo
       transition: stroke-dasharray var(--base) var(--ease);
     }
     .donut-num { font-size: 28px; font-weight: 700; fill: var(--color-text); font-variant-numeric: tabular-nums; }
-    .donut-cap { font-size: 10px; font-weight: 600; fill: var(--color-text-3); text-transform: uppercase; letter-spacing: 0.06em; }
+    .donut-cap { font-size: var(--text-xs); font-weight: 600; fill: var(--color-text-3); text-transform: uppercase; letter-spacing: 0.06em; }
     .seg-ontime { stroke: var(--color-ok); background: var(--color-ok); }
     .seg-late { stroke: var(--color-warn); background: var(--color-warn); }
     .seg-absent { stroke: var(--color-danger); background: var(--color-danger); }
@@ -1640,7 +1682,7 @@ interface IncompleteRecord { empId: string; name: string; department: string; jo
       display: inline-flex; align-items: center; gap: 3px; flex: none;
       padding: 1px 7px 1px 4px; border-radius: 999px;
       background: var(--accent-soft); color: var(--accent);
-      font-size: 11px; font-weight: 700; white-space: nowrap;
+      font-size: var(--text-xs); font-weight: 700; white-space: nowrap;
     }
     .anniv-badge mat-icon { font-size: 14px; width: 14px; height: 14px; }
 
@@ -2051,7 +2093,7 @@ interface IncompleteRecord { empId: string; name: string; department: string; jo
 
     /* Leave requests panel */
     .leave-requests-panel {
-      max-width: 1400px;
+      max-width: var(--page-max);
       margin: 0 auto var(--space-5);
       overflow: hidden;
       background: var(--color-surface);
@@ -2266,7 +2308,7 @@ interface IncompleteRecord { empId: string; name: string; department: string; jo
 
     /* Location cards */
     .departments-section {
-      max-width: 1400px;
+      max-width: var(--page-max);
       margin: 0 auto;
     }
 
@@ -2338,7 +2380,7 @@ interface IncompleteRecord { empId: string; name: string; department: string; jo
 
     /* ============ Sub-views: training, main office, sites ============ */
     .factory-section {
-      max-width: 1400px;
+      max-width: var(--page-max);
       margin: 0 auto;
     }
 
@@ -2907,6 +2949,12 @@ export class PeopleComponent implements OnInit, OnDestroy {
   filteredEmployees: Employee[] = [];
 
   /** The "Holistic Present" card only adds information when registers add people on top of clock-ins. */
+  /** True when the biometric feed has sent nothing for today — attendance is unknown, not zero. */
+  get feedStale(): boolean { return this.hrOverview?.attendance?.feedSyncedToday === false; }
+  get clockInBase(): number {
+    return this.hrOverview?.attendance?.biometricEnrolled ?? this.hrOverview?.workforce.totalEmployees ?? 0;
+  }
+
   get showHolisticCard(): boolean {
     const a = this.hrOverview?.attendance;
     if (!a) return false;

@@ -81,9 +81,9 @@ import { BackOrderItem } from './back-orders-data';
     .summary.full { background:var(--color-ok-soft); }
     .summary.partial { background:var(--color-warn-soft); }
     .cell { display:flex; flex-direction:column; }
-    .lbl { font-size:.75rem; color:var(--color-text-2); text-transform:uppercase; letter-spacing:.3px; }
+    .lbl { font-size:var(--text-xs); color:var(--color-text-2); text-transform:uppercase; letter-spacing:.3px; }
     .val { font-size:1.2rem; font-weight:700; }
-    .val small { font-size:.75rem; font-weight:500; color:var(--color-text-3); }
+    .val small { font-size:var(--text-xs); font-weight:500; color:var(--color-text-3); }
     .wh td mat-icon { vertical-align:-3px; margin-right:4px; color:var(--color-text-3); }
     .num small { color:var(--color-text-3); }
     .num.ok { color:var(--color-ok); font-weight:600; }

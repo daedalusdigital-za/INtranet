@@ -65,7 +65,7 @@ import { PageHeaderComponent } from '../../ui/page-header/page-header.component'
           }
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="period-field">
-          <mat-select [(value)]="selectedDateRange" (selectionChange)="onDateRangeChange()" aria-label="Statistics period">
+          <mat-select [(value)]="selectedDateRange" (selectionChange)="onDateRangeChange()" aria-label="Response time period">
             <mat-option value="today">Today</mat-option>
             <mat-option value="7days">7 days</mat-option>
             <mat-option value="30days">30 days</mat-option>
@@ -104,7 +104,7 @@ import { PageHeaderComponent } from '../../ui/page-header/page-header.component'
           <div class="pill-icon response"><mat-icon>schedule</mat-icon></div>
           <div class="pill-info">
             <span class="pill-value">{{ averageResponseTime }}</span>
-            <span class="pill-label">Avg Response</span>
+            <span class="pill-label">Avg response · {{ periodLabel }}</span>
           </div>
         </div>
         <div class="stat-pill">
@@ -273,6 +273,7 @@ import { PageHeaderComponent } from '../../ui/page-header/page-header.component'
 
     .support-container {
       padding: var(--space-5) var(--space-6) var(--space-8);
+      padding-inline: max(var(--space-6), calc((100% - var(--page-max)) / 2));
       background: var(--color-canvas);
     }
 
@@ -780,9 +781,13 @@ export class SupportTicketComponent implements OnInit {
   activeFilter: 'all' | 'open' | 'closed' = 'open';
 
   // Statistics
-  totalTickets: number = 0;
-  averageResponseTime: string = '0h';
-  resolutionRate: number = 0;
+  // Total, Open, Closed and Resolved all come from the same two ticket lists, so the
+  // tiles always add up. Only the response time is scoped to the chosen period.
+  get totalTickets(): number { return this.openTickets.length + this.closedTickets.length; }
+  get resolutionRate(): number {
+    return this.totalTickets ? Math.round((this.closedTickets.length / this.totalTickets) * 100) : 0;
+  }
+  averageResponseTime: string = '—';
 
   // Date filter
   selectedDateRange: string = '30days';
@@ -857,11 +862,9 @@ export class SupportTicketComponent implements OnInit {
     const fromDate = this.getDateRangeStart();
     this.ticketService.getStatistics(fromDate).subscribe({
       next: (stats) => {
-        this.totalTickets = stats.totalTickets;
-        this.resolutionRate = Math.round(stats.resolutionRate);
-        if (stats.averageResponseTimeHours > 0) {
-          this.averageResponseTime = stats.averageResponseTimeHours.toFixed(1) + 'h';
-        }
+        this.averageResponseTime = stats.averageResponseTimeHours > 0
+          ? stats.averageResponseTimeHours.toFixed(1) + 'h'
+          : '—';
         this.finishLoadingProgress(() => {
           this.loading = false;
         });
@@ -914,10 +917,11 @@ export class SupportTicketComponent implements OnInit {
   }
 
   calculateLocalStatistics(): void {
-    this.totalTickets = this.openTickets.length + this.closedTickets.length;
-    if (this.totalTickets > 0) {
-      this.resolutionRate = Math.round((this.closedTickets.length / this.totalTickets) * 100);
-    }
+    this.averageResponseTime = '—';
+  }
+
+  get periodLabel(): string {
+    return ({ today: 'today', '7days': '7 days', '30days': '30 days', '90days': '90 days' } as Record<string, string>)[this.selectedDateRange] ?? '';
   }
 
   getDateRangeStart(): Date {
@@ -1003,7 +1007,6 @@ export class SupportTicketComponent implements OnInit {
           next: (newTicket) => {
             this.openTickets.unshift(newTicket);
             this.filterTickets();
-            this.totalTickets++;
             this.toast.done('Ticket created.');
           },
           error: (error) => {
@@ -1090,7 +1093,6 @@ export class SupportTicketComponent implements OnInit {
         this.openTickets = this.openTickets.filter(t => t.ticketId !== ticket.ticketId);
         this.closedTickets = this.closedTickets.filter(t => t.ticketId !== ticket.ticketId);
         this.filterTickets();
-        this.totalTickets--;
         this.toast.done('Ticket deleted.');
       },
       error: (error) => {

@@ -76,8 +76,9 @@ import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component'
             </div>
             <div class="card-indicator"></div>
           </div>
-          @for (dept of filteredDepartments; track dept.name) {
+          @for (dept of orderedDepartments; track dept.name) {
             <div class="department-card" 
+                 [class.empty]="dept.documentCount === 0"
                  [class.loading]="dept.documentCount === -1 && !countsSettled"
                  [style.--dept]="deptAccent(dept.name)"
                  [style.--dept-soft]="deptAccent(dept.name, true)"
@@ -96,16 +97,23 @@ import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component'
                     <!-- Real loading skeleton; once the counts request has settled an unknown count shows nothing. -->
                     @if (!countsSettled) { <div class="skeleton loading-skeleton"></div> }
                   } @else {
-                    <mat-icon>description</mat-icon>
-                    <span>{{ dept.documentCount }} Documents</span>
+                    <mat-icon>{{ dept.documentCount === 0 ? 'folder_off' : 'description' }}</mat-icon>
+                    <span>{{ dept.documentCount === 0 ? 'No documents yet' : (dept.documentCount | number) + (dept.documentCount === 1 ? ' document' : ' documents') }}</span>
                   }
                 </div>
 
                 <div class="card-footer">
-                  <button mat-flat-button color="primary" class="access-btn">
-                    <mat-icon>lock_open</mat-icon>
-                    Access Hub
-                  </button>
+                  @if (dept.documentCount === 0) {
+                    <button mat-stroked-button class="access-btn">
+                      <mat-icon>lock_open</mat-icon>
+                      Access Hub
+                    </button>
+                  } @else {
+                    <button mat-flat-button color="primary" class="access-btn">
+                      <mat-icon>lock_open</mat-icon>
+                      Access Hub
+                    </button>
+                  }
                 </div>
               </div>
 
@@ -133,7 +141,7 @@ import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component'
 
     /* Page header: same width as the departments grid below */
     .header-section {
-      max-width: 1400px;
+      max-width: var(--page-max);
       margin: 0 auto var(--space-5);
     }
 
@@ -184,7 +192,7 @@ import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component'
 
     /* Departments Grid */
     .departments-section {
-      max-width: 1400px;
+      max-width: var(--page-max);
       margin: 0 auto;
     }
 
@@ -204,6 +212,16 @@ import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component'
       box-shadow: var(--shadow-card);
       animation: refresh-rise-in var(--base) var(--ease) both;
     }
+
+    .department-card.empty {
+      background: transparent;
+      border: 1px dashed var(--color-line-strong);
+      box-shadow: none;
+    }
+    .department-card.empty .icon-container { opacity: 0.55; filter: grayscale(0.6); }
+    .department-card.empty h3 { color: var(--color-text-2); }
+    .department-card.empty .document-count { color: var(--color-text-3); }
+    .department-card.empty .card-indicator { display: none; }
 
     .department-card:hover {
       transform: translateY(-4px);
@@ -317,6 +335,11 @@ export class DocumentsComponent implements OnInit {
   currentUser: any;
   departments: DepartmentInfo[] = [];
   filteredDepartments: DepartmentInfo[] = [];
+
+  /** Libraries with documents first; empty ones keep their order but go last, and look quieter. */
+  get orderedDepartments(): DepartmentInfo[] {
+    return [...this.filteredDepartments].sort((a, b) => Number(a.documentCount === 0) - Number(b.documentCount === 0));
+  }
   searchQuery = '';
   totalDocuments = 0;
   /** True once the counts request has answered (or failed), so leftover skeletons stop showing. */

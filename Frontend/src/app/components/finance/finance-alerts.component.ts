@@ -37,7 +37,7 @@ export interface FinanceAlerts {
           <b>{{ a.total === 0 ? 'No control gaps' : a.total + ' control gap' + (a.total === 1 ? '' : 's') }}</b>
           <span class="muted">staleness · unsigned credits · disputed-pattern invoices · pending returns</span>
           <span class="spacer"></span>
-          <button mat-icon-button (click)="load()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
+          <button aria-label="Refresh" mat-icon-button (click)="load()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
           <button mat-icon-button (click)="expanded.set(!expanded())" [matTooltip]="expanded() ? 'Collapse' : 'Show details'"><mat-icon>{{ expanded() ? 'expand_less' : 'expand_more' }}</mat-icon></button>
         </div>
 

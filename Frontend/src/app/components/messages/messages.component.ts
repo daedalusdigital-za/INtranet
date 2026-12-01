@@ -456,6 +456,7 @@ import { AvatarComponent } from '../../ui/avatar/avatar.component';
       flex-direction: column;
       gap: var(--space-4);
       padding: var(--space-5);
+      padding-inline: max(var(--space-6), calc((100% - var(--page-max)) / 2));
       background: var(--color-canvas);
     }
 

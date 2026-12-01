@@ -50,7 +50,7 @@ const PAGE_ICONS: Record<string, string> = {
         <div class="ph-text">
           @if (tileIcon) { <span class="icon-tile ph-tile" aria-hidden="true"><mat-icon>{{ tileIcon }}</mat-icon></span> }
           <div class="ph-words">
-            <h1 class="ph-title">{{ title }}</h1>
+            <h1 class="ph-title">{{ title }}@if (section && section !== title) {<span class="ph-section"><mat-icon aria-hidden="true">chevron_right</mat-icon>{{ section }}</span>}</h1>
             @if (subtitle) { <p class="ph-sub">{{ subtitle }}</p> }
           </div>
         </div>
@@ -70,6 +70,8 @@ const PAGE_ICONS: Record<string, string> = {
     .ph-tile mat-icon { font-size: 24px; width: 24px; height: 24px; }
     .ph-words { min-width: 0; }
     .ph-title { margin: 0; font-size: calc(28px * var(--text-scale)); line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; color: var(--color-text); }
+    .ph-section { display: inline-flex; align-items: center; font-weight: 600; color: var(--color-text-2); }
+    .ph-section mat-icon { font-size: 26px; width: 26px; height: 26px; color: var(--color-text-3); margin: 0 2px; }
     .ph-sub { margin: 3px 0 0; font-size: var(--text-sm); color: var(--color-text-3); }
     .ph-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .ph-actions:empty { display: none; }
@@ -78,6 +80,9 @@ const PAGE_ICONS: Record<string, string> = {
 export class PageHeaderComponent {
   private readonly router = inject(Router);
   @Input() title = '';
+  /** Sub-page of a module, shown after the title ("Sales › Incoming orders") so the title
+   *  always matches the sidebar name. */
+  @Input() section: string | null | undefined = null;
   @Input() subtitle = '';
   @Input() crumbs: string[] = [];
   /** Material icon for the accent tile; defaults to the module's icon. Pass '' for none. */

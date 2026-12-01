@@ -454,7 +454,7 @@ type ScanAction = 'Lookup' | 'CheckIn' | 'CheckOut' | 'LoadOnVehicle' | 'Offload
   `,
   styles: [`
     :host { display:block; --ink:var(--color-text); --muted:var(--color-text-3); --line:var(--color-line); --primary:var(--color-primary); --primary2:var(--color-primary); }
-    .scan-page { padding:20px; max-width:1280px; margin:0 auto; }
+    .scan-page { padding:20px; max-width: var(--page-max); margin:0 auto; }
     .scan-header { display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
     .btn-back { border:1px solid var(--line); background:var(--color-surface); width:40px; height:40px; border-radius:12px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
     .scan-header__title { display:flex; align-items:center; gap:12px; flex:1 1 auto; }
@@ -472,10 +472,10 @@ type ScanAction = 'Lookup' | 'CheckIn' | 'CheckOut' | 'LoadOnVehicle' | 'Offload
     .card { background:var(--color-surface); border:1px solid var(--line); border-radius:16px; padding:16px; }
     .card__head { display:flex; align-items:center; gap:8px; font-weight:700; color:var(--ink); margin-bottom:14px; }
     .card__head .material-icons { color:var(--primary); }
-    .code-pill { margin-left:auto; background:#eef0ff; color:var(--primary); font-size:0.72rem; font-weight:700; padding:3px 10px; border-radius:999px; font-family:monospace; }
+    .code-pill { margin-left:auto; background:#eef0ff; color:var(--primary); font-size:var(--text-xs); font-weight:700; padding:3px 10px; border-radius:999px; font-family:monospace; }
 
     .field-row { display:flex; flex-direction:column; gap:5px; margin-bottom:12px; }
-    .field-row label { font-size:0.72rem; text-transform:uppercase; letter-spacing:0.5px; color:var(--muted); font-weight:700; }
+    .field-row label { font-size:var(--text-xs); text-transform:uppercase; letter-spacing:0.5px; color:var(--muted); font-weight:700; }
     .field-row input, .field-row select { padding:9px 12px; border:1px solid var(--color-line-strong); border-radius:10px; font-size:0.88rem; }
     .field-row input:focus, .field-row select:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 3px rgba(99,102,241,0.15); }
 
@@ -508,15 +508,15 @@ type ScanAction = 'Lookup' | 'CheckIn' | 'CheckOut' | 'LoadOnVehicle' | 'Offload
 
     .results { display:flex; flex-direction:column; gap:14px; }
     .block { border:1px solid var(--line); border-radius:12px; padding:12px; }
-    .block__title { display:flex; align-items:center; gap:6px; font-size:0.74rem; text-transform:uppercase; letter-spacing:0.5px; color:var(--muted); font-weight:700; margin-bottom:8px; }
+    .block__title { display:flex; align-items:center; gap:6px; font-size:var(--text-xs); text-transform:uppercase; letter-spacing:0.5px; color:var(--muted); font-weight:700; margin-bottom:8px; }
     .block__title .material-icons { font-size:var(--text-lg); color:var(--primary); }
     .kv { display:flex; justify-content:space-between; font-size:0.84rem; padding:3px 0; }
     .kv span { color:var(--muted); }
     .row-item { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-top:1px dashed var(--line); }
     .row-item:first-of-type { border-top:none; }
-    .row-sub { font-size:0.74rem; color:var(--muted); margin-top:2px; }
-    .qty { text-align:right; } .qty b { font-size:1.05rem; color:var(--ink); } .qty span { display:block; font-size:0.68rem; color:var(--muted); }
-    .chip { font-size:0.68rem; font-weight:700; padding:3px 9px; border-radius:999px; background:#eef0f6; color:var(--color-text-2); text-transform:capitalize; }
+    .row-sub { font-size:var(--text-xs); color:var(--muted); margin-top:2px; }
+    .qty { text-align:right; } .qty b { font-size:1.05rem; color:var(--ink); } .qty span { display:block; font-size:var(--text-xs); color:var(--muted); }
+    .chip { font-size:var(--text-xs); font-weight:700; padding:3px 9px; border-radius:999px; background:#eef0f6; color:var(--color-text-2); text-transform:capitalize; }
     .chip--delivered { background:var(--color-ok-soft); color:#047857; }
     .chip--intransit, .chip--assigned { background:var(--color-primary-soft); color:var(--color-primary-hover); }
     .chip--cancelled { background:var(--color-danger-soft); color:var(--color-danger); }
@@ -530,11 +530,11 @@ type ScanAction = 'Lookup' | 'CheckIn' | 'CheckOut' | 'LoadOnVehicle' | 'Offload
     .label-preview .label { border:2px solid var(--ink); border-radius:10px; padding:16px; text-align:center; width:220px; margin:0 auto 12px; }
     .label img { width:160px; height:160px; }
     .label__code { font-family:monospace; font-weight:700; margin-top:8px; font-size:0.9rem; }
-    .label__text { font-size:0.78rem; color:var(--muted); }
-    .label__type { font-size:0.66rem; text-transform:uppercase; letter-spacing:1px; color:var(--primary); margin-top:4px; }
+    .label__text { font-size:var(--text-xs); color:var(--muted); }
+    .label__type { font-size:var(--text-xs); text-transform:uppercase; letter-spacing:1px; color:var(--primary); margin-top:4px; }
 
     .scan-table { width:100%; border-collapse:collapse; font-size:0.84rem; }
-    .scan-table th { text-align:left; color:var(--muted); font-size:0.7rem; text-transform:uppercase; padding:8px; border-bottom:2px solid var(--line); }
+    .scan-table th { text-align:left; color:var(--muted); font-size:var(--text-xs); text-transform:uppercase; padding:8px; border-bottom:2px solid var(--line); }
     .scan-table td { padding:8px; border-bottom:1px solid var(--line); }
     .mono { font-family:monospace; }
 

@@ -2375,7 +2375,7 @@ export class FleetMapDialogComponent implements AfterViewInit, OnDestroy {
     const statusColor = vehicle.speed && vehicle.speed > 0 ? '#4caf50' : '#ff9800';
     const statusText = vehicle.speed && vehicle.speed > 0 ? 'Moving' : 'Stationary';
     const lastUpdateHtml = vehicle.lastUpdate 
-      ? '<p style="margin: 4px 0; font-size: 11px; color: var(--color-text-3);">Updated: ' + new Date(vehicle.lastUpdate).toLocaleTimeString() + '</p>' 
+      ? '<p style="margin: 4px 0; font-size: var(--text-xs); color: var(--color-text-3);">Updated: ' + new Date(vehicle.lastUpdate).toLocaleTimeString() + '</p>' 
       : '';
 
     const content = '<div style="padding: 12px; min-width: 200px;">' +
@@ -2383,9 +2383,9 @@ export class FleetMapDialogComponent implements AfterViewInit, OnDestroy {
       '<p style="margin: 4px 0; font-size: 13px;"><strong>Driver:</strong> ' + (vehicle.currentDriver || 'Not assigned') + '</p>' +
       '<p style="margin: 4px 0; font-size: 13px;"><strong>Speed:</strong> ' + (vehicle.speed || 0) + ' km/h</p>' +
       '<p style="margin: 4px 0; font-size: 13px;"><strong>Status:</strong> <span style="color: ' + statusColor + ';">' + statusText + '</span></p>' +
-      '<p style="margin: 4px 0; font-size: 12px; color: var(--color-text-2);"><strong>Location:</strong> ' + (vehicle.lastLocation || 'Unknown') + '</p>' +
+      '<p style="margin: 4px 0; font-size: var(--text-xs); color: var(--color-text-2);"><strong>Location:</strong> ' + (vehicle.lastLocation || 'Unknown') + '</p>' +
       lastUpdateHtml +
-      '<div style="margin-top: 12px;"><a href="https://www.google.com/maps/dir/?api=1&destination=' + vehicle.latitude + ',' + vehicle.longitude + '" target="_blank" style="color: #1976d2; text-decoration: none; font-size: 12px;">Get Directions  > </a></div>' +
+      '<div style="margin-top: 12px;"><a href="https://www.google.com/maps/dir/?api=1&destination=' + vehicle.latitude + ',' + vehicle.longitude + '" target="_blank" style="color: #1976d2; text-decoration: none; font-size: var(--text-xs);">Get Directions  > </a></div>' +
       '</div>';
 
     this.infoWindow.setContent(content);
@@ -2540,12 +2540,12 @@ export class FleetMapDialogComponent implements AfterViewInit, OnDestroy {
               </h3>
               <p style="margin: 4px 0; font-size: 13px;"><strong>Code:</strong> ${depot.code || 'N/A'}</p>
               <p style="margin: 4px 0; font-size: 13px;"><strong>Distance:</strong> <span style="color: #1976d2; font-weight: bold;">${depot.distanceKm} km</span></p>
-              <p style="margin: 4px 0; font-size: 12px; color: var(--color-text-2);"><strong>Address:</strong> ${depot.address || ''}</p>
-              <p style="margin: 4px 0; font-size: 12px; color: var(--color-text-2);">${depot.city || ''}, ${depot.province || ''}</p>
-              ${depot.contactPerson ? '<p style="margin: 8px 0 4px 0; font-size: 12px;"><strong>Contact:</strong> ' + depot.contactPerson + '</p>' : ''}
-              ${depot.contactPhone ? '<p style="margin: 4px 0; font-size: 12px;"><strong>Phone:</strong> <a href="tel:' + depot.contactPhone + '">' + depot.contactPhone + '</a></p>' : ''}
+              <p style="margin: 4px 0; font-size: var(--text-xs); color: var(--color-text-2);"><strong>Address:</strong> ${depot.address || ''}</p>
+              <p style="margin: 4px 0; font-size: var(--text-xs); color: var(--color-text-2);">${depot.city || ''}, ${depot.province || ''}</p>
+              ${depot.contactPerson ? '<p style="margin: 8px 0 4px 0; font-size: var(--text-xs);"><strong>Contact:</strong> ' + depot.contactPerson + '</p>' : ''}
+              ${depot.contactPhone ? '<p style="margin: 4px 0; font-size: var(--text-xs);"><strong>Phone:</strong> <a href="tel:' + depot.contactPhone + '">' + depot.contactPhone + '</a></p>' : ''}
               <div style="margin-top: 12px;">
-                <a href="https://www.google.com/maps/dir/${lat},${lng}/${depot.latitude},${depot.longitude}" target="_blank" style="color: #e65100; text-decoration: none; font-size: 12px;">Get Directions  > </a>
+                <a href="https://www.google.com/maps/dir/${lat},${lng}/${depot.latitude},${depot.longitude}" target="_blank" style="color: #e65100; text-decoration: none; font-size: var(--text-xs);">Get Directions  > </a>
               </div>
             </div>
           `;
@@ -2605,7 +2605,7 @@ export class FleetMapDialogComponent implements AfterViewInit, OnDestroy {
 
     const mapBlock = mapImgDataUrl
       ? `<img src="${mapImgDataUrl}" style="width:100%; max-width:800px; border:1px solid #ccc; border-radius:8px;" alt="Route map" />
-         <div style="font-size:11px; color:#888; margin-top:6px;">Blue = Vehicle &nbsp;•&nbsp; Orange = TFN Depot &nbsp;•&nbsp; Route follows roads</div>`
+         <div style="font-size:var(--text-xs); color:#888; margin-top:6px;">Blue = Vehicle &nbsp;•&nbsp; Orange = TFN Depot &nbsp;•&nbsp; Route follows roads</div>`
       : '<p style="color:#b00; font-size:13px;">Could not capture the map. Make sure the map is fully loaded and try again.</p>';
 
     const printWindow = window.open('', '_blank', 'width=960,height=820');
@@ -8251,17 +8251,17 @@ export class TfnDepotsMapDialog implements AfterViewInit, OnDestroy {
   private createInfoContent(depot: any): string {
     let html = '<div style="padding: 8px; min-width: 220px;">';
     html += '<h4 style="margin: 0 0 10px 0; color: #11998e; font-size: 15px; border-bottom: 2px solid #11998e; padding-bottom: 6px;">' + depot.name + '</h4>';
-    html += '<p style="margin: 4px 0; font-size: 12px; color: var(--color-text-2);">';
+    html += '<p style="margin: 4px 0; font-size: var(--text-xs); color: var(--color-text-2);">';
     html += '<strong>Coordinates:</strong> ' + depot.latitude.toFixed(4) + ', ' + depot.longitude.toFixed(4);
     html += '</p>';
     if (depot.address) {
-      html += '<p style="margin: 4px 0; font-size: 12px;"><strong>Address:</strong> ' + depot.address + '</p>';
+      html += '<p style="margin: 4px 0; font-size: var(--text-xs);"><strong>Address:</strong> ' + depot.address + '</p>';
     }
     if (depot.city) {
-      html += '<p style="margin: 4px 0; font-size: 12px;"><strong>City:</strong> ' + depot.city + '</p>';
+      html += '<p style="margin: 4px 0; font-size: var(--text-xs);"><strong>City:</strong> ' + depot.city + '</p>';
     }
     html += '<div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--color-line);">';
-    html += '<a href="https://www.google.com/maps/dir/?api=1&destination=' + depot.latitude + ',' + depot.longitude + '" target="_blank" style="color: #11998e; text-decoration: none; font-size: 12px; font-weight: 500;">Get Directions  > </a>';
+    html += '<a href="https://www.google.com/maps/dir/?api=1&destination=' + depot.latitude + ',' + depot.longitude + '" target="_blank" style="color: #11998e; text-decoration: none; font-size: var(--text-xs); font-weight: 500;">Get Directions  > </a>';
     html += '</div></div>';
     return html;
   }
@@ -8370,11 +8370,11 @@ export class TfnDepotsMapDialog implements AfterViewInit, OnDestroy {
     if (warehouse.address) {
       html += '<p style="margin: 6px 0; font-size: 13px;"><strong>Address:</strong> ' + warehouse.address + '</p>';
     }
-    html += '<p style="margin: 6px 0; font-size: 12px; color: var(--color-text-2);">';
+    html += '<p style="margin: 6px 0; font-size: var(--text-xs); color: var(--color-text-2);">';
     html += '<strong>Coordinates:</strong> ' + warehouse.latitude.toFixed(4) + ', ' + warehouse.longitude.toFixed(4);
     html += '</p>';
     html += '<div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--color-line);">';
-    html += '<a href="https://www.google.com/maps/dir/?api=1&destination=' + warehouse.latitude + ',' + warehouse.longitude + '" target="_blank" style="color: #1565c0; text-decoration: none; font-size: 12px; font-weight: 500;">Get Directions  > </a>';
+    html += '<a href="https://www.google.com/maps/dir/?api=1&destination=' + warehouse.latitude + ',' + warehouse.longitude + '" target="_blank" style="color: #1565c0; text-decoration: none; font-size: var(--text-xs); font-weight: 500;">Get Directions  > </a>';
     html += '</div></div>';
     return html;
   }
@@ -8630,10 +8630,10 @@ export class TfnDepotsMapDialog implements AfterViewInit, OnDestroy {
             const content = `
               <div style="padding: 8px; min-width: 180px;">
                 <h4 style="margin: 0 0 8px 0; color: ${route.color};">${stop.name}</h4>
-                <p style="margin: 4px 0; font-size: 12px;"><strong>Route:</strong> ${route.loadNumber}</p>
-                <p style="margin: 4px 0; font-size: 12px;"><strong>Stop:</strong> ${index + 1} of ${route.stops.length}</p>
-                <p style="margin: 4px 0; font-size: 12px;"><strong>Type:</strong> ${stop.type}</p>
-                <p style="margin: 4px 0; font-size: 12px;">${stop.address}${stop.city ? ', ' + stop.city : ''}</p>
+                <p style="margin: 4px 0; font-size: var(--text-xs);"><strong>Route:</strong> ${route.loadNumber}</p>
+                <p style="margin: 4px 0; font-size: var(--text-xs);"><strong>Stop:</strong> ${index + 1} of ${route.stops.length}</p>
+                <p style="margin: 4px 0; font-size: var(--text-xs);"><strong>Type:</strong> ${stop.type}</p>
+                <p style="margin: 4px 0; font-size: var(--text-xs);">${stop.address}${stop.city ? ', ' + stop.city : ''}</p>
               </div>
             `;
             this.infoWindow.setContent(content);
@@ -20403,7 +20403,7 @@ export class ReassignLoadDialog {
       <div style="display: flex; flex-direction: column; gap: 16px;">
         <!-- Current schedule info -->
         <div style="background: var(--color-surface-2); border-radius: 8px; padding: 12px; margin-bottom: 4px;">
-          <div style="font-size: 12px; color: var(--color-text-2); font-weight: 500; margin-bottom: 6px;">CURRENT SCHEDULE</div>
+          <div style="font-size: var(--text-xs); color: var(--color-text-2); font-weight: 500; margin-bottom: 6px;">CURRENT SCHEDULE</div>
           <div style="display: flex; gap: 20px; font-size: 13px;">
             <div><strong>Pickup:</strong> {{ data.currentPickupDate ? (data.currentPickupDate | date:'dd MMM yyyy') : 'Not set' }}
               {{ data.currentPickupTime ? formatTime(data.currentPickupTime) : '' }}</div>
@@ -25272,10 +25272,10 @@ export class TodayHistoryDialog implements AfterViewInit, OnDestroy {
           <div style="padding:12px;min-width:200px;">
             <h3 style="margin:0 0 6px;font-size:15px;color:#2e7d32;">\u26FD Refuelling</h3>
             <p style="margin:4px 0;font-size:13px;"><strong>${fuel.depotName || fuel.depotAssignment || 'Fuel station'}</strong></p>
-            <p style="margin:4px 0;font-size:12px;color:var(--color-text-2);"><strong>Time:</strong> ${this.formatTime(fuel.timestamp)}</p>
+            <p style="margin:4px 0;font-size:var(--text-xs);color:var(--color-text-2);"><strong>Time:</strong> ${this.formatTime(fuel.timestamp)}</p>
             <hr style="border:none;border-top:1px solid var(--color-line);margin:8px 0;">
-            <p style="margin:4px 0;font-size:12px;"><strong>Litres:</strong> ${Number(fuel.litres).toFixed(1)} L</p>
-            <p style="margin:4px 0;font-size:12px;"><strong>Amount:</strong> R${Number(fuel.amount).toFixed(2)}</p>
+            <p style="margin:4px 0;font-size:var(--text-xs);"><strong>Litres:</strong> ${Number(fuel.litres).toFixed(1)} L</p>
+            <p style="margin:4px 0;font-size:var(--text-xs);"><strong>Amount:</strong> R${Number(fuel.amount).toFixed(2)}</p>
           </div>`;
         this.infoWindow.setContent(content);
         this.infoWindow.open(this.map, marker);
@@ -25317,9 +25317,9 @@ export class TodayHistoryDialog implements AfterViewInit, OnDestroy {
         <div style="padding:12px;min-width:200px;">
           <h3 style="margin:0 0 6px;font-size:15px;color:#e53935;">\u25CF Live position</h3>
           <p style="margin:4px 0;font-size:13px;"><strong>${this.liveStatus.address || 'On the move'}</strong></p>
-          <p style="margin:4px 0;font-size:12px;"><strong>Speed:</strong> ${Number(this.liveStatus.speed).toFixed(0)} km/h</p>
-          ${this.liveStatus.driverName ? `<p style="margin:4px 0;font-size:12px;"><strong>Driver:</strong> ${this.liveStatus.driverName}</p>` : ''}
-          ${this.liveStatus.lastUpdate ? `<p style="margin:4px 0;font-size:12px;color:var(--color-text-2);"><strong>Updated:</strong> ${this.formatTime(this.liveStatus.lastUpdate)}</p>` : ''}
+          <p style="margin:4px 0;font-size:var(--text-xs);"><strong>Speed:</strong> ${Number(this.liveStatus.speed).toFixed(0)} km/h</p>
+          ${this.liveStatus.driverName ? `<p style="margin:4px 0;font-size:var(--text-xs);"><strong>Driver:</strong> ${this.liveStatus.driverName}</p>` : ''}
+          ${this.liveStatus.lastUpdate ? `<p style="margin:4px 0;font-size:var(--text-xs);color:var(--color-text-2);"><strong>Updated:</strong> ${this.formatTime(this.liveStatus.lastUpdate)}</p>` : ''}
         </div>`;
       this.infoWindow.setContent(content);
       this.infoWindow.open(this.map, marker);
@@ -25340,7 +25340,7 @@ export class TodayHistoryDialog implements AfterViewInit, OnDestroy {
     const dur = trip.tripDuration || this.formatDuration(trip.tripDurationSeconds);
     const harsh = trip.harshBrakingEvents + trip.harshCorneringEvents + trip.harshAccelerationEvents;
     const harshHtml = harsh > 0
-      ? `<p style="margin:4px 0;font-size:12px;color:#ff8f00;"><strong>⚠ ${harsh} harsh events</strong></p>`
+      ? `<p style="margin:4px 0;font-size:var(--text-xs);color:#ff8f00;"><strong>⚠ ${harsh} harsh events</strong></p>`
       : '';
 
     const content = `
@@ -25349,11 +25349,11 @@ export class TodayHistoryDialog implements AfterViewInit, OnDestroy {
           Trip ${index + 1} — ${type === 'start' ? 'Start' : 'End'}
         </h3>
         <p style="margin:4px 0;font-size:13px;"><strong>📍 ${loc}</strong></p>
-        <p style="margin:4px 0;font-size:12px;color:var(--color-text-2);"><strong>Time:</strong> ${time}</p>
+        <p style="margin:4px 0;font-size:var(--text-xs);color:var(--color-text-2);"><strong>Time:</strong> ${time}</p>
         <hr style="border:none;border-top:1px solid var(--color-line);margin:8px 0;">
-        <p style="margin:4px 0;font-size:12px;"><strong>Distance:</strong> ${distKm} km</p>
-        <p style="margin:4px 0;font-size:12px;"><strong>Duration:</strong> ${dur}</p>
-        <p style="margin:4px 0;font-size:12px;"><strong>Max Speed:</strong> <span style="color:${trip.maxSpeed > 120 ? '#e53935' : '#333'};">${Math.round(trip.maxSpeed)} km/h</span></p>
+        <p style="margin:4px 0;font-size:var(--text-xs);"><strong>Distance:</strong> ${distKm} km</p>
+        <p style="margin:4px 0;font-size:var(--text-xs);"><strong>Duration:</strong> ${dur}</p>
+        <p style="margin:4px 0;font-size:var(--text-xs);"><strong>Max Speed:</strong> <span style="color:${trip.maxSpeed > 120 ? '#e53935' : '#333'};">${Math.round(trip.maxSpeed)} km/h</span></p>
         ${harshHtml}
       </div>
     `;
@@ -25928,15 +25928,15 @@ export class FuelHealthDialog {
     .bl__empty { text-align:center; color:var(--color-text-3); padding:24px; }
     .bl__empty mat-icon { font-size:44px; width:44px; height:44px; }
     .bl__block { border:1px solid var(--color-line); border-radius:12px; padding:12px; }
-    .bl__bt { display:flex; align-items:center; gap:6px; font-size:0.72rem; text-transform:uppercase; letter-spacing:0.5px; color:var(--color-text-3); font-weight:700; margin-bottom:8px; }
+    .bl__bt { display:flex; align-items:center; gap:6px; font-size:var(--text-xs); text-transform:uppercase; letter-spacing:0.5px; color:var(--color-text-3); font-weight:700; margin-bottom:8px; }
     .bl__bt mat-icon { font-size:var(--text-lg); width:16px; height:16px; color:var(--color-primary); }
     .bl__kv { display:flex; justify-content:space-between; font-size:0.84rem; padding:3px 0; }
     .bl__kv span { color:var(--color-text-3); }
     .bl__row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-top:1px dashed var(--color-line); }
     .bl__row:first-of-type { border-top:none; }
-    .bl__sub { font-size:0.74rem; color:var(--color-text-3); margin-top:2px; }
-    .bl__qty { text-align:right; } .bl__qty b { font-size:1.05rem; } .bl__qty span { display:block; font-size:0.66rem; color:var(--color-text-3); }
-    .bl__chip { font-size:0.68rem; font-weight:700; padding:3px 9px; border-radius:999px; background:var(--color-surface-2); color:var(--color-text-2); text-transform:capitalize; }
+    .bl__sub { font-size:var(--text-xs); color:var(--color-text-3); margin-top:2px; }
+    .bl__qty { text-align:right; } .bl__qty b { font-size:1.05rem; } .bl__qty span { display:block; font-size:var(--text-xs); color:var(--color-text-3); }
+    .bl__chip { font-size:var(--text-xs); font-weight:700; padding:3px 9px; border-radius:999px; background:var(--color-surface-2); color:var(--color-text-2); text-transform:capitalize; }
     .bl__scan { display:flex; gap:8px; align-items:center; padding:5px 0; font-size:0.82rem; }
     .bl__scan mat-icon { font-size:17px; width:17px; height:17px; color:var(--color-primary); }
     .bl__foot { display:flex; justify-content:flex-end; gap:8px; padding:14px 20px; border-top:1px solid var(--color-line); }

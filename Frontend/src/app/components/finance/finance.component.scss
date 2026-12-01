@@ -25,7 +25,8 @@
 
 .finance-container {
   padding: var(--space-5);
-  max-width: 1440px;
+  padding-inline: var(--space-6); /* same side padding as every page */
+  max-width: var(--page-max);
   margin: 0 auto;
 }
 
@@ -1002,9 +1003,14 @@
 .co-bar { display:flex; height:10px; border-radius:999px; overflow:hidden; background: var(--color-surface); }
 .co-foot { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:6px; font-size: var(--text-xs); color: var(--color-text-3);
   b { color: var(--color-text-2); } .bad { color: var(--color-danger); font-weight:700; } }
-.co-asof { margin-left:auto; display:inline-flex; align-items:center; gap:4px;
-  mat-icon { font-size:14px; width:14px; height:14px; }
-  &.stale { color: var(--color-warn); font-weight:700; } }
+.co-asof { margin-left:auto; }
+/* Each company's data date sits next to its name; out-of-date data gets an unmissable amber pill. */
+.co-age { display:inline-flex; align-items:center; gap:4px; margin-right:auto; font-size: var(--text-sm); color: var(--color-text-3); white-space: nowrap;
+  mat-icon { font-size:16px; width:16px; height:16px; }
+  &.stale { padding: 2px 8px; border-radius: 999px; background: var(--color-warn-soft); color: var(--color-warn); font-weight:700; } }
+.stale-banner { display:flex; align-items:flex-start; gap:8px; margin-bottom: var(--space-3); padding: 10px 12px; border-radius: var(--radius-md);
+  background: var(--color-warn-soft); color: var(--color-text); font-size: var(--text-sm); border: 1px solid color-mix(in srgb, var(--color-warn) 35%, transparent);
+  mat-icon { color: var(--color-warn); flex-shrink: 0; } }
 .legend { display:flex; flex-wrap:wrap; gap:6px 14px; margin-top: var(--space-3); font-size: var(--text-xs); color: var(--color-text-3);
   span { display:inline-flex; align-items:center; gap:6px; }
   i { width:10px; height:10px; border-radius:3px; display:inline-block; &.cur{background:var(--color-ok)} &.d30{background:color-mix(in srgb, var(--color-warn) 70%, var(--color-ok))} &.d90{background:color-mix(in srgb, var(--color-warn) 45%, var(--color-danger))} &.old{background:var(--color-danger)} } }

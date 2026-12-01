@@ -61,16 +61,17 @@
   <div class="paperless-panel__body">
     <!-- Invoice / item / barcode lookup -->
     <div class="pl-search">
-      <span class="material-icons pl-search__icon">qr_code_scanner</span>
-      <input type="text" class="pl-search__input" [(ngModel)]="panelSearch"
+      <label for="pl-panel-search" class="sr-only">Search Paperless by invoice number, item code or barcode</label>
+      <span class="material-icons pl-search__icon" aria-hidden="true">qr_code_scanner</span>
+      <input type="text" id="pl-panel-search" class="pl-search__input" [(ngModel)]="panelSearch"
              (keyup.enter)="runPanelSearch()"
              placeholder="Invoice number, item code or barcode…" />
       @if (paperless.searchQuery()) {
-        <button class="pl-search__clear" (click)="clearSearch()" title="Clear">
+        <button aria-label="Clear" class="pl-search__clear" (click)="clearSearch()" title="Clear">
           <span class="material-icons">close</span>
         </button>
       }
-      <button class="pl-search__go" (click)="runPanelSearch()" title="Look up">
+      <button aria-label="Look up" class="pl-search__go" (click)="runPanelSearch()" title="Look up">
         <span class="material-icons">search</span>
       </button>
     </div>
@@ -328,14 +329,14 @@
               </button>
             }
             @if (isLive(d)) {
-              <button class="pl-btn pl-btn--ghost" (click)="cancel(d)" title="Cancel workflow">
+              <button aria-label="Cancel workflow" class="pl-btn pl-btn--ghost" (click)="cancel(d)" title="Cancel workflow">
                 <span class="material-icons">block</span>
               </button>
             }
             <button class="pl-btn" (click)="openShare(d)" title="Share with colleagues">
               <span class="material-icons">share</span> Share
             </button>
-            <button class="pl-btn pl-btn--danger" (click)="remove(d)" title="Remove">
+            <button aria-label="Remove" class="pl-btn pl-btn--danger" (click)="remove(d)" title="Remove">
               <span class="material-icons">delete</span>
             </button>
           </div>
@@ -384,24 +385,24 @@
 
                     <div class="pl-recip__ops">
                       @if (d.status === 'draft') {
-                        <button class="pl-icon-mini" (click)="moveRecipient(d, r.id, -1)" title="Move up">
+                        <button aria-label="Move up" class="pl-icon-mini" (click)="moveRecipient(d, r.id, -1)" title="Move up">
                           <span class="material-icons">arrow_upward</span>
                         </button>
-                        <button class="pl-icon-mini" (click)="moveRecipient(d, r.id, 1)" title="Move down">
+                        <button aria-label="Move down" class="pl-icon-mini" (click)="moveRecipient(d, r.id, 1)" title="Move down">
                           <span class="material-icons">arrow_downward</span>
                         </button>
-                        <button class="pl-icon-mini pl-icon-mini--danger" (click)="removeRecipient(d, r.id)" title="Remove">
+                        <button aria-label="Remove" class="pl-icon-mini pl-icon-mini--danger" (click)="removeRecipient(d, r.id)" title="Remove">
                           <span class="material-icons">close</span>
                         </button>
                       } @else if (isActive(d, r)) {
-                        <button class="pl-icon-mini pl-icon-mini--ok" (click)="markActed(d, r)"
+                        <button [attr.aria-label]="r.role === 'signer' ? 'Mark signed' : r.role === 'approver' ? 'Mark approved' : 'Mark viewed'" class="pl-icon-mini pl-icon-mini--ok" (click)="markActed(d, r)"
                                 [title]="r.role === 'signer' ? 'Mark signed' : r.role === 'approver' ? 'Mark approved' : 'Mark viewed'">
                           <span class="material-icons">check</span>
                         </button>
-                        <button class="pl-icon-mini pl-icon-mini--danger" (click)="markDeclined(d, r)" title="Decline">
+                        <button aria-label="Decline" class="pl-icon-mini pl-icon-mini--danger" (click)="markDeclined(d, r)" title="Decline">
                           <span class="material-icons">block</span>
                         </button>
-                        <button class="pl-icon-mini" (click)="remind(d, r)" title="Send reminder">
+                        <button aria-label="Send reminder" class="pl-icon-mini" (click)="remind(d, r)" title="Send reminder">
                           <span class="material-icons">notifications_active</span>
                         </button>
                       }
@@ -416,15 +417,15 @@
               @if (canAddRecipients(d)) {
                 <div class="pl-add-recip">
                   <div class="pl-role-seg">
-                    <button [class.pl-role-seg--on]="(recipRole[d.id]||'signer')==='signer'"
+                    <button aria-label="Signer" [class.pl-role-seg--on]="(recipRole[d.id]||'signer')==='signer'"
                             (click)="setRole(d.id, 'signer')" title="Signer">
                       <span class="material-icons">draw</span>
                     </button>
-                    <button [class.pl-role-seg--on]="recipRole[d.id]==='approver'"
+                    <button aria-label="Approver" [class.pl-role-seg--on]="recipRole[d.id]==='approver'"
                             (click)="setRole(d.id, 'approver')" title="Approver">
                       <span class="material-icons">thumb_up</span>
                     </button>
-                    <button [class.pl-role-seg--on]="recipRole[d.id]==='viewer'"
+                    <button aria-label="Viewer" [class.pl-role-seg--on]="recipRole[d.id]==='viewer'"
                             (click)="setRole(d.id, 'viewer')" title="Viewer">
                       <span class="material-icons">visibility</span>
                     </button>
@@ -447,7 +448,7 @@
                       </div>
                     }
                   </div>
-                  <button class="pl-btn pl-btn--primary" (click)="addRecipient(d)">
+                  <button class="pl-btn pl-btn--primary" (click)="addRecipient(d)" aria-label="Add recipient">
                     <span class="material-icons">person_add</span>
                   </button>
                 </div>
@@ -472,13 +473,13 @@
                         @if (paperless.stackCount(child.id)) { · <span class="material-icons">layers</span> {{ paperless.stackCount(child.id) }} }
                       </div>
                     </div>
-                    <button class="pl-icon-mini pl-icon-mini--primary" (click)="openStackChild(child.id)" title="Open, sign, annotate or stack more">
+                    <button aria-label="Open, sign, annotate or stack more" class="pl-icon-mini pl-icon-mini--primary" (click)="openStackChild(child.id)" title="Open, sign, annotate or stack more">
                       <span class="material-icons">open_in_new</span>
                     </button>
                     <a class="pl-icon-mini" [href]="child.dataUrl" [download]="child.name" title="Download">
                       <span class="material-icons">download</span>
                     </a>
-                    <button class="pl-icon-mini pl-icon-mini--danger" (click)="removeStackChild(child.id)" title="Remove">
+                    <button aria-label="Remove" class="pl-icon-mini pl-icon-mini--danger" (click)="removeStackChild(child.id)" title="Remove">
                       <span class="material-icons">close</span>
                     </button>
                   </div>
@@ -565,10 +566,10 @@
         <button class="pl-tool" [class.pl-tool--on]="tool()==='sign'" (click)="setTool('sign')">
           <span class="material-icons">draw</span> Sign
         </button>
-        <button class="pl-tool" (click)="rotate(-90)" title="Rotate left">
+        <button aria-label="Rotate left" class="pl-tool" (click)="rotate(-90)" title="Rotate left">
           <span class="material-icons">rotate_left</span>
         </button>
-        <button class="pl-tool" (click)="rotate(90)" title="Rotate right">
+        <button aria-label="Rotate right" class="pl-tool" (click)="rotate(90)" title="Rotate right">
           <span class="material-icons">rotate_right</span>
         </button>
         @if (tool()==='annotate') {
@@ -697,7 +698,7 @@
                 <span class="pl-pin__dot"></span>
                 <div class="pl-pin__bubble">
                   <span>{{ a.text }}</span>
-                  <button class="pl-pin__del" (click)="deleteAnnotation(a.id); $event.stopPropagation()">
+                  <button aria-label="Close" class="pl-pin__del" (click)="deleteAnnotation(a.id); $event.stopPropagation()">
                     <span class="material-icons">close</span>
                   </button>
                 </div>
@@ -710,7 +711,7 @@
                 <img [src]="s.dataUrl" alt="signature" />
                 <div class="pl-sig__meta">
                   {{ s.signedBy }} · {{ s.signedAt | date:'d MMM y, HH:mm' }}
-                  <button class="pl-pin__del" (click)="deleteSignature(s.id); $event.stopPropagation()">
+                  <button aria-label="Close" class="pl-pin__del" (click)="deleteSignature(s.id); $event.stopPropagation()">
                     <span class="material-icons">close</span>
                   </button>
                 </div>
@@ -832,13 +833,13 @@
                       @if (paperless.stackCount(child.id)) { · <span class="material-icons">layers</span> {{ paperless.stackCount(child.id) }} }
                     </div>
                   </div>
-                  <button class="pl-icon-mini pl-icon-mini--primary" (click)="openStackChild(child.id)" title="Open, sign, annotate or stack more">
+                  <button aria-label="Open, sign, annotate or stack more" class="pl-icon-mini pl-icon-mini--primary" (click)="openStackChild(child.id)" title="Open, sign, annotate or stack more">
                     <span class="material-icons">open_in_new</span>
                   </button>
                   <a class="pl-icon-mini" [href]="child.dataUrl" [download]="child.name" title="Download">
                     <span class="material-icons">download</span>
                   </a>
-                  <button class="pl-icon-mini pl-icon-mini--danger" (click)="removeStackChild(child.id)" title="Remove">
+                  <button aria-label="Remove" class="pl-icon-mini pl-icon-mini--danger" (click)="removeStackChild(child.id)" title="Remove">
                     <span class="material-icons">close</span>
                   </button>
                 </div>
@@ -880,7 +881,7 @@
           @for (u of shareSelected; track u.id) {
             <span class="pl-share-chip">
               {{ u.name }}
-              <button (click)="toggleShareUser(u)"><span class="material-icons">close</span></button>
+              <button aria-label="Close" (click)="toggleShareUser(u)"><span class="material-icons">close</span></button>
             </span>
           }
         </div>
@@ -928,7 +929,7 @@
           {{ catPickerSubject() || 'Select a category to continue' }}
         </div>
       </div>
-      <button class="pl-icon-btn" (click)="cancelCategory()" title="Cancel">
+      <button aria-label="Cancel" class="pl-icon-btn" (click)="cancelCategory()" title="Cancel">
         <span class="material-icons">close</span>
       </button>
     </div>

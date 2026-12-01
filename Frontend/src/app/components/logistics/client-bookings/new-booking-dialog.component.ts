@@ -94,7 +94,7 @@ interface ShipForm {
                   <td><input type="number" min="1" [(ngModel)]="it.widthCm" class="n" /></td>
                   <td><input type="number" min="1" [(ngModel)]="it.heightCm" class="n" /></td>
                   <td><input [(ngModel)]="it.description" placeholder="What is it?" /></td>
-                  <td><button mat-icon-button (click)="s.items.splice(j, 1)" [disabled]="s.items.length === 1"><mat-icon>close</mat-icon></button></td>
+                  <td><button aria-label="Close" mat-icon-button (click)="s.items.splice(j, 1)" [disabled]="s.items.length === 1"><mat-icon>close</mat-icon></button></td>
                 </tr>
               }
             </tbody>
@@ -175,14 +175,14 @@ interface ShipForm {
     .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .row > label, .row > input, .row > select { flex: 1; min-width: 120px; }
     .grow { flex: 2 !important; }
-    label { display: grid; gap: 3px; font-size: 12px; color: var(--color-text-2, var(--color-text-2)); }
+    label { display: grid; gap: 3px; font-size: var(--text-xs); color: var(--color-text-2, var(--color-text-2)); }
     label.chk { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto !important; }
     input, select { height: 34px; border: 1px solid var(--color-border, #cfd5db); border-radius: 7px; padding: 0 8px; font: inherit; font-size: 13.5px; width: 100%; box-sizing: border-box; }
     input.n { width: 90px; }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .addr { display: grid; gap: 6px; align-content: start; }
-    .addr-h { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-2, var(--color-text-2)); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .addr-h select { width: auto; height: 28px; font-size: 12px; }
+    .addr-h { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-2, var(--color-text-2)); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .addr-h select { width: auto; height: 28px; font-size: var(--text-xs); }
     .search { position: relative; }
     .search input { padding-left: 32px; background: var(--color-surface-2, var(--color-surface-2)); }
     .search-ic { position: absolute; left: 8px; top: 7px; font-size: 20px; width: 20px; height: 20px; color: var(--color-text-2, var(--color-text-3)); }
@@ -195,13 +195,13 @@ interface ShipForm {
     .sugg small { color: var(--color-text-2, var(--color-text-2)); }
     .map { height: 220px; border-radius: 10px; overflow: hidden; background: var(--color-surface-3); position: relative; }
     .map-ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--color-text-3); font-size: 13px; gap: 4px; }
-    .route-pill { display: inline-flex; align-items: center; gap: 4px; background: #e8f0fe; color: #1a56c4; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .route-pill { display: inline-flex; align-items: center; gap: 4px; background: #e8f0fe; color: #1a56c4; border-radius: 999px; padding: 2px 10px; font-size: var(--text-xs); font-weight: 500; }
     .route-pill mat-icon { font-size: 16px; width: 16px; height: 16px; }
-    .pin { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; } .pin.ok { color: #188038; } .pin mat-icon { font-size: 16px; width: 16px; height: 16px; }
-    .pin-btn { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; background: none; border: 1px solid var(--color-border, #cfd5db); border-radius: 999px; padding: 2px 10px; cursor: pointer; color: var(--color-primary, #1a73e8); }
+    .pin { display: inline-flex; align-items: center; gap: 2px; font-size: var(--text-xs); } .pin.ok { color: #188038; } .pin mat-icon { font-size: 16px; width: 16px; height: 16px; }
+    .pin-btn { display: inline-flex; align-items: center; gap: 2px; font-size: var(--text-xs); background: none; border: 1px solid var(--color-border, #cfd5db); border-radius: 999px; padding: 2px 10px; cursor: pointer; color: var(--color-primary, #1a73e8); }
     .pin-btn mat-icon { font-size: 16px; width: 16px; height: 16px; }
-    .items { width: 100%; border-collapse: collapse; } .items th { font-size: 11px; text-align: left; color: var(--color-text-2, var(--color-text-2)); padding: 2px 4px; } .items td { padding: 2px 4px; }
-    .muted { color: var(--color-text-2, var(--color-text-2)); font-size: 12px; }
+    .items { width: 100%; border-collapse: collapse; } .items th { font-size: var(--text-xs); text-align: left; color: var(--color-text-2, var(--color-text-2)); padding: 2px 4px; } .items td { padding: 2px 4px; }
+    .muted { color: var(--color-text-2, var(--color-text-2)); font-size: var(--text-xs); }
     .errors { background: var(--color-danger-soft); color: #7a1d16; border-radius: 8px; padding: 8px 12px; font-size: 13px; } .errors ul { margin: 4px 0 0; padding-left: 18px; }
     .ok { display: flex; align-items: center; gap: 6px; background: var(--color-ok-soft); color: #137333; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
     @media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } }

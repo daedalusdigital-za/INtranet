@@ -190,7 +190,7 @@ interface LiveVehicle {
     .counter:hover { border-color:var(--color-text-2); }
     .counter.on { border-color:#60a5fa; box-shadow:0 0 0 1px #60a5fa inset; }
     .counter .c-val { font-size:1.5rem; font-weight:800; line-height:1; }
-    .counter .c-lbl { font-size:.72rem; color:var(--color-text-3); margin-top:4px; text-transform:uppercase; letter-spacing:.04em; }
+    .counter .c-lbl { font-size:var(--text-xs); color:var(--color-text-3); margin-top:4px; text-transform:uppercase; letter-spacing:.04em; }
     .counter.total .c-val { color:var(--color-line); }
     .counter.moving .c-val { color:#60a5fa; }
     .counter.alert .c-val { color:var(--color-danger); }
@@ -213,7 +213,7 @@ interface LiveVehicle {
     .veh-filter-chips { display:flex; flex-wrap:wrap; gap:6px; padding:8px 10px; border-bottom:1px solid var(--color-text); }
     .veh-filter-chips button {
       border:1px solid var(--color-text-2); background:#111a2e; color:var(--color-line-strong); border-radius:14px;
-      padding:3px 10px; font-size:.75rem; cursor:pointer; transition:.15s;
+      padding:3px 10px; font-size:var(--text-xs); cursor:pointer; transition:.15s;
     }
     .veh-filter-chips button.on { background:var(--color-primary-hover); border-color:var(--color-primary-hover); color:#fff; }
     .veh-filter-chips button.blu.on { background:var(--color-primary); border-color:var(--color-primary); }
@@ -237,8 +237,8 @@ interface LiveVehicle {
     .dot-alert { background:var(--color-danger); box-shadow:0 0 0 3px rgba(239,68,68,.25); }
     .veh-reg { font-weight:700; color:var(--color-line); font-size:.9rem; display:flex; align-items:center; gap:4px; }
     .warn-ic { color:var(--color-danger); font-size:var(--text-lg); width:16px; height:16px; }
-    .veh-meta { font-size:.76rem; color:var(--color-text-3); margin-top:2px; }
-    .veh-zone { font-size:.72rem; color:var(--color-text-3); margin-top:2px; }
+    .veh-meta { font-size:var(--text-xs); color:var(--color-text-3); margin-top:2px; }
+    .veh-zone { font-size:var(--text-xs); color:var(--color-text-3); margin-top:2px; }
     .veh-empty { padding:24px; text-align:center; color:var(--color-text-3); font-size:.85rem; }
 
     .map-holder { position:relative; border:1px solid var(--color-text); border-radius:10px; overflow:hidden; }
@@ -251,7 +251,7 @@ interface LiveVehicle {
     .map-toolbar .max-btn { margin-left:auto; }
     .map-legend {
       position:absolute; bottom:10px; left:10px; display:flex; gap:12px; flex-wrap:wrap;
-      background:rgba(15,23,42,.85); padding:6px 10px; border-radius:8px; font-size:.72rem; color:var(--color-line-strong);
+      background:rgba(15,23,42,.85); padding:6px 10px; border-radius:8px; font-size:var(--text-xs); color:var(--color-line-strong);
     }
     .map-legend i.lg { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:middle; }
     .map-legend .lg-ic { font-size:var(--text-md); width:14px; height:14px; vertical-align:middle; margin-right:3px; color:#0ea5e9; }
@@ -652,7 +652,7 @@ export class OpenMapComponent implements OnInit, AfterViewInit, OnDestroy {
             <div style="font-weight:700;font-size:.95rem;margin-bottom:4px;">${route.loadNumber}</div>
             <div style="font-size:.8rem;color:var(--color-text-2);margin-bottom:6px;">${route.customerName || ''}</div>
             <div><strong>${w.type?.toUpperCase() || 'STOP'}</strong>: ${w.label}</div>
-            <div style="font-size:.75rem;margin-top:6px;color:var(--color-text-2);">
+            <div style="font-size:var(--text-xs);margin-top:6px;color:var(--color-text-2);">
               Vehicle: ${route.vehicleReg || 'Unassigned'}<br>
               Driver: ${route.driverName || 'Unassigned'}<br>
               Status: ${route.status}</div></div>`);
@@ -730,10 +730,10 @@ export class OpenMapComponent implements OnInit, AfterViewInit, OnDestroy {
         const parts = [c.address, c.city, c.province].filter((p: string) => !!p).join(', ');
         this.customerInfo.setContent(`<div style="color:#111;min-width:200px;font-family:sans-serif">
           <div style="font-weight:700;font-size:.95rem;margin-bottom:3px;">${c.name}</div>
-          ${c.customerCode ? `<div style="font-size:.72rem;color:var(--color-text-3);margin-bottom:4px;">${c.customerCode}</div>` : ''}
+          ${c.customerCode ? `<div style="font-size:var(--text-xs);color:var(--color-text-3);margin-bottom:4px;">${c.customerCode}</div>` : ''}
           <div style="font-size:.8rem;color:var(--color-text-2);">${parts || 'No address'}</div>
-          ${c.contactPerson ? `<div style="font-size:.75rem;color:var(--color-text-2);margin-top:5px;">👤 ${c.contactPerson}</div>` : ''}
-          ${c.phone ? `<div style="font-size:.75rem;color:var(--color-text-2);">📞 ${c.phone}</div>` : ''}
+          ${c.contactPerson ? `<div style="font-size:var(--text-xs);color:var(--color-text-2);margin-top:5px;">👤 ${c.contactPerson}</div>` : ''}
+          ${c.phone ? `<div style="font-size:var(--text-xs);color:var(--color-text-2);">📞 ${c.phone}</div>` : ''}
         </div>`);
         this.customerInfo.open(this.map, marker);
       });

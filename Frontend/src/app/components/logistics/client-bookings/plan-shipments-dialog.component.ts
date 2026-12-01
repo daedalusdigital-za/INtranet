@@ -30,7 +30,7 @@ interface LoadRow {
           <option value="">Open loads</option>
           <option value="Draft">Draft</option><option value="Available">Available</option><option value="Pending">Pending</option><option value="Assigned">Assigned</option>
         </select>
-        <button mat-stroked-button (click)="load()"><mat-icon>refresh</mat-icon></button>
+        <button aria-label="Refresh" mat-stroked-button (click)="load()"><mat-icon>refresh</mat-icon></button>
       </div>
       @if (loading()) { <p class="muted">Loading loads…</p> }
       @else if (visible().length === 0) { <p class="muted">No open loads. Create a load in Loads first, then plan onto it.</p> }
@@ -54,13 +54,13 @@ interface LoadRow {
   `,
   styles: [`
     mat-dialog-content { display: grid; gap: 10px; }
-    .muted { color: var(--color-text-2, var(--color-text-2)); font-size: 12.5px; margin: 0; }
+    .muted { color: var(--color-text-2, var(--color-text-2)); font-size: var(--text-xs); margin: 0; }
     .row { display: flex; gap: 8px; } .row input { flex: 1; } .row input, .row select { height: 36px; border: 1px solid var(--color-border, #cfd5db); border-radius: 8px; padding: 0 10px; font: inherit; }
     .loads { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 50vh; overflow: auto; }
     .loads li { border: 1px solid var(--color-border, var(--color-line)); border-radius: 10px; padding: 8px 12px; cursor: pointer; display: grid; gap: 2px; }
     .loads li.sel { border-color: var(--color-primary, #033142); background: var(--color-primary-soft, #eaf3f8); }
     .l1 { display: flex; align-items: center; gap: 8px; } .spacer { flex: 1; }
-    .chip { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--color-surface-2, #eef1f4); }
+    .chip { font-size: var(--text-xs); padding: 1px 8px; border-radius: 999px; background: var(--color-surface-2, #eef1f4); }
     .err { background: var(--color-danger-soft); color: #7a1d16; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
   `]
 })

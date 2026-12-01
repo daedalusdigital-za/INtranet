@@ -363,7 +363,7 @@ interface Person { name: string; department: string; when: string; photo?: strin
   `,
   styles: [`
     :host { display: block; }
-    .home { max-width: 1240px; margin: 0 auto; padding: var(--space-5) var(--space-5) var(--space-8); display: grid; gap: var(--space-4); }
+    .home { max-width: var(--page-max); margin: 0 auto; padding: var(--space-5) var(--space-5) var(--space-8); display: grid; gap: var(--space-4); }
 
     /* Greeting banner: gradient by time of day (brand colours, white text in both themes). */
     .hello { position: relative; overflow: hidden; isolation: isolate; display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap;
@@ -417,6 +417,9 @@ interface Person { name: string; department: string; when: string; photo?: strin
     .grid .panel::before { left: calc(var(--space-4) / -2 - 2px); }
     .grid .panel::after { right: calc(var(--space-4) / -2 - 2px); }
     .grid .panel.drop-before::before, .grid .panel.drop-after::after { opacity: 1; }
+    /* The markers sit in the gap outside each card; only draw them while a drop is aimed there,
+       or the last column's marker pokes 10px past the screen and adds a sideways scrollbar. */
+    .grid .panel:not(.drop-before)::before, .grid .panel:not(.drop-after)::after { content: none; }
     .end-zone { position: relative; min-height: 64px; border: 2px dashed var(--color-line-strong); border-radius: var(--radius-md); display: grid; place-items: center; font-size: var(--text-sm); font-weight: 700; color: var(--color-text-3); }
     .end-zone.drop-before { border-color: var(--color-primary); color: var(--color-primary); background: var(--color-primary-soft); }
     .ghost { position: fixed; z-index: 1000; pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-primary); box-shadow: 0 12px 32px rgba(0,0,0,.25); font-size: var(--text-md); font-weight: 750; color: var(--color-text); transform: translate(-12px, -50%) rotate(-1deg); }
@@ -424,7 +427,7 @@ interface Person { name: string; department: string; when: string; photo?: strin
     .grip { color: var(--color-text-3); font-size: 18px; width: 18px; height: 18px; }
     .panel-tools { display: flex; align-items: center; gap: 4px; }
     .tool-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--color-line); }
-    .sz { min-width: 28px; height: 24px; padding: 0 6px; border: 1px solid var(--color-line); border-radius: 6px; background: var(--color-surface); font: 700 10px var(--font-body); color: var(--color-text-2); cursor: pointer; }
+    .sz { min-width: 28px; height: 24px; padding: 0 6px; border: 1px solid var(--color-line); border-radius: 6px; background: var(--color-surface); font: 700 var(--text-xs) var(--font-body); color: var(--color-text-2); cursor: pointer; }
     .sz.on { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-primary); }
     .rm { width: 28px; height: 28px; padding: 0; margin-left: 4px; color: var(--color-text-3); }
     .rm mat-icon { font-size: 18px; width: 18px; height: 18px; }

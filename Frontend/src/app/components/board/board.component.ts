@@ -382,7 +382,7 @@ import { AvatarComponent } from '../../ui/avatar/avatar.component';
   `,
   styles: [`
     .board-container {
-      padding: 80px;
+      padding: var(--space-5) var(--space-6) var(--space-8);
       min-height: calc(100vh - 64px);
       background: var(--color-canvas);
     }

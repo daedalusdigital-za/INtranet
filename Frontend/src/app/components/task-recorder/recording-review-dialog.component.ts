@@ -76,7 +76,7 @@ export interface RecordingReviewData { draft?: SaveRecording; task?: RecordedTas
   styles: [`
     .rr { min-width: min(640px, 86vw); }
     .full { width: 100%; }
-    .rr-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; span { font-size: 12.5px; color: var(--color-text-3); } }
+    .rr-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; span { font-size: var(--text-xs); color: var(--color-text-3); } }
     .rr-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; counter-reset: s; }
     .rr-steps li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 6px 8px 10px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-surface); }
     .rr-steps li[data-k="navigate"] { background: var(--color-surface-2); }
@@ -84,9 +84,9 @@ export interface RecordingReviewData { draft?: SaveRecording; task?: RecordedTas
     .m { flex: 1; min-width: 0; display: grid; gap: 4px; }
     .lbl { width: 100%; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 13.5px; background: transparent; color: var(--color-text); }
     .lbl:hover, .lbl:focus { border-color: var(--color-line); outline: none; background: var(--color-surface); }
-    .v { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 12.5px; color: var(--color-text-2); padding-left: 6px; }
+    .v { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: var(--text-xs); color: var(--color-text-2); padding-left: 6px; }
     .val { overflow-wrap: anywhere; }
-    .ask { flex: 1; min-width: 180px; border: 1px solid var(--color-line); border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 12.5px; background: var(--color-surface); color: var(--color-text); }
+    .ask { flex: 1; min-width: 180px; border: 1px solid var(--color-line); border-radius: 6px; padding: 4px 8px; font: inherit; font-size: var(--text-xs); background: var(--color-surface); color: var(--color-text); }
     .lock { display: inline-flex; align-items: center; gap: 4px; color: var(--color-text-3); mat-icon { font-size: 15px; width: 15px; height: 15px; } }
     .note { color: var(--color-text-3); padding-left: 6px; }
     mat-dialog-actions button { display: inline-flex; align-items: center; gap: 6px; }

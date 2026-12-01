@@ -29,7 +29,7 @@ export interface RequisitionPreviewData { req: any; }
       <div class="pv__title"><b>Requisition {{ data.req.rfNumber ? 'RF ' + data.req.rfNumber : '' }}</b><small>{{ data.req.paidTo }} · {{ data.req.financeStatus || 'Requested' }}@if (saved().length) { · {{ saved().length }} signature{{ saved().length === 1 ? '' : 's' }} }</small></div>
       <button mat-stroked-button type="button" (click)="print()"><mat-icon>picture_as_pdf</mat-icon> Print / Save as PDF</button>
       <button mat-flat-button color="primary" type="button" (click)="toggleSign()" [class.on]="signing()"><mat-icon>draw</mat-icon> {{ signing() ? 'Close signing' : 'Sign & submit' }}</button>
-      <button mat-icon-button type="button" (click)="openTab()" matTooltip="Open in new tab"><mat-icon>open_in_new</mat-icon></button>
+      <button aria-label="Open in new tab" mat-icon-button type="button" (click)="openTab()" matTooltip="Open in new tab"><mat-icon>open_in_new</mat-icon></button>
       <button mat-icon-button type="button" mat-dialog-close aria-label="Close"><mat-icon>close</mat-icon></button>
     </header>
 
@@ -48,7 +48,7 @@ export interface RequisitionPreviewData { req: any; }
           <canvas #pad width="520" height="180"
             (pointerdown)="penDown($event)" (pointermove)="penMove($event)" (pointerup)="penUp($event)" (pointerleave)="penUp($event)" (pointercancel)="penUp($event)"></canvas>
           @if (!hasInk()) { <span class="sg__hint">Sign here with mouse, finger or stylus</span> }
-          <button mat-icon-button class="sg__clear" type="button" (click)="clearPad()" matTooltip="Clear" [disabled]="!hasInk()"><mat-icon>backspace</mat-icon></button>
+          <button aria-label="Clear" mat-icon-button class="sg__clear" type="button" (click)="clearPad()" matTooltip="Clear" [disabled]="!hasInk()"><mat-icon>backspace</mat-icon></button>
         </div>
 
         <div class="sg__step"><span class="n">2</span> Where does it go?</div>

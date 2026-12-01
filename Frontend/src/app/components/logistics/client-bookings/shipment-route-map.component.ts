@@ -25,7 +25,7 @@ export interface RoutePoint { latitude?: number | null; longitude?: number | nul
     .wrap { position: relative; border-radius: 10px; overflow: hidden; background: var(--color-surface-3); }
     .map { position: absolute; inset: 0; }
     .ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--color-text-3); font-size: 13px; pointer-events: none; }
-    .pill { position: absolute; left: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 4px; background: var(--color-surface); color: #1a56c4; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+    .pill { position: absolute; left: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 4px; background: var(--color-surface); color: #1a56c4; border-radius: 999px; padding: 3px 10px; font-size: var(--text-xs); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
     .pill mat-icon { font-size: 16px; width: 16px; height: 16px; }
     .open { position: absolute; right: 10px; top: 10px; background: var(--color-surface); border-radius: 6px; width: 28px; height: 28px; display: grid; place-items: center; color: var(--color-text); box-shadow: 0 1px 4px rgba(0,0,0,.2); }
     .open mat-icon { font-size: 18px; width: 18px; height: 18px; }

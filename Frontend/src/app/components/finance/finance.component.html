@@ -121,17 +121,27 @@
       @if (ov.debtors.byCompany.length === 0) {
         <div class="ov-empty"><mat-icon>upload_file</mat-icon><p>Upload each company's Sage aging on the Aging tab and the balances will show here.</p></div>
       } @else {
+        @if (staleCompanies) {
+          <div class="stale-banner" role="status">
+            <mat-icon>warning</mat-icon>
+            <span><b>{{ staleCompanies }} of {{ ov.debtors.byCompany.length }} {{ ov.debtors.byCompany.length === 1 ? 'company is' : 'companies are' }} out of date.</b>
+              These balances come from the last Sage aging upload — upload a fresh export on the Aging tab.</span>
+          </div>
+        }
         <ul class="co-list">
           @for (c of ov.debtors.byCompany; track c.company) {
             <li class="co" (click)="goTab('aging')">
               <div class="co-top">
                 <span class="co-name"><img class="co-logo" [src]="companyLogo(c.company)" alt="" width="22" height="22">{{ c.company }}</span>
+                <span class="co-age" [class.stale]="c.stale">
+                  @if (c.stale) { <mat-icon>update</mat-icon>Out of date · }as at {{ c.asOfDate | date:'d MMM' }} ({{ daysOld(c.asOfDate) }}d old)
+                </span>
                 <span class="co-total">{{ c.total | currency:'ZAR':'R':'1.0-0' }}</span>
               </div>
               <div class="co-bar">@for (g of agingSegs(c); track g.cls) {<span [class]="'seg ' + g.cls" [style.width.%]="g.pct" [matTooltip]="g.label + ' · ' + (g.pct | number:'1.0-0') + '%'"></span>}</div>
               <div class="co-foot">
                 <span>{{ barPct(c.overdue, c.total) | number:'1.0-0' }}% overdue · {{ c.d120 | currency:'ZAR':'R':'1.0-0' }} at 120+</span>
-                <span class="co-asof" [class.stale]="c.stale" [matTooltip]="c.stale ? 'This aging is more than 2 weeks old — upload a fresh export' : ''">{{ c.customerCount }} customers · as at {{ c.asOfDate | date:'d MMM' }}@if (c.stale) { <mat-icon>update</mat-icon> }</span>
+                <span class="co-asof">{{ c.customerCount }} customers</span>
               </div>
             </li>
           }
@@ -627,7 +637,7 @@
 
       <div class="filter-actions">
         @if (selectedDepartment || searchTerm || selectedStatus || invoiceCompany) {
-          <button class="filter-clear-btn" (click)="clearInvoiceFilters()" matTooltip="Clear filters"><mat-icon>filter_alt_off</mat-icon></button>
+          <button aria-label="Clear filters" class="filter-clear-btn" (click)="clearInvoiceFilters()" matTooltip="Clear filters"><mat-icon>filter_alt_off</mat-icon></button>
         }
         <button class="filter-apply-btn" [matMenuTriggerFor]="exportMenu" [disabled]="exporting">
           <mat-icon>{{ exporting ? 'hourglass_top' : 'download' }}</mat-icon>

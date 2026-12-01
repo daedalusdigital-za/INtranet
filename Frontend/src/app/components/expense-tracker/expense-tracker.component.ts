@@ -224,7 +224,7 @@ const MONTHS = ['January','February','March','April','May','June',
   `,
   styles: [`
     :host { display: block; min-height: 100vh; background: var(--color-surface-2); }
-    .et-container { max-width: 1500px; margin: 0 auto; padding: 20px 16px 48px; }
+    .et-container { max-width: var(--page-max); margin: 0 auto; padding: 20px 16px 48px; }
 
     /* Header */
     .et-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }

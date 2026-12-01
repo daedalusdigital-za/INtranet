@@ -396,7 +396,7 @@ const STATUS_TONES: Record<string, ChipTone> = {
       background: var(--color-canvas);
       overflow-x: hidden;
     }
-    .books-container { max-width: 1400px; margin: 0 auto; padding: 24px 20px 48px; }
+    .books-container { max-width: var(--page-max); margin: 0 auto; padding: 24px 20px 48px; }
 
     /* Header */
     .books-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 16px; }

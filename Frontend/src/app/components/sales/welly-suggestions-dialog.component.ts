@@ -89,7 +89,7 @@ export type { WellyLane, WellyLaneItem, WellyTransferLane, WellyTransferItem };
             <mat-button-toggle [value]="45">45d</mat-button-toggle>
             <mat-button-toggle [value]="90">90d</mat-button-toggle>
           </mat-button-toggle-group>
-          <button mat-icon-button (click)="run()" matTooltip="Re-run analysis"><mat-icon>refresh</mat-icon></button>
+          <button aria-label="Re-run analysis" mat-icon-button (click)="run()" matTooltip="Re-run analysis"><mat-icon>refresh</mat-icon></button>
         }
         <button mat-icon-button (click)="closeDialog()" aria-label="Close"><mat-icon>close</mat-icon></button>
       </h2>
@@ -498,19 +498,19 @@ export type { WellyLane, WellyLaneItem, WellyTransferLane, WellyTransferItem };
     .welly-dlg { display: flex; flex-direction: column; max-height: 90vh; }
     h2[mat-dialog-title] { display: flex; align-items: center; gap: 12px; margin: 0; padding: 14px 16px 10px 20px; flex-wrap: wrap; }
     .title-text { display: flex; flex-direction: column; line-height: 1.15; font-size: 1.15rem; flex: 0 1 auto; }
-    .title-text small { font-size: .78rem; font-weight: 400; color: #6b7280; }
+    .title-text small { font-size: var(--text-xs); font-weight: 400; color: #6b7280; }
     .spacer { flex: 1; }
     .welly-avatar { flex: 0 0 44px; width: 44px; height: 44px; aspect-ratio: 1 / 1; border-radius: 50%; background: #faf5ff; display: grid; place-items: center; overflow: hidden; box-shadow: 0 4px 14px rgba(99,102,241,.25); }
     .welly-avatar img { width: 40px; height: 40px; object-fit: contain; display: block; }
     .welly-avatar.thinking { animation: glow 1.6s ease-in-out infinite; }
     .company-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-    .cb-label { display: inline-flex; align-items: center; gap: 4px; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; }
+    .cb-label { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .04em; color: #6b7280; }
     .cb-label mat-icon { font-size: 16px; width: 16px; height: 16px; }
     .company-filter { display: inline-flex; gap: 4px; background: #f3f4f6; border-radius: 999px; padding: 3px; }
     .co-chip { border: 0; background: transparent; border-radius: 999px; padding: 6px 14px; font-size: .84rem; font-weight: 600; color: #4b5563; cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 6px; }
     .co-chip:hover { background: #e5e7eb; }
     .co-chip.on { background: #fff; color: #5b21b6; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
-    .co-count { background: #e5e7eb; color: #374151; border-radius: 999px; padding: 0 6px; font-size: .7rem; line-height: 16px; }
+    .co-count { background: #e5e7eb; color: #374151; border-radius: 999px; padding: 0 6px; font-size: var(--text-xs); line-height: 16px; }
     .co-chip.on .co-count { background: #ede9fe; color: #5b21b6; }
     .clear-co { font-size: .8rem; }
     .clear-co mat-icon { font-size: 16px; width: 16px; height: 16px; }
@@ -536,7 +536,7 @@ export type { WellyLane, WellyLaneItem, WellyTransferLane, WellyTransferItem };
     .think-ico mat-icon { font-size: 20px; width: 20px; height: 20px; }
     .think-row.done .think-ico mat-icon { color: #16a34a; }
     .think-text { display: flex; flex-direction: column; font-size: .92rem; }
-    .think-text small { color: #6b7280; font-size: .78rem; margin-top: 2px; }
+    .think-text small { color: #6b7280; font-size: var(--text-xs); margin-top: 2px; }
     .dots { display: inline-flex; gap: 3px; }
     .dots i { width: 6px; height: 6px; border-radius: 50%; background: #7c3aed; animation: bounce 1s infinite; }
     .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
@@ -556,9 +556,9 @@ export type { WellyLane, WellyLaneItem, WellyTransferLane, WellyTransferItem };
 
     .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 12px; }
     .kpi { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; background: #fff; }
-    .kpi .k { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; }
+    .kpi .k { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .04em; color: #6b7280; }
     .kpi b { font-size: 1.35rem; line-height: 1.2; }
-    .kpi small { color: #6b7280; font-size: .75rem; }
+    .kpi small { color: #6b7280; font-size: var(--text-xs); }
     .kpi.ok { border-color: #bbf7d0; background: #f0fdf4; } .kpi.ok b { color: #15803d; }
     .kpi.warn { border-color: #fde68a; background: #fffbeb; } .kpi.warn b { color: #b45309; }
     .kpi.move { border-color: #ddd6fe; background: #f5f3ff; } .kpi.move b { color: #6d28d9; }
@@ -570,17 +570,17 @@ export type { WellyLane, WellyLaneItem, WellyTransferLane, WellyTransferItem };
     .co-pill { font-weight: 700; padding: 2px 10px; border-radius: 6px; background: #f3f4f6; color: #374151; }
     .co-pill.to { background: #ccfbf1; color: #0f766e; }
     .xfer-lane .lane-route mat-icon { color: #0f766e; }
-    .same-pill { display: inline-flex; align-items: center; gap: 4px; font-size: .76rem; padding: 2px 8px; border-radius: 999px; background: #ccfbf1; color: #0f766e; white-space: nowrap; }
+    .same-pill { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); padding: 2px 8px; border-radius: 999px; background: #ccfbf1; color: #0f766e; white-space: nowrap; }
     .same-pill mat-icon { font-size: 14px; width: 14px; height: 14px; }
-    .alias { color: #6b7280; font-size: .75rem; }
-    .muted-sm { color: #9ca3af; font-size: .72rem; }
+    .alias { color: #6b7280; font-size: var(--text-xs); }
+    .muted-sm { color: #9ca3af; font-size: var(--text-xs); }
     .chip.cross { background: #fef3c7; color: #92400e; }
     .empty-face { width: 84px; height: 84px; object-fit: contain; }
     .line-table th small { font-weight: 400; text-transform: none; color: #9ca3af; }
 
     /* ---- flow diagram ---- */
     .flow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; background: #fafafa; border: 1px dashed #d1d5db; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
-    .f-node { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; min-width: 150px; max-width: 190px; font-size: .78rem; color: #4b5563; }
+    .f-node { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; min-width: 150px; max-width: 190px; font-size: var(--text-xs); color: #4b5563; }
     .f-node mat-icon { color: #6b7280; }
     .f-node b { font-size: 1rem; color: #111827; }
     .f-node.src { border-color: #c4b5fd; background: #faf5ff; } .f-node.src mat-icon { color: #7c3aed; }
@@ -592,11 +592,11 @@ export type { WellyLane, WellyLaneItem, WellyTransferLane, WellyTransferItem };
     .f-arrow { color: #9ca3af; display: grid; place-items: center; }
     .f-split { display: flex; flex-direction: column; gap: 8px; }
     .f-chain { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-    .f-down { display: flex; flex-direction: column; align-items: center; color: #9ca3af; font-size: .7rem; line-height: 1; }
+    .f-down { display: flex; flex-direction: column; align-items: center; color: #9ca3af; font-size: var(--text-xs); line-height: 1; }
     .f-down mat-icon { font-size: 18px; width: 18px; height: 18px; }
 
     .welly-tabs ::ng-deep .mat-mdc-tab .mdc-tab__text-label { display: inline-flex; align-items: center; }
-    .tab-badge { background: #ede9fe; color: #5b21b6; border-radius: 999px; padding: 0 7px; font-size: .72rem; font-weight: 600; margin-left: 6px; line-height: 18px; }
+    .tab-badge { background: #ede9fe; color: #5b21b6; border-radius: 999px; padding: 0 7px; font-size: var(--text-xs); font-weight: 600; margin-left: 6px; line-height: 18px; }
     .tab-body { padding: 14px 2px 4px; }
 
     /* ---- warehouses ---- */
@@ -607,10 +607,10 @@ export type { WellyLane, WellyLaneItem, WellyTransferLane, WellyTransferItem };
     .wh-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
     .wh-code { font-weight: 700; font-size: 1.05rem; color: #4c1d95; }
     .wh-name { font-size: .8rem; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .wh-stats { display: flex; gap: 8px; font-size: .78rem; margin-bottom: 8px; }
+    .wh-stats { display: flex; gap: 8px; font-size: var(--text-xs); margin-bottom: 8px; }
     .st { padding: 2px 8px; border-radius: 999px; }
     .st.ok { background: #dcfce7; color: #166534; } .st.warn { background: #fef3c7; color: #92400e; } .st.bad { background: #fee2e2; color: #991b1b; }
-    .wh-foot { display: flex; justify-content: space-between; font-size: .76rem; color: #4b5563; }
+    .wh-foot { display: flex; justify-content: space-between; font-size: var(--text-xs); color: #4b5563; }
     .wh-foot span { display: inline-flex; align-items: center; gap: 4px; }
     .wh-foot mat-icon { font-size: 15px; width: 15px; height: 15px; }
     .wh-foot .none { color: #b91c1c; }
@@ -618,10 +618,10 @@ export type { WellyLane, WellyLaneItem, WellyTransferLane, WellyTransferItem };
     .wh-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
     .wh-detail-head h3 { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 1rem; }
     .wh-detail-head h3 small { color: #6b7280; font-weight: 400; font-size: .8rem; }
-    .small-toggle { height: 30px; font-size: .78rem; }
+    .small-toggle { height: 30px; font-size: var(--text-xs); }
     .small-toggle ::ng-deep .mat-button-toggle-label-content { line-height: 28px; padding: 0 10px; }
     .truck-strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
-    .truck { display: inline-flex; align-items: center; gap: 4px; font-size: .75rem; padding: 2px 8px; border-radius: 6px; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+    .truck { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); padding: 2px 8px; border-radius: 6px; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
     .truck mat-icon { font-size: 14px; width: 14px; height: 14px; }
     .truck.busy { background: #f3f4f6; color: #6b7280; border-color: #e5e7eb; text-decoration: line-through; }
 
@@ -630,27 +630,27 @@ export type { WellyLane, WellyLaneItem, WellyTransferLane, WellyTransferItem };
     mat-panel-title { display: flex; align-items: center; gap: 10px; overflow: hidden; flex: 3 1 0; min-width: 0; }
     mat-panel-description { justify-content: flex-end; align-items: center; gap: 12px; flex: 1 0 auto; }
     .inv-no { font-family: ui-monospace, monospace; font-weight: 600; white-space: nowrap; }
-    .company { font-size: .75rem; color: #6d28d9; background: #ede9fe; padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+    .company { font-size: var(--text-xs); color: #6d28d9; background: #ede9fe; padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
     .cust { color: #374151; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; min-width: 0; }
     .lines { font-size: .8rem; color: #6b7280; }
     .val { font-weight: 600; color: #111827; }
     .unlock { color: #7c3aed; font-size: 20px; width: 20px; height: 20px; }
-    .pri { font-size: .68rem; font-weight: 700; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; letter-spacing: .03em; }
+    .pri { font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; letter-spacing: .03em; }
     .pri-low { background: #f3f4f6; color: #4b5563; } .pri-normal { background: #dbeafe; color: #1e40af; } .pri-high { background: #fef3c7; color: #92400e; }
     .pri-urgent { background: #ffedd5; color: #9a3412; } .pri-critical { background: #fee2e2; color: #991b1b; }
 
     .line-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
-    .line-table th { text-align: left; font-size: .72rem; text-transform: uppercase; color: #6b7280; padding: 6px 8px; border-bottom: 1px solid #e5e7eb; }
+    .line-table th { text-align: left; font-size: var(--text-xs); text-transform: uppercase; color: #6b7280; padding: 6px 8px; border-bottom: 1px solid #e5e7eb; }
     .line-table td { padding: 6px 8px; border-bottom: 1px solid #f3f4f6; vertical-align: top; }
     .line-table .num { text-align: right; white-space: nowrap; }
     .line-table tr.short td { background: #fff7ed; }
     .line-table .low { color: #b45309; }
     .mono { font-family: ui-monospace, monospace; }
     .ok { color: #16a34a; }
-    .tag { font-size: .7rem; padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+    .tag { font-size: var(--text-xs); padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
     .tag.move { background: #ede9fe; color: #5b21b6; } .tag.xfer { background: #ccfbf1; color: #0f766e; } .tag.unknown { background: #f3f4f6; color: #6b7280; } .tag.none { background: #fee2e2; color: #991b1b; }
     .unlock.xfer { color: #0f766e; }
-    .inv-meta { display: flex; gap: 16px; flex-wrap: wrap; font-size: .78rem; color: #6b7280; margin-top: 10px; }
+    .inv-meta { display: flex; gap: 16px; flex-wrap: wrap; font-size: var(--text-xs); color: #6b7280; margin-top: 10px; }
     .inv-meta span { display: inline-flex; align-items: center; gap: 4px; }
     .inv-meta mat-icon { font-size: 15px; width: 15px; height: 15px; }
 
@@ -660,14 +660,14 @@ export type { WellyLane, WellyLaneItem, WellyTransferLane, WellyTransferItem };
     .lane-actions mat-icon { color: #7c3aed; flex-shrink: 0; }
     .lane-actions span { flex: 1; }
     .line-table td.act { text-align: right; white-space: nowrap; }
-    .rec-btn { height: 30px; line-height: 30px; font-size: .78rem; padding: 0 10px; }
+    .rec-btn { height: 30px; line-height: 30px; font-size: var(--text-xs); padding: 0 10px; }
     .rec-btn mat-icon { font-size: 16px; width: 16px; height: 16px; margin-right: 4px; }
     .lane-route { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; }
     .lane-route mat-icon { font-size: 18px; width: 18px; height: 18px; color: #6b7280; }
     .wh-pill { font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #f3f4f6; color: #374151; }
     .wh-pill.to { background: #ede9fe; color: #5b21b6; }
     .lane-title { font-size: .9rem; }
-    .unlock-pill, .help-pill, .truck-pill { display: inline-flex; align-items: center; gap: 4px; font-size: .76rem; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+    .unlock-pill, .help-pill, .truck-pill { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
     .unlock-pill { background: #dcfce7; color: #166534; } .unlock-pill.zero { background: #f3f4f6; color: #6b7280; }
     .help-pill { background: #fef3c7; color: #92400e; }
     .truck-pill { background: #eff6ff; color: #1e40af; } .truck-pill.none { background: #fee2e2; color: #991b1b; }
@@ -676,7 +676,7 @@ export type { WellyLane, WellyLaneItem, WellyTransferLane, WellyTransferItem };
     .lane-col h4 { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; font-size: .88rem; color: #374151; }
     .lane-col h4 mat-icon { font-size: 18px; width: 18px; height: 18px; color: #7c3aed; }
     .inv-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-    .chip { font-size: .7rem; font-family: ui-monospace, monospace; background: #f3f4f6; padding: 1px 6px; border-radius: 4px; }
+    .chip { font-size: var(--text-xs); font-family: ui-monospace, monospace; background: #f3f4f6; padding: 1px 6px; border-radius: 4px; }
     .chip.more { background: #ede9fe; color: #5b21b6; }
     .unlock-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
     .unlock-list li { display: flex; align-items: center; gap: 8px; font-size: .85rem; padding: 6px 8px; border-radius: 8px; background: #f9fafb; }
@@ -691,7 +691,7 @@ export type { WellyLane, WellyLaneItem, WellyTransferLane, WellyTransferItem };
     .muted.empty { padding: 20px; justify-content: center; }
     .how h4 { margin: 8px 0 6px; }
     .steps li { margin-bottom: 8px; font-size: .88rem; }
-    .steps .ms { color: #9ca3af; font-size: .75rem; margin-left: 6px; }
+    .steps .ms { color: #9ca3af; font-size: var(--text-xs); margin-left: 6px; }
     .assume li { font-size: .86rem; color: #374151; margin-bottom: 4px; }
 
     @media (max-width: 900px) {

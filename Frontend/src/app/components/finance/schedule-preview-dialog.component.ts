@@ -18,8 +18,8 @@ export interface SchedulePreviewData { schedule: GeneratedSchedule; logo: string
     <header class="sp__bar">
       <mat-icon>event_repeat</mat-icon><b>Payment schedule · {{ d.schedule.head.batchNumber }}</b>
       <span class="sp__spacer"></span>
-      <button mat-icon-button (click)="print()" matTooltip="Print"><mat-icon>print</mat-icon></button>
-      <button mat-icon-button (click)="d.onDownload()" matTooltip="Download Excel"><mat-icon>download</mat-icon></button>
+      <button aria-label="Print" mat-icon-button (click)="print()" matTooltip="Print"><mat-icon>print</mat-icon></button>
+      <button aria-label="Download Excel" mat-icon-button (click)="d.onDownload()" matTooltip="Download Excel"><mat-icon>download</mat-icon></button>
       <button mat-icon-button mat-dialog-close aria-label="Close"><mat-icon>close</mat-icon></button>
     </header>
     <div class="sp__page" id="schedule-print">
@@ -66,17 +66,17 @@ export interface SchedulePreviewData { schedule: GeneratedSchedule; logo: string
     .doc { background: #fff; color: #111; max-width: 960px; margin: 0 auto; padding: 36px 40px; box-shadow: 0 2px 12px rgba(0,0,0,.12); font-size: 13px; }
     .doc__head { display: flex; align-items: flex-start; gap: 20px; padding-bottom: 16px; border-bottom: 2px solid #111; margin-bottom: 18px;
       img { max-height: 56px; max-width: 160px; object-fit: contain; }
-      .doc__co { flex: 1; h1 { margin: 0; font-size: 20px; } p { margin: 2px 0 0; color: #555; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; } }
-      dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; font-size: 12px; dt { color: #666; } dd { margin: 0; font-weight: 600; } } }
+      .doc__co { flex: 1; h1 { margin: 0; font-size: 20px; } p { margin: 2px 0 0; color: #555; text-transform: uppercase; letter-spacing: .08em; font-size: var(--text-xs); } }
+      dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; font-size: var(--text-xs); dt { color: #666; } dd { margin: 0; font-weight: 600; } } }
     table { width: 100%; border-collapse: collapse;
-      th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: #555; padding: 8px 8px; border-bottom: 1px solid #999; }
+      th { text-align: left; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .05em; color: #555; padding: 8px 8px; border-bottom: 1px solid #999; }
       td { padding: 8px; border-bottom: 1px solid #e3e3e3; vertical-align: top; small { color: #666; } .bank { color: #777; } }
       tr.rej td { text-decoration: line-through; color: #999; }
       tfoot td { font-weight: 700; border-top: 2px solid #111; border-bottom: 0; text-align: right; font-size: 14px; }
       .num { text-align: right; white-space: nowrap; } .muted { color: #888; } }
     .mono { font-family: var(--font-mono), ui-monospace, monospace; }
-    .doc__sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 48px; div { font-size: 11px; color: #555; text-transform: uppercase; letter-spacing: .06em; span { display: block; border-bottom: 1px solid #111; height: 36px; margin-bottom: 6px; } } }
-    .doc__gen { margin: 28px 0 0; font-size: 11px; color: #888; }
+    .doc__sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 48px; div { font-size: var(--text-xs); color: #555; text-transform: uppercase; letter-spacing: .06em; span { display: block; border-bottom: 1px solid #111; height: 36px; margin-bottom: 6px; } } }
+    .doc__gen { margin: 28px 0 0; font-size: var(--text-xs); color: #888; }
     @media print { .sp__bar { display: none; } .sp__page { padding: 0; background: #fff; } .doc { box-shadow: none; padding: 0; max-width: none; } }
   `]
 })

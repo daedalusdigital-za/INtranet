@@ -56,7 +56,7 @@ import { ShipmentService, SHIPMENT_STATUS_LABEL, ShipmentStatus } from '../../se
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--color-brand); margin-bottom: 14px; } .brand img { height: 28px; }
     .card { background: var(--color-surface); border-radius: 16px; padding: 20px 22px; box-shadow: 0 2px 14px rgba(0,0,0,.06); display: grid; gap: 16px; }
     h1 { margin: 0; font-size: 22px; letter-spacing: .02em; }
-    .muted { color: #6b7684; font-size: 12.5px; } .small { font-size: 11.5px; }
+    .muted { color: #6b7684; font-size: var(--text-xs); } .small { font-size: var(--text-xs); }
     .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .status { padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 13px; background: #eef1f4; }
     .status.ok { background: #e3f5e9; color: #1b6b3a; } .status.warn { background: #fff4de; color: #8a5a00; } .status.bad { background: var(--color-danger-soft); color: #a1261b; } .status.go { background: #e3eefc; color: #1b4f9c; }

@@ -46,16 +46,7 @@ type Tab = typeof TABS[number];
       <button mat-flat-button color="primary" (click)="go('payruns')"><mat-icon>event_available</mat-icon>Next pay-run</button>
     </app-page-header>
 
-    @if (sched) {
-      <div class="tr-kpis">
-        <button class="kpi" (click)="go('payruns')"><mat-icon>hourglass_top</mat-icon><div><span class="v">{{ sched.totals.inProgressCount ?? 0 }}</span><span class="l">in progress, not signed</span><span class="s">{{ (sched.totals.inProgress ?? 0) | currency:'ZAR':'R':'1.0-0' }}</span></div></button>
-        <button class="kpi hot" (click)="go('payruns')"><mat-icon>upload_file</mat-icon><div><span class="v">{{ sched.totals.toLoadCount }}</span><span class="l">to load on bank</span><span class="s">{{ sched.totals.toLoad | currency:'ZAR':'R':'1.0-0' }}</span></div></button>
-        <button class="kpi" (click)="go('payruns')"><mat-icon>account_balance</mat-icon><div><span class="v">{{ sched.totals.loadedCount }}</span><span class="l">loaded, to release</span><span class="s">{{ sched.totals.loaded | currency:'ZAR':'R':'1.0-0' }}</span></div></button>
-        <button class="kpi" [class.warn]="sched.totals.awaitingPopCount > 0" (click)="go('payruns')"><mat-icon>receipt_long</mat-icon><div><span class="v">{{ sched.totals.awaitingPopCount }}</span><span class="l">paid, POPs to attach</span><span class="s">{{ sched.totals.awaitingPop | currency:'ZAR':'R':'1.0-0' }}</span></div></button>
-        <button class="kpi" [class.warn]="invoicesMissingPop > 0" (click)="go('invoices')"><mat-icon>description</mat-icon><div><span class="v">{{ invoicesMissingPop }}</span><span class="l">supplier invoices without POP</span><span class="s">Books · paid</span></div></button>
-        <div class="kpi"><mat-icon>event</mat-icon><div><span class="v">{{ sched.nextPayDay | date:'EEE d MMM' }}</span><span class="l">next pay-run</span><span class="s">Mondays &amp; Wednesdays</span></div></div>
-      </div>
-    }
+    <!-- The pay-run totals live once, as the filter tiles at the top of the Pay-runs tab (they were repeated here). -->
 
     <mat-tab-group class="tr-tabs" [selectedIndex]="tabIndex" (selectedIndexChange)="onTab($event)" animationDuration="150ms">
       <mat-tab>
@@ -67,7 +58,7 @@ type Tab = typeof TABS[number];
       </mat-tab>
 
       <mat-tab>
-        <ng-template mat-tab-label><mat-icon class="tab-icon">description</mat-icon>Supplier invoices &amp; POPs</ng-template>
+        <ng-template mat-tab-label><mat-icon class="tab-icon">description</mat-icon>Supplier invoices &amp; POPs@if (invoicesMissingPop > 0) {<span class="tab-count" matTooltip="Paid supplier invoices without a proof of payment">{{ invoicesMissingPop }}</span>}</ng-template>
         <div class="tab-body">
           <p class="intro">Invoices from Books that have been paid. Attach the bank's proof of payment to each one so the department and the auditors can see it next to the invoice.</p>
           <div class="inv-filters">
@@ -81,7 +72,7 @@ type Tab = typeof TABS[number];
               <button [class.on]="invPop === 'has'" (click)="invPop = 'has'; loadInvoices()">With POP</button>
               <button [class.on]="invPop === ''" (click)="invPop = ''; loadInvoices()">All paid</button>
             </div>
-            <button mat-stroked-button (click)="loadInvoices()"><mat-icon>refresh</mat-icon></button>
+            <button aria-label="Refresh" mat-stroked-button (click)="loadInvoices()"><mat-icon>refresh</mat-icon></button>
           </div>
 
           @if (invLoading) { <div class="loading"><mat-spinner diameter="28"></mat-spinner>Loading invoices…</div> }
@@ -105,8 +96,8 @@ type Tab = typeof TABS[number];
                       } @else { <span class="miss"><mat-icon>warning</mat-icon>Not attached</span> }
                     </td>
                     <td class="acts">
-                      @if (i.fileName) { <button mat-icon-button matTooltip="View invoice" (click)="viewInvoice(i)"><mat-icon>picture_as_pdf</mat-icon></button> }
-                      @if (i.hasPop) { <button mat-icon-button matTooltip="View POP" (click)="viewPop(i)"><mat-icon>visibility</mat-icon></button> }
+                      @if (i.fileName) { <button aria-label="View invoice" mat-icon-button matTooltip="View invoice" (click)="viewInvoice(i)"><mat-icon>picture_as_pdf</mat-icon></button> }
+                      @if (i.hasPop) { <button aria-label="View POP" mat-icon-button matTooltip="View POP" (click)="viewPop(i)"><mat-icon>visibility</mat-icon></button> }
                       <label class="upload" [matTooltip]="i.hasPop ? 'Replace POP' : 'Attach POP'">
                         <mat-icon>{{ busyId === i.id ? 'hourglass_top' : 'attach_file' }}</mat-icon>{{ i.hasPop ? 'Replace' : 'Attach POP' }}
                         <input type="file" accept="application/pdf,image/*" hidden (change)="uploadPop(i, $event)" [disabled]="busyId === i.id">
@@ -142,12 +133,13 @@ type Tab = typeof TABS[number];
   `,
   styles: [`
 :host { display:block; }
-.tr-inner { max-width: 1400px; margin: 0 auto; padding: 0 24px 48px; }
+.tr-inner { max-width: var(--page-max); margin: 0 auto; padding: var(--space-5) var(--space-6) var(--space-8); }
+.tab-count { margin-left: 6px; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--color-warn-soft); color: var(--color-warn); font-size: 13px; font-weight: 700; line-height: 20px; text-align: center; }
 .tr-kpis { display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin: 16px 0; }
 .kpi { display:flex; gap:12px; align-items:center; text-align:left; padding:14px 16px; border-radius:12px; background: var(--surface,#fff); border:1px solid var(--border,#e5e7eb); font: inherit; color: inherit; cursor:pointer; }
 div.kpi { cursor:default; }
 .kpi mat-icon { font-size:28px; width:28px; height:28px; color: var(--primary,#4f46e5); }
-.kpi .v { display:block; font-size:20px; font-weight:800; line-height:1.1; } .kpi .l { display:block; font-size:12.5px; color: var(--text-muted,#64748b); } .kpi .s { display:block; font-size:11.5px; color: var(--text-muted,#94a3b8); }
+.kpi .v { display:block; font-size:20px; font-weight:800; line-height:1.1; } .kpi .l { display:block; font-size:var(--text-xs); color: var(--text-muted,#64748b); } .kpi .s { display:block; font-size:var(--text-xs); color: var(--text-muted,#94a3b8); }
 .kpi.hot { background: linear-gradient(135deg, rgba(79,70,229,.12), rgba(14,165,233,.08)); border-color: rgba(79,70,229,.35); }
 .kpi.warn mat-icon { color:#f59e0b; }
 .tab-icon { margin-right:6px; }
@@ -162,16 +154,16 @@ div.kpi { cursor:default; }
 .loading, .empty { display:flex; align-items:center; gap:10px; padding:28px; justify-content:center; color: var(--text-muted,#64748b); } .empty mat-icon { color:#10b981; }
 .inv { width:100%; border-collapse:collapse; font-size:13px; background: var(--surface,#fff); border:1px solid var(--border,#e5e7eb); border-radius:12px; overflow:hidden; }
 .inv th, .inv td { padding:9px 10px; border-bottom:1px solid var(--border,#e5e7eb); text-align:left; vertical-align:top; }
-.inv th { font-size:11px; text-transform:uppercase; letter-spacing:.04em; color: var(--text-muted,#64748b); background: var(--surface-2,#f8fafc); }
+.inv th { font-size:var(--text-xs); text-transform:uppercase; letter-spacing:.04em; color: var(--text-muted,#64748b); background: var(--surface-2,#f8fafc); }
 .inv .num { text-align:right; white-space:nowrap; }
 .inv tr.missing td:first-child { box-shadow: inset 3px 0 0 #f59e0b; }
-.sub { font-size:11.5px; color: var(--text-muted,#64748b); }
+.sub { font-size:var(--text-xs); color: var(--text-muted,#64748b); }
 .ok, .miss { display:inline-flex; align-items:center; gap:4px; font-weight:600; } .ok { color:#166534; } .miss { color:#b45309; }
 .ok mat-icon, .miss mat-icon { font-size:16px; width:16px; height:16px; }
 .acts { white-space:nowrap; }
-.upload { display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border-radius:8px; border:1px solid var(--primary,#4f46e5); color: var(--primary,#4f46e5); font-size:12px; font-weight:600; cursor:pointer; vertical-align:middle; }
+.upload { display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border-radius:8px; border:1px solid var(--primary,#4f46e5); color: var(--primary,#4f46e5); font-size:var(--text-xs); font-weight:600; cursor:pointer; vertical-align:middle; }
 .upload mat-icon { font-size:16px; width:16px; height:16px; }
-.more { font-size:12px; color: var(--text-muted,#64748b); margin-top:8px; }
+.more { font-size:var(--text-xs); color: var(--text-muted,#64748b); margin-top:8px; }
   `]
 })
 export class TreasuryComponent implements OnInit {

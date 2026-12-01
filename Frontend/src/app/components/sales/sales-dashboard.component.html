@@ -1,6 +1,6 @@
     <app-navbar></app-navbar>
     <div class="sales-dashboard">
-      <app-page-header class="sales-page-header" [crumbs]="['Operations', 'Sales']" [title]="currentSection()?.label ?? 'Sales'"
+      <app-page-header class="sales-page-header" [crumbs]="['Operations']" title="Sales" [section]="currentSection()?.label"
                        [subtitle]="sectionSubtitle()">
         <!-- The dialogs these open live in the loaded view, so the actions wait for it too. -->
         @if (!initialLoading()) {

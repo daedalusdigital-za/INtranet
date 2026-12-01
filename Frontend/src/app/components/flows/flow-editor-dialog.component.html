@@ -64,7 +64,7 @@
             @if (warnings().length) {
               <div class="fe-warnings fe-warnings-float">
                 @for (w of warnings(); track w) { <div><mat-icon>warning</mat-icon>{{ w }}</div> }
-                <button mat-icon-button type="button" class="fe-warn-close" (click)="warnings.set([])"><mat-icon>close</mat-icon></button>
+                <button aria-label="Close" mat-icon-button type="button" class="fe-warn-close" (click)="warnings.set([])"><mat-icon>close</mat-icon></button>
               </div>
             }
           </div>
@@ -144,7 +144,7 @@
                       <div class="fe-row">
                         <mat-form-field appearance="outline" class="w-xs"><mat-label>Key</mat-label><input matInput [(ngModel)]="f.key" /></mat-form-field>
                         <mat-form-field appearance="outline" class="w-xl"><mat-label>Should contain</mat-label><input matInput [(ngModel)]="f.description" /></mat-form-field>
-                        <button mat-icon-button type="button" (click)="s.config['fields'].splice(fi, 1)"><mat-icon>delete</mat-icon></button>
+                        <button aria-label="Delete" mat-icon-button type="button" (click)="s.config['fields'].splice(fi, 1)"><mat-icon>delete</mat-icon></button>
                       </div>
                     }
                     <button mat-stroked-button type="button" (click)="addAiField(s)"><mat-icon>add</mat-icon>Field</button>
@@ -297,7 +297,7 @@
               <mat-form-field appearance="outline" class="w-s"><mat-label>Type</mat-label><mat-select [(ngModel)]="inp.type">@for (t of inputTypes; track t) { <mat-option [value]="t">{{ t }}</mat-option> }</mat-select></mat-form-field>
               @if (inp.type === 'select') { <mat-form-field appearance="outline" class="w-l"><mat-label>Options (comma separated)</mat-label><input matInput [ngModel]="optionsText(inp.options)" (ngModelChange)="setOptions(inp, $event)" /></mat-form-field> }
               <mat-checkbox [(ngModel)]="inp.required">Required</mat-checkbox>
-              <button mat-icon-button type="button" (click)="inputs.splice(i, 1)" matTooltip="Remove"><mat-icon>delete</mat-icon></button>
+              <button aria-label="Remove" mat-icon-button type="button" (click)="inputs.splice(i, 1)" matTooltip="Remove"><mat-icon>delete</mat-icon></button>
             </div>
           }
           <div><button mat-stroked-button type="button" (click)="addInput()"><mat-icon>add</mat-icon>Add input</button></div>
@@ -378,7 +378,7 @@
       <mat-form-field appearance="outline" class="w-xs"><mat-label>Type</mat-label><mat-select [(ngModel)]="f.type">@for (t of formFieldTypes; track t) { <mat-option [value]="t">{{ t }}</mat-option> }</mat-select></mat-form-field>
       @if (f.type === 'select') { <mat-form-field appearance="outline" class="full"><mat-label>Options</mat-label><input matInput [ngModel]="optionsText(f.options)" (ngModelChange)="setOptions(f, $event)" /></mat-form-field> }
       <mat-checkbox [(ngModel)]="f.required">Required</mat-checkbox>
-      <button mat-icon-button type="button" (click)="s.config['form'].splice(fi, 1)"><mat-icon>delete</mat-icon></button>
+      <button aria-label="Delete" mat-icon-button type="button" (click)="s.config['form'].splice(fi, 1)"><mat-icon>delete</mat-icon></button>
     </div>
   }
   <div><button mat-stroked-button type="button" (click)="addFormField(s)"><mat-icon>add</mat-icon>Form field</button></div>

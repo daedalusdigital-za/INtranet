@@ -168,11 +168,11 @@ interface ArtworkFile {
         </mat-card>
         <!-- Overdue: drafts whose closing date has passed (worked out here from the loaded list) -->
         <mat-card class="stat-card overdue" [class.has-overdue]="overdueCount > 0" (click)="filterOverdue()"
-                  matTooltip="Draft tenders whose closing date has passed">
+                  matTooltip="Tenders still being prepared whose closing date has passed">
           <div class="stat-icon"><mat-icon>event_busy</mat-icon></div>
           <div class="stat-content">
             <div class="stat-value">{{ overdueCount }}</div>
-            <div class="stat-label">Overdue Drafts</div>
+            <div class="stat-label">Expired, not submitted</div>
           </div>
         </mat-card>
       </div>
@@ -250,7 +250,7 @@ interface ArtworkFile {
               <div class="quick-filter-row">
                 <button type="button" class="quick-chip overdue" [class.on]="showOverdueOnly" (click)="showOverdueOnly ? clearFilters() : filterOverdue()">
                   <mat-icon>event_busy</mat-icon>
-                  Overdue
+                  Expired
                   <span class="quick-count">{{ overdueCount }}</span>
                   @if (showOverdueOnly) { <mat-icon class="quick-x">close</mat-icon> }
                 </button>
@@ -336,7 +336,12 @@ interface ArtworkFile {
                   <ng-container matColumnDef="status">
                     <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
                     <td mat-cell *matCellDef="let tender">
-                      <app-status-chip [status]="tender.status" [tone]="getStatusTone(tender.status)"></app-status-chip>
+                      @if (isOverdue(tender)) {
+                        <app-status-chip status="Expired" tone="danger"
+                                         [matTooltip]="'Closing date passed while still ' + tender.status + ' — never submitted'"></app-status-chip>
+                      } @else {
+                        <app-status-chip [status]="tender.status" [tone]="getStatusTone(tender.status)"></app-status-chip>
+                      }
                     </td>
                   </ng-container>
 
@@ -1300,7 +1305,8 @@ interface ArtworkFile {
     .tenders-container {
       padding: 24px;
       padding-top: var(--space-5);
-      max-width: 1600px;
+      padding-inline: var(--space-6); /* same side padding as every page */
+      max-width: var(--page-max);
       margin: 0 auto;
       min-height: calc(100vh - 64px);
       position: relative;
@@ -1336,12 +1342,12 @@ interface ArtworkFile {
       box-shadow: var(--shadow-md);
     }
 
-    .stat-card.active { border-left-color: var(--color-primary); }
+    .stat-card.active { border-left-color: var(--color-line-strong); }
     .stat-card.active .stat-icon { color: var(--color-primary); }
     .stat-card.closing { border-left-color: var(--color-warn); }
     .stat-card.closing .stat-icon { color: var(--color-warn); }
-    .stat-card.compliance { border-left-color: var(--color-danger); }
-    .stat-card.compliance .stat-icon { color: var(--color-danger); }
+    .stat-card.compliance { border-left-color: var(--color-warn); }
+    .stat-card.compliance .stat-icon { color: var(--color-warn); }
     .stat-card.awarded { border-left-color: var(--color-ok); }
     .stat-card.awarded .stat-icon { color: var(--color-ok); }
     .stat-card.lost { border-left-color: var(--color-line-strong); }
@@ -1557,7 +1563,7 @@ interface ArtworkFile {
       transform: rotate(-90deg); transform-origin: 18px 18px;
       transition: stroke-dasharray var(--base) var(--ease);
     }
-    .countdown-ring .ring-text { font-size: 11px; font-weight: 700; fill: var(--color-text); font-variant-numeric: tabular-nums; }
+    .countdown-ring .ring-text { font-size: var(--text-xs); font-weight: 700; fill: var(--color-text); font-variant-numeric: tabular-nums; }
     .countdown-ring.warn .ring-fill { stroke: var(--color-warn); }
     .countdown-ring.warn .ring-text { fill: var(--color-warn); }
     .countdown-ring.danger .ring-fill { stroke: var(--color-danger); }
@@ -3521,10 +3527,11 @@ export class TendersComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.tendersDataSource.data = this.tenders;
   }
 
-  /** Overdue = still a Draft but the closing date has passed. Client-side only, from the loaded list. */
+  /** Expired = still being prepared (Draft → Submission Ready) but the closing date has passed,
+   *  so it can no longer be submitted. Mirrors the server, which leaves these out of Active Tenders. */
   showOverdueOnly = false;
   isOverdue(t: Tender): boolean {
-    return t.status === 'Draft' && !!t.closingDate && this.getDaysUntilClosing(t.closingDate) < 0;
+    return this.workflowStatuses.includes(t.status) && !!t.closingDate && this.getDaysUntilClosing(t.closingDate) < 0;
   }
   get overdueCount(): number {
     return this.tenders.filter(t => this.isOverdue(t)).length;

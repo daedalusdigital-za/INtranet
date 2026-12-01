@@ -217,7 +217,7 @@
 
       <!-- Changes -->
       <div class="cx-card">
-        <div class="cx-card-head"><mat-icon>history</mat-icon><h3>What changed<small>the graph's own log · rebuilds, writes, decisions, fixes, reminders</small></h3><span class="spacer"></span><button class="cx-k-btn" (click)="loadChanges()" [disabled]="changesBusy()"><mat-icon>refresh</mat-icon></button></div>
+        <div class="cx-card-head"><mat-icon>history</mat-icon><h3>What changed<small>the graph's own log · rebuilds, writes, decisions, fixes, reminders</small></h3><span class="spacer"></span><button aria-label="Refresh" class="cx-k-btn" (click)="loadChanges()" [disabled]="changesBusy()"><mat-icon>refresh</mat-icon></button></div>
         <p class="cx-intro">Every change to the map is logged with who and when: nightly rebuilds, things people wrote, Welly items confirmed or rejected, fixes applied, reminders sent. This is the audit trail.</p>
         <ul class="cx-feed">
           @for (c of changes(); track c.id) {
@@ -546,7 +546,7 @@
             <div class="cx-flow" (click)="viewFlow.emit(f)">
               <span class="lv l{{ f.level }}">L{{ f.level }}</span>
               <span class="t"><b>{{ f.name }}</b><small>{{ f.ownerName ? f.ownerName + ' · ' : '' }}{{ f.runCount }} runs @if (f.activeRuns) { · <em>{{ f.activeRuns }} live</em> }</small></span>
-              @if (f.canStart && f.triggerType === 'manual') { <button (click)="$event.stopPropagation(); startFlow.emit(f)" matTooltip="Start"><mat-icon>play_arrow</mat-icon></button> }
+              @if (f.canStart && f.triggerType === 'manual') { <button aria-label="Start" (click)="$event.stopPropagation(); startFlow.emit(f)" matTooltip="Start"><mat-icon>play_arrow</mat-icon></button> }
             </div>
           } @empty { <p class="cx-muted">No flows involve {{ d.label }} yet.</p> }
           @if (isDesigner()) { <button class="cx-cta" (click)="newHumanFlow.emit({ dept: d.deptName, owner: null })"><mat-icon>add</mat-icon>Human flow for {{ d.label }}</button> }

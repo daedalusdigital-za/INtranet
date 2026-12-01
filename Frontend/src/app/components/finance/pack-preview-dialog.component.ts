@@ -20,8 +20,8 @@ export interface PackPreviewData { url: string; title: string; subtitle?: string
     <header class="pv__head">
       <mat-icon class="pv__icon">picture_as_pdf</mat-icon>
       <div class="pv__title"><b>{{ data.title }}</b>@if (data.subtitle) { <small>{{ data.subtitle }}</small> }</div>
-      <button mat-icon-button type="button" (click)="openTab()" [disabled]="!blobUrl()" matTooltip="Open in new tab"><mat-icon>open_in_new</mat-icon></button>
-      <button mat-icon-button type="button" (click)="download()" [disabled]="!blobUrl()" matTooltip="Download"><mat-icon>download</mat-icon></button>
+      <button aria-label="Open in new tab" mat-icon-button type="button" (click)="openTab()" [disabled]="!blobUrl()" matTooltip="Open in new tab"><mat-icon>open_in_new</mat-icon></button>
+      <button aria-label="Download" mat-icon-button type="button" (click)="download()" [disabled]="!blobUrl()" matTooltip="Download"><mat-icon>download</mat-icon></button>
       <button mat-icon-button type="button" mat-dialog-close aria-label="Close"><mat-icon>close</mat-icon></button>
     </header>
     <div class="pv__body">

@@ -231,7 +231,7 @@ interface UserBirthday {
 
     .cal-ph {
       display: block;
-      max-width: 1400px;
+      max-width: var(--page-max);
       margin: 0 auto;
     }
 
@@ -270,7 +270,7 @@ interface UserBirthday {
     }
 
     .calendar-grid {
-      max-width: 1400px;
+      max-width: var(--page-max);
       margin: 0 auto;
       padding: 0 24px;
       background: var(--color-surface);
@@ -383,7 +383,7 @@ interface UserBirthday {
 
     .ev-chip mat-icon {
       flex: none;
-      font-size: 12px;
+      font-size: var(--text-xs);
       width: 12px;
       height: 12px;
     }
@@ -586,7 +586,7 @@ interface UserBirthday {
     }
 
     .events-sidebar {
-      max-width: 1400px;
+      max-width: var(--page-max);
       margin: 32px auto 0;
       padding: 0 24px;
       color: var(--color-text);

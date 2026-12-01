@@ -125,8 +125,8 @@ interface ListResp { mailboxes: string[]; keywords: string[]; lastScan?: Scan; c
                 <div class="d-att">
                   <mat-icon [class.pdf]="a.isPdf">{{ a.isPdf ? 'picture_as_pdf' : 'attach_file' }}</mat-icon>
                   <div class="n"><div>{{ a.fileName }}</div><div class="sub">{{ fmtSize(a.size) }} {{ a.hasText ? '· text read' : '' }}</div></div>
-                  <button mat-icon-button matTooltip="Open" (click)="view(d, a)"><mat-icon>open_in_new</mat-icon></button>
-                  <button mat-icon-button matTooltip="Download" (click)="download(d, a)"><mat-icon>download</mat-icon></button>
+                  <button aria-label="Open" mat-icon-button matTooltip="Open" (click)="view(d, a)"><mat-icon>open_in_new</mat-icon></button>
+                  <button aria-label="Download" mat-icon-button matTooltip="Download" (click)="download(d, a)"><mat-icon>download</mat-icon></button>
                 </div>
               }
               @if (d.attachments.length === 0) { <div class="muted">No attachments — details are in the email body below.</div> }

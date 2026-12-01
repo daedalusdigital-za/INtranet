@@ -116,7 +116,7 @@ interface Summary {
         <input class="cn-date" type="date" [ngModel]="from()" (ngModelChange)="from.set($event); page.set(1); load()" matTooltip="From" />
         <input class="cn-date" type="date" [ngModel]="to()" (ngModelChange)="to.set($event); page.set(1); load()" matTooltip="To" />
         @if (search() || from() || to() || status() !== 'all' || company() !== 'ALL') {
-          <button mat-icon-button (click)="clear()" matTooltip="Clear filters"><mat-icon>filter_alt_off</mat-icon></button>
+          <button aria-label="Clear filters" mat-icon-button (click)="clear()" matTooltip="Clear filters"><mat-icon>filter_alt_off</mat-icon></button>
         }
       </div>
 
@@ -195,10 +195,10 @@ interface Summary {
                   <td>{{ r.doc.uploadedAt | date:'dd MMM HH:mm' }}<small>{{ r.doc.uploadedByName }}</small></td>
                   <td>@if (r.inSage) { <span class="st applied">In history</span> } @else { <span class="st open" matTooltip="Not in the imported sales history yet — will link when the next import includes it">Not yet</span> }</td>
                   <td class="acts">
-                    <button mat-icon-button (click)="viewFile(r.doc)" matTooltip="View"><mat-icon>visibility</mat-icon></button>
-                    <button mat-icon-button (click)="download(r.doc)" matTooltip="Download"><mat-icon>download</mat-icon></button>
-                    @if (r.inSage) { <button mat-icon-button (click)="open(r.doc.creditNoteNumber, r.doc.company)" matTooltip="Open credit note"><mat-icon>open_in_new</mat-icon></button> }
-                    <button mat-icon-button (click)="remove(r.doc)" matTooltip="Delete"><mat-icon>delete_outline</mat-icon></button>
+                    <button aria-label="View" mat-icon-button (click)="viewFile(r.doc)" matTooltip="View"><mat-icon>visibility</mat-icon></button>
+                    <button aria-label="Download" mat-icon-button (click)="download(r.doc)" matTooltip="Download"><mat-icon>download</mat-icon></button>
+                    @if (r.inSage) { <button aria-label="Open credit note" mat-icon-button (click)="open(r.doc.creditNoteNumber, r.doc.company)" matTooltip="Open credit note"><mat-icon>open_in_new</mat-icon></button> }
+                    <button aria-label="Delete" mat-icon-button (click)="remove(r.doc)" matTooltip="Delete"><mat-icon>delete_outline</mat-icon></button>
                   </td>
                 </tr>
               }
@@ -277,7 +277,7 @@ interface Summary {
     @if (retOpen(); as r) {
       <div class="cn-backdrop top" (click)="retOpen.set(null)"></div>
       <div class="cn-upload">
-        <header><mat-icon>assignment_return</mat-icon><h3>{{ r.returnType }} on {{ r.creditNoteNumber }} <small style="display:inline">{{ r.company }} · {{ r.customerName }}</small></h3><span class="sp"></span><button mat-icon-button (click)="retOpen.set(null)"><mat-icon>close</mat-icon></button></header>
+        <header><mat-icon>assignment_return</mat-icon><h3>{{ r.returnType }} on {{ r.creditNoteNumber }} <small style="display:inline">{{ r.company }} · {{ r.customerName }}</small></h3><span class="sp"></span><button aria-label="Close" mat-icon-button (click)="retOpen.set(null)"><mat-icon>close</mat-icon></button></header>
         @if (r.status === 'Pending') {
           <p class="hint">Confirm what physically came back. <b>Return</b> puts the quantity back into the warehouse; <b>Damaged / Expired</b> records the goods in and straight out as a write-off so the ledger shows them against this credit.</p>
           <label class="full" style="display:block;margin-bottom:10px">Warehouse the goods came back to *
@@ -325,7 +325,7 @@ interface Summary {
               <b>{{ d.value | currency:'ZAR':'R':'1.2-2' }}</b>
               <small>cost {{ d.cost | currency:'ZAR':'R':'1.0-0' }}</small>
             </div>
-            <button mat-icon-button (click)="closeDetail()"><mat-icon>close</mat-icon></button>
+            <button aria-label="Close" mat-icon-button (click)="closeDetail()"><mat-icon>close</mat-icon></button>
           </header>
 
           <div class="cn-status-row">
@@ -389,8 +389,8 @@ interface Summary {
               <div class="cn-doc">
                 <mat-icon>{{ f.isPdf ? 'picture_as_pdf' : 'image' }}</mat-icon>
                 <div class="t"><b>{{ f.originalFileName }}</b><small>{{ f.reason || 'No reason given' }} · signed by {{ f.signedBy || '—' }}@if (f.signedOn) { on {{ f.signedOn | date:'dd MMM yyyy' }} } · uploaded {{ f.uploadedAt | date:'dd MMM HH:mm' }} by {{ f.uploadedByName }}</small>@if (f.notes) { <small class="note">{{ f.notes }}</small> }</div>
-                <button mat-icon-button (click)="viewFile(f)" matTooltip="View"><mat-icon>visibility</mat-icon></button>
-                <button mat-icon-button (click)="download(f)" matTooltip="Download"><mat-icon>download</mat-icon></button>
+                <button aria-label="View" mat-icon-button (click)="viewFile(f)" matTooltip="View"><mat-icon>visibility</mat-icon></button>
+                <button aria-label="Download" mat-icon-button (click)="download(f)" matTooltip="Download"><mat-icon>download</mat-icon></button>
               </div>
             }
             <button mat-stroked-button (click)="openUpload(d)"><mat-icon>upload_file</mat-icon> Upload {{ d.documents.length ? 'another' : 'the signed' }} copy</button>
@@ -423,7 +423,7 @@ interface Summary {
     @if (fileUrl()) {
       <div class="cn-backdrop top" (click)="closeFile()"></div>
       <div class="cn-viewer">
-        <header><b>{{ fileName() }}</b><span class="sp"></span><button mat-icon-button (click)="closeFile()"><mat-icon>close</mat-icon></button></header>
+        <header><b>{{ fileName() }}</b><span class="sp"></span><button aria-label="Close" mat-icon-button (click)="closeFile()"><mat-icon>close</mat-icon></button></header>
         @if (fileIsPdf()) { <iframe [src]="fileUrl()" title="Signed credit note"></iframe> } @else { <img [src]="fileUrl()" alt="Signed credit note" /> }
       </div>
     }
@@ -432,7 +432,7 @@ interface Summary {
     @if (uploadOpen()) {
       <div class="cn-backdrop top" (click)="uploadOpen.set(false)"></div>
       <div class="cn-upload">
-        <header><mat-icon>draw</mat-icon><h3>Upload signed credit note</h3><span class="sp"></span><button mat-icon-button (click)="uploadOpen.set(false)"><mat-icon>close</mat-icon></button></header>
+        <header><mat-icon>draw</mat-icon><h3>Upload signed credit note</h3><span class="sp"></span><button aria-label="Close" mat-icon-button (click)="uploadOpen.set(false)"><mat-icon>close</mat-icon></button></header>
         <p class="hint">The signed PDF is the authorisation for the credit. It is matched to the Sage credit note by its <b>CN number</b>, which then links it to the customer, the original invoice and the aging.</p>
         <div class="grid">
           <label>Credit note number *<input [(ngModel)]="up.creditNoteNumber" placeholder="CN103513" (blur)="lookupNumber()" /></label>
@@ -477,7 +477,7 @@ interface Summary {
     small { display:block; color: var(--color-text-3); font-size: var(--text-xs); }
 
     .cn-kpis { display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
-    .cn-kpi { background: var(--color-surface); border:1px solid var(--color-line); border-left:4px solid var(--color-primary); border-radius: var(--radius-lg); padding:14px 16px; display:flex; flex-direction:column; gap:4px;
+    .cn-kpi { background: var(--color-surface); border:1px solid var(--color-line); border-left:4px solid var(--color-line-strong); border-radius: var(--radius-lg); padding:14px 16px; display:flex; flex-direction:column; gap:4px;
       .k { font-size: var(--text-xs); text-transform:uppercase; letter-spacing:.04em; color: var(--color-text-2); font-weight:700; }
       b { font-size: clamp(18px, 2vw, 26px); font-weight:800; white-space:nowrap; }
       &.warn { border-left-color: var(--color-warn); } &.bad { border-left-color: var(--color-danger); b { color: var(--color-danger); } } &.ok { border-left-color: var(--color-ok); b { color: var(--color-ok); } } }

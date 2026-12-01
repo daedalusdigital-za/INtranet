@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, HostListener, ElementRef, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, ElementRef, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -480,7 +480,7 @@ interface NavGroup {
     }
     .sb-brand-text small {
       display: block;
-      font-size: 11px;
+      font-size: var(--text-xs);
       font-weight: 600;
       color: var(--nav-text-dim);
       letter-spacing: 0.02em;
@@ -504,7 +504,7 @@ interface NavGroup {
       scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
     }
     .sb-group {
-      font-size: 10.5px;
+      font-size: var(--text-xs);
       font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -544,7 +544,7 @@ interface NavGroup {
     @keyframes refresh-bar-in { from { transform: scaleY(0.2); opacity: 0; } to { transform: none; opacity: 1; } }
     .sb-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .sb-count {
-      font: 600 11px var(--font-mono);
+      font: 600 var(--text-xs) var(--font-mono);
       color: var(--color-on-dark);
       background: rgba(255, 255, 255, 0.16);
       padding: 1px 7px;
@@ -644,7 +644,7 @@ interface NavGroup {
     .tb-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 500 13.5px var(--font-body); color: var(--color-text); }
     .tb-search input::placeholder { color: var(--color-text-3); }
     .tb-search input:focus { box-shadow: none; }
-    .tb-search kbd { font: 500 11px var(--font-mono); color: var(--color-text-3); border: 1px solid var(--color-line-strong); border-radius: 5px; padding: 1px 6px; background: var(--color-surface); }
+    .tb-search kbd { font: 500 var(--text-xs) var(--font-mono); color: var(--color-text-3); border: 1px solid var(--color-line-strong); border-radius: 5px; padding: 1px 6px; background: var(--color-surface); }
     .tb-search.busy { opacity: 0.7; }
 
     /* Welly working indicator */
@@ -664,7 +664,7 @@ interface NavGroup {
     .ww-orb { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--color-primary); }
     .ww-spark { font-size: 14px !important; width: 14px !important; height: 14px !important; color: var(--color-on-primary) !important; animation: ww-spin 2.4s linear infinite; }
     .ww-label { font-size: 13px; font-weight: 700; }
-    .ww-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--color-primary); color: var(--color-on-primary); font: 700 11px var(--font-mono); display: inline-flex; align-items: center; justify-content: center; }
+    .ww-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--color-primary); color: var(--color-on-primary); font: 700 var(--text-xs) var(--font-mono); display: inline-flex; align-items: center; justify-content: center; }
     @keyframes ww-spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .ww-spark { animation: none; } }
 
@@ -679,7 +679,7 @@ interface NavGroup {
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 12px;
+      font-size: var(--text-xs);
       font-weight: 800;
     }
 
@@ -709,12 +709,12 @@ interface NavGroup {
     .dd-header-left { display: flex; align-items: center; gap: 8px; }
     .dd-header-icon { display: none; }
     .dd-header h3 { margin: 0; font-size: 14.5px; font-weight: 750; color: var(--color-text); }
-    .dd-count-badge { font: 600 11px var(--font-mono); padding: 1px 7px; border-radius: 999px; background: var(--color-surface-2); color: var(--color-text-2); }
+    .dd-count-badge { font: 600 var(--text-xs) var(--font-mono); padding: 1px 7px; border-radius: 999px; background: var(--color-surface-2); color: var(--color-text-2); }
     .dd-header-actions { display: flex; align-items: center; gap: 4px; }
     .dd-mark-read-btn {
       display: inline-flex; align-items: center; gap: 4px;
       border: 0; background: transparent; color: var(--color-primary);
-      font: 700 12px var(--font-body); padding: 4px 8px; border-radius: 6px; cursor: pointer;
+      font: 700 var(--text-xs) var(--font-body); padding: 4px 8px; border-radius: 6px; cursor: pointer;
     }
     .dd-mark-read-btn:hover { background: var(--color-primary-soft); }
     .dd-mark-read-btn mat-icon { font-size: 15px; width: 15px; height: 15px; color: var(--color-primary); }
@@ -723,8 +723,8 @@ interface NavGroup {
     .dd-empty { display: flex; flex-direction: column; align-items: center; padding: 32px 24px; text-align: center; gap: 4px; }
     .dd-empty-icon mat-icon { font-size: 28px; width: 28px; height: 28px; color: var(--color-text-3); }
     .dd-empty p { margin: 6px 0 0; font-size: 14px; font-weight: 700; color: var(--color-text); }
-    .dd-empty span { font-size: 12.5px; color: var(--color-text-3); }
-    .dd-loading { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 32px; color: var(--color-text-3); font-size: 12.5px; }
+    .dd-empty span { font-size: var(--text-xs); color: var(--color-text-3); }
+    .dd-loading { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 32px; color: var(--color-text-3); font-size: var(--text-xs); }
     .dd-item {
       display: flex;
       align-items: flex-start;
@@ -737,8 +737,8 @@ interface NavGroup {
     .dd-item:hover { background: var(--color-surface-2); }
     .dd-item-body { flex: 1; min-width: 0; }
     .dd-item-title { font-size: 13.5px; font-weight: 700; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .dd-item-subtitle { font-size: 12.5px; color: var(--color-text-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; margin-top: 1px; }
-    .dd-item-time { font-size: 11.5px; color: var(--color-text-3); white-space: nowrap; }
+    .dd-item-subtitle { font-size: var(--text-xs); color: var(--color-text-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; margin-top: 1px; }
+    .dd-item-time { font-size: var(--text-xs); color: var(--color-text-3); white-space: nowrap; }
     .dd-item-avatar, .notif-icon-wrapper {
       width: 34px; height: 34px; min-width: 34px; border-radius: 9px;
       display: flex; align-items: center; justify-content: center;
@@ -759,12 +759,12 @@ interface NavGroup {
     .notif-icon-wrapper.error, .notif-icon-wrapper.icon-error { background: var(--color-danger-soft); }
     .notif-icon-wrapper.error mat-icon, .notif-icon-wrapper.icon-error mat-icon { color: var(--color-danger); }
     .notif-meta { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-    .notif-type-badge { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; text-transform: capitalize; background: var(--color-surface-2); color: var(--color-text-2); }
+    .notif-type-badge { font-size: var(--text-xs); font-weight: 700; padding: 1px 8px; border-radius: 999px; text-transform: capitalize; background: var(--color-surface-2); color: var(--color-text-2); }
     .notif-type-badge.info, .notif-type-badge.icon-info, .notif-type-badge.icon-primary { background: var(--color-primary-soft); color: var(--color-primary); }
     .notif-type-badge.warning, .notif-type-badge.icon-warning { background: var(--color-warn-soft); color: var(--color-warn); }
     .notif-type-badge.success, .notif-type-badge.icon-success { background: var(--color-ok-soft); color: var(--color-ok); }
     .notif-type-badge.error, .notif-type-badge.icon-error { background: var(--color-danger-soft); color: var(--color-danger); }
-    .notif-time { display: flex; align-items: center; gap: 3px; font-size: 11.5px; color: var(--color-text-3); }
+    .notif-time { display: flex; align-items: center; gap: 3px; font-size: var(--text-xs); color: var(--color-text-3); }
     .notif-time mat-icon { font-size: 13px; width: 13px; height: 13px; color: var(--color-text-3); }
     .notif-action-btns { display: flex; gap: 4px; }
     .notif-action-btn { width: 30px; height: 30px; border-radius: 7px; border: 1px solid var(--color-line-strong); background: var(--color-surface); display: flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -778,7 +778,7 @@ interface NavGroup {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       height: 32px; padding: 0 10px; border-radius: 7px;
       border: 1px solid var(--color-line-strong); background: var(--color-surface); color: var(--color-text);
-      font: 650 12.5px var(--font-body); cursor: pointer; white-space: nowrap;
+      font: 650 var(--text-xs) var(--font-body); cursor: pointer; white-space: nowrap;
     }
     .dd-footer-btn:first-child { flex-basis: 100%; background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
     .dd-footer-btn:first-child mat-icon { color: var(--color-on-primary); }
@@ -797,7 +797,7 @@ interface NavGroup {
     ::ng-deep .shell-menu .mat-mdc-menu-item .mat-icon { color: var(--color-text-2); margin-right: 12px; }
     ::ng-deep .shell-menu .sm-label {
       padding: 10px 16px 4px;
-      font-size: 10.5px;
+      font-size: var(--text-xs);
       font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -806,13 +806,13 @@ interface NavGroup {
     ::ng-deep .tools-menu.mat-mdc-menu-panel { min-width: 300px !important; }
     ::ng-deep .tools-menu .mat-mdc-menu-item { min-height: 50px; }
     ::ng-deep .tools-menu .sm-text { display: flex; flex-direction: column; font-weight: 650; font-size: 13.5px; line-height: 1.3; }
-    ::ng-deep .tools-menu .sm-text small { font-weight: 500; font-size: 12px; color: var(--color-text-3); }
+    ::ng-deep .tools-menu .sm-text small { font-weight: 500; font-size: var(--text-xs); color: var(--color-text-3); }
     ::ng-deep .profile-menu-panel .pm-user-header.mat-mdc-menu-item { display: flex !important; align-items: center !important; gap: 12px; padding: 12px 16px !important; height: auto !important; opacity: 1 !important; cursor: default; }
     ::ng-deep .profile-menu-panel .pm-avatar { width: 38px; height: 38px; min-width: 38px; border-radius: 50%; background: var(--color-primary-soft); display: flex; align-items: center; justify-content: center; }
     ::ng-deep .profile-menu-panel .pm-avatar span { color: var(--color-primary); font-size: 13px; font-weight: 800; }
     ::ng-deep .profile-menu-panel .pm-user-details { display: flex; flex-direction: column; min-width: 0; }
     ::ng-deep .profile-menu-panel .pm-user-name { color: var(--color-text); font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    ::ng-deep .profile-menu-panel .pm-user-email { color: var(--color-text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    ::ng-deep .profile-menu-panel .pm-user-email { color: var(--color-text-3); font-size: var(--text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     ::ng-deep .profile-menu-panel .pm-divider { height: 1px; background: var(--color-line); margin: 4px 0; }
     ::ng-deep .profile-menu-panel .pm-group { padding: 8px 16px 2px; font-size: var(--text-xs); font-weight: 700; color: var(--color-text-3); }
     ::ng-deep .profile-menu-panel .pm-logout .mat-icon,
@@ -913,13 +913,20 @@ export class NavbarComponent implements OnInit, OnDestroy {
     ]},
     { label: 'Executive', items: [
       { label: 'Directors', icon: 'workspace_premium', route: '/directors', perm: 'finance', gate: 'executive' },
-      { label: 'Treasury', icon: 'account_balance', route: '/treasury', perm: 'finance', gate: 'executive' },
+      { label: 'Treasury', icon: 'savings', route: '/treasury', perm: 'finance', gate: 'executive' },
     ]},
   ];
 
   /** Groups with only the items this person may open; empty groups are dropped. */
   visibleNavGroups(): NavGroup[] {
-    return this.navGroups
+    // Admins and directors use Executive (Directors, Treasury) and Oversight (Cortex, Management) most:
+    // put them straight after Workspace so they are above the fold.
+    const top = ['Executive', 'Oversight'];
+    const groups = this.authService.isExecutive
+      ? [this.navGroups[0], ...top.map(l => this.navGroups.find(g => g.label === l)!).filter(Boolean),
+         ...this.navGroups.slice(1).filter(g => !top.includes(g.label))]
+      : this.navGroups;
+    return groups
       .map(g => ({ ...g, items: g.items.filter(i => (!i.perm || this.hasPermission(i.perm)) && this.passesGate(i)) }))
       .filter(g => g.items.length > 0);
   }
@@ -1044,12 +1051,35 @@ export class NavbarComponent implements OnInit, OnDestroy {
     if (q) this.paperless.search(q);
   }
 
-  @HostListener('document:keydown', ['$event'])
+  private palette?: CommandPaletteComponent;
+  /** Keys typed after Ctrl K before the palette exists; handed over the moment it renders. */
+  private pendingKeys = '';
+  @ViewChild(CommandPaletteComponent) set paletteRef(p: CommandPaletteComponent | undefined) {
+    this.palette = p;
+    if (p && this.pendingKeys) {
+      const keys = this.pendingKeys;
+      this.pendingKeys = '';
+      queueMicrotask(() => p.typeAhead(keys));
+    }
+  }
+
+  // Capture phase, so keys typed straight after Ctrl K are caught before they reach whatever
+  // still has focus (the palette's box may not have focus yet) and are handed to the palette.
+  private readonly keyCapture = (e: KeyboardEvent) => this.onGlobalKeydown(e);
+
   onGlobalKeydown(event: KeyboardEvent): void {
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       this.paletteOpen = !this.paletteOpen;
+      this.pendingKeys = '';
+      return;
     }
+    if (!this.paletteOpen || event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('app-command-palette')) return; // already typing in the palette
+    event.preventDefault();
+    if (this.palette) this.palette.typeAhead(event.key);
+    else this.pendingKeys += event.key;
   }
 
   /** Moves keyboard focus past the navigation to the page's heading or main content. */
@@ -1126,6 +1156,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    document.addEventListener('keydown', this.keyCapture, true);
     NavbarComponent.instances++;
     document.body.classList.add('has-shell');
     document.body.classList.toggle('shell-collapsed', this.collapsed);
@@ -1220,6 +1251,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    document.removeEventListener('keydown', this.keyCapture, true);
     this.subscriptions.forEach(sub => sub.unsubscribe());
     NavbarComponent.instances--;
     queueMicrotask(() => {

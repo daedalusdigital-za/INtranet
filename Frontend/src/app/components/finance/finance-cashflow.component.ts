@@ -32,8 +32,8 @@ interface LineForm extends CashLineInput { id?: number }
       <span class="hint muted">Balances are the latest captured on or before this date. Payments are every pack not yet paid.</span>
       @if (!canEdit()) { <span class="ro" matTooltip="Bank balances, debit orders and monthly payments are kept by Treasury (Executive › Treasury › Cashflow). Admins can also change them in Admin settings."><mat-icon>lock</mat-icon> View only · kept by Treasury</span> }
       <span class="sp"></span>
-      <button mat-icon-button (click)="explain()" matTooltip="How the cashflow is worked out"><mat-icon>help_outline</mat-icon></button>
-      <button mat-icon-button (click)="load()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
+      <button aria-label="How the cashflow is worked out" mat-icon-button (click)="explain()" matTooltip="How the cashflow is worked out"><mat-icon>help_outline</mat-icon></button>
+      <button aria-label="Refresh" mat-icon-button (click)="load()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
       <button mat-stroked-button (click)="exportXlsx()" [disabled]="busy()"><mat-icon>table_view</mat-icon> Excel</button>
     </div>
 
@@ -148,8 +148,8 @@ interface LineForm extends CashLineInput { id?: number }
                     <td class="desc">{{ l.description || '' }}</td><td class="num">{{ l.amount | number:'1.2-2' }}</td>
                     @if (canEdit()) {
                       <td class="nowrap">
-                        <button mat-icon-button (click)="editLine(l)" matTooltip="Edit"><mat-icon>edit</mat-icon></button>
-                        <button mat-icon-button (click)="removeLine(l)" matTooltip="Remove"><mat-icon>delete_outline</mat-icon></button>
+                        <button aria-label="Edit" mat-icon-button (click)="editLine(l)" matTooltip="Edit"><mat-icon>edit</mat-icon></button>
+                        <button aria-label="Remove" mat-icon-button (click)="removeLine(l)" matTooltip="Remove"><mat-icon>delete_outline</mat-icon></button>
                       </td>
                     }
                   </tr>

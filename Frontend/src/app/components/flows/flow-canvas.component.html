@@ -49,8 +49,8 @@
           @if (stateOf(s.id); as st) {
             <mat-icon class="fc-state" [attr.data-state]="st">{{ st === 'done' ? 'check_circle' : st === 'failed' ? 'error' : st === 'waiting' ? 'hourglass_top' : 'play_circle' }}</mat-icon>
           } @else if (!readonly && selectedId === s.id) {
-            <button type="button" class="fc-mini" matTooltip="Duplicate" (mousedown)="$event.stopPropagation()" (click)="duplicate(s)"><mat-icon>content_copy</mat-icon></button>
-            <button type="button" class="fc-mini danger" matTooltip="Delete" (mousedown)="$event.stopPropagation()" (click)="removeStep(s.id)"><mat-icon>delete</mat-icon></button>
+            <button aria-label="Duplicate" type="button" class="fc-mini" matTooltip="Duplicate" (mousedown)="$event.stopPropagation()" (click)="duplicate(s)"><mat-icon>content_copy</mat-icon></button>
+            <button aria-label="Delete" type="button" class="fc-mini danger" matTooltip="Delete" (mousedown)="$event.stopPropagation()" (click)="removeStep(s.id)"><mat-icon>delete</mat-icon></button>
           }
         </div>
         <div class="fc-meta" [title]="meta(s)">{{ meta(s) }}</div>
@@ -78,10 +78,10 @@
 
   <!-- controls -->
   <div class="fc-controls" (mousedown)="$event.stopPropagation()">
-    <button mat-icon-button type="button" matTooltip="Zoom in" (click)="zoomBy(1.2)"><mat-icon>add</mat-icon></button>
-    <button mat-icon-button type="button" matTooltip="Zoom out" (click)="zoomBy(1 / 1.2)"><mat-icon>remove</mat-icon></button>
-    <button mat-icon-button type="button" matTooltip="Fit to screen" (click)="fit()"><mat-icon>fit_screen</mat-icon></button>
-    @if (!readonly) { <button mat-icon-button type="button" matTooltip="Tidy up layout" (click)="autoLayout()"><mat-icon>auto_fix_high</mat-icon></button> }
+    <button aria-label="Zoom in" mat-icon-button type="button" matTooltip="Zoom in" (click)="zoomBy(1.2)"><mat-icon>add</mat-icon></button>
+    <button aria-label="Zoom out" mat-icon-button type="button" matTooltip="Zoom out" (click)="zoomBy(1 / 1.2)"><mat-icon>remove</mat-icon></button>
+    <button aria-label="Fit to screen" mat-icon-button type="button" matTooltip="Fit to screen" (click)="fit()"><mat-icon>fit_screen</mat-icon></button>
+    @if (!readonly) { <button aria-label="Tidy up layout" mat-icon-button type="button" matTooltip="Tidy up layout" (click)="autoLayout()"><mat-icon>auto_fix_high</mat-icon></button> }
     <span class="fc-zoom">{{ (zoom * 100) | number:'1.0-0' }}%</span>
   </div>
 

@@ -40,7 +40,7 @@ interface LoadRow {
           <div class="panel-head">
             <h3>Confirmed bookings <span class="count">{{ visible().length }}</span></h3>
             <input type="search" class="search" placeholder="Search booking, client, town…" [(ngModel)]="search" (ngModelChange)="searchSig.set($event)" />
-            <button mat-stroked-button (click)="loadShipments()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
+            <button aria-label="Refresh" mat-stroked-button (click)="loadShipments()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
           </div>
           <div class="toolbar">
             <mat-checkbox [checked]="allVisibleSelected()" [indeterminate]="someVisibleSelected()" (change)="toggleAll($event.checked)">Select all shown</mat-checkbox>
@@ -114,7 +114,7 @@ interface LoadRow {
             <div class="form">
               <div class="row">
                 <input type="search" class="search" placeholder="Filter loads by no, driver, vehicle…" [(ngModel)]="loadFilter" />
-                <button mat-stroked-button (click)="loadLoads()"><mat-icon>refresh</mat-icon></button>
+                <button aria-label="Refresh" mat-stroked-button (click)="loadLoads()"><mat-icon>refresh</mat-icon></button>
               </div>
               @if (loadingLoads()) { <p class="muted">Loading loads…</p> }
               @else if (visibleLoads().length === 0) { <p class="muted">No open loads (Draft / Available / Pending / Assigned). Use "New tripsheet" instead.</p> }
@@ -159,7 +159,7 @@ interface LoadRow {
     .panel { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-surface-2); overflow: hidden; }
     .panel-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: var(--color-surface); border-bottom: 1px solid var(--color-line); }
     .panel-head h3 { margin: 0; font-size: var(--text-md); display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-    .count { background: var(--color-primary); color: var(--color-on-primary); border-radius: 999px; padding: 0 8px; font-size: 11px; }
+    .count { background: var(--color-primary); color: var(--color-on-primary); border-radius: 999px; padding: 0 8px; font-size: var(--text-xs); }
     .search { flex: 1; height: 34px; border: 1px solid var(--color-line); border-radius: 8px; padding: 0 10px; font: inherit; background: var(--color-surface); color: var(--color-text); }
     .toolbar { display: flex; align-items: center; justify-content: space-between; padding: 6px 14px; border-bottom: 1px solid var(--color-line); font-size: var(--text-xs); }
     .list, .loads { list-style: none; margin: 0; padding: 8px; overflow-y: auto; display: grid; gap: 6px; align-content: start; flex: 1; min-height: 0; }
@@ -172,7 +172,7 @@ interface LoadRow {
     .muted { color: var(--color-text-2); font-size: var(--text-xs); }
     .pad { padding: 14px; }
     .warn { color: var(--color-danger, #b3261e); font-weight: 600; }
-    .chip { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--color-surface-2); border: 1px solid var(--color-line); }
+    .chip { font-size: var(--text-xs); padding: 1px 8px; border-radius: 999px; background: var(--color-surface-2); border: 1px solid var(--color-line); }
     .empty { display: grid; place-items: center; gap: 6px; padding: 32px 16px; text-align: center; color: var(--color-text-2); }
     .empty mat-icon { font-size: 40px; width: 40px; height: 40px; opacity: .5; }
     .seg { display: flex; border: 1px solid var(--color-line); border-radius: 8px; overflow: hidden; margin-left: auto; }

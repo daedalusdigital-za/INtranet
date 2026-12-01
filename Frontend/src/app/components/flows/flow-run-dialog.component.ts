@@ -26,7 +26,7 @@ import { FlowCanvasComponent } from './flow-canvas.component';
         <span class="rd-name">{{ d()!.summary.title }}</span>
         <span class="rd-status" [attr.data-s]="d()!.summary.status">{{ d()!.summary.status }}</span>
         <span class="spacer"></span>
-        <button mat-icon-button (click)="reload()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
+        <button aria-label="Refresh" mat-icon-button (click)="reload()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
       </h2>
       <mat-dialog-content class="rd-body">
         <div class="rd-meta">
@@ -116,23 +116,23 @@ import { FlowCanvasComponent } from './flow-canvas.component';
     .rd-title { display: flex; align-items: center; gap: 10px; font-size: 17px; }
     .rd-num { font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: var(--color-text-3); }
     .rd-name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .rd-status { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; background: var(--color-surface-3); color: #334155; font-weight: 600; }
-    .rd-status.small { font-size: 10px; }
+    .rd-status { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; background: var(--color-surface-3); color: #334155; font-weight: 600; }
+    .rd-status.small { font-size: var(--text-xs); }
     .rd-status[data-s="running"] { background: var(--color-primary-soft); color: #1d4ed8; } .rd-status[data-s="waiting"], .rd-status[data-s="open"] { background: var(--color-warn-soft); color: #b45309; }
     .rd-status[data-s="completed"], .rd-status[data-s="approved"] { background: var(--color-ok-soft); color: #15803d; } .rd-status[data-s="failed"], .rd-status[data-s="rejected"] { background: var(--color-danger-soft); color: #b91c1c; }
     .rd-status[data-s="cancelled"] { background: var(--color-surface-2); color: var(--color-text-2); } .rd-status[data-s="escalated"] { background: var(--color-danger-soft); color: #b91c1c; }
     .rd-body { width: min(1200px, 92vw); max-height: 78vh; }
-    .rd-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--color-text-2); font-size: 12.5px; margin-bottom: 8px; span { display: inline-flex; align-items: center; gap: 4px; } mat-icon { font-size: 16px; width: 16px; height: 16px; } }
+    .rd-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--color-text-2); font-size: var(--text-xs); margin-bottom: 8px; span { display: inline-flex; align-items: center; gap: 4px; } mat-icon { font-size: 16px; width: 16px; height: 16px; } }
     .rd-error { display: flex; gap: 6px; align-items: center; background: var(--color-danger-soft); color: #b91c1c; padding: 8px 10px; border-radius: 8px; font-size: 13px; margin-bottom: 8px; }
     .rd-track { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; background: var(--color-surface-2, var(--color-surface-2)); border-radius: 10px; margin-bottom: 8px; }
-    .rd-node { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--color-border, var(--color-line)); background: var(--color-surface, var(--color-surface)); color: var(--color-text-3);
+    .rd-node { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); padding: 4px 10px; border-radius: 999px; border: 1px solid var(--color-border, var(--color-line)); background: var(--color-surface, var(--color-surface)); color: var(--color-text-3);
       mat-icon { font-size: 15px; width: 15px; height: 15px; }
       &.done { color: #15803d; border-color: #86efac; background: var(--color-ok-soft); } &.current { color: #1d4ed8; border-color: #60a5fa; background: var(--color-primary-soft); font-weight: 600; box-shadow: 0 0 0 2px #bfdbfe; } }
     .rd-map { height: 50vh; min-height: 360px; padding: 8px 0; }
     .rd-list { display: grid; gap: 6px; padding: 8px 0; }
     .rd-task { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--color-border, var(--color-line)); border-radius: 10px; > mat-icon { color: var(--color-text-2); } button { display: inline-flex; align-items: center; gap: 4px; } }
-    .rd-task-main { flex: 1; display: grid; line-height: 1.3; b { font-size: 13.5px; } small { font-size: 12px; color: var(--color-text-3); } .ov { color: #b91c1c; font-weight: 600; } }
-    .rd-kv { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; code { font-size: 11px; background: var(--color-surface-2, var(--color-surface-2)); padding: 1px 6px; border-radius: 4px; } }
+    .rd-task-main { flex: 1; display: grid; line-height: 1.3; b { font-size: 13.5px; } small { font-size: var(--text-xs); color: var(--color-text-3); } .ov { color: #b91c1c; font-weight: 600; } }
+    .rd-kv { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; code { font-size: var(--text-xs); background: var(--color-surface-2, var(--color-surface-2)); padding: 1px 6px; border-radius: 4px; } }
     .rd-empty { color: var(--color-text-3); font-size: 13px; padding: 12px 0; }
     .rd-timeline { padding: 10px 0 4px 4px; display: grid; gap: 2px; }
     .rd-ev { display: grid; grid-template-columns: 14px 1fr; gap: 8px; position: relative; padding-bottom: 10px;
@@ -141,16 +141,16 @@ import { FlowCanvasComponent } from './flow-canvas.component';
     .rd-ev[data-t^="run."] .rd-ev-dot { background: #2563eb; } .rd-ev[data-t="run.failed"] .rd-ev-dot, .rd-ev[data-t="task.escalated"] .rd-ev-dot { background: #dc2626; }
     .rd-ev[data-t="ai.analyzed"] .rd-ev-dot { background: #7c3aed; } .rd-ev[data-t="task.completed"] .rd-ev-dot, .rd-ev[data-t="approval.decided"] .rd-ev-dot, .rd-ev[data-t="run.completed"] .rd-ev-dot { background: #16a34a; }
     .rd-ev[data-t^="welly."] .rd-ev-dot { background: #db2777; }
-    .rd-actor { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; padding: 0 7px 0 4px; border-radius: 999px; line-height: 18px;
+    .rd-actor { display: inline-flex; align-items: center; gap: 3px; font-size: var(--text-xs); font-weight: 600; padding: 0 7px 0 4px; border-radius: 999px; line-height: 18px;
       mat-icon { font-size: 13px; width: 13px; height: 13px; } }
     .rd-actor.welly { background: #fce7f3; color: #be185d; } .rd-actor.person { background: var(--color-surface-2); color: var(--color-text-2); }
-    .rd-ev-evidence { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--color-text-2); span { color: var(--color-text-3); } }
+    .rd-ev-evidence { margin: 4px 0 0; padding: 0; list-style: none; font-size: var(--text-xs); color: var(--color-text-2); span { color: var(--color-text-3); } }
     .rd-welly { display: inline-flex; align-items: center; gap: 4px; color: #be185d !important; mat-icon { font-size: 14px; width: 14px; height: 14px; } }
     .rd-welly[data-s="fallback"], .rd-welly[data-s="rejected"] { color: var(--color-text-3) !important; }
-    .rd-ev-head { display: flex; gap: 8px; align-items: baseline; b { font-size: 12px; font-family: ui-monospace, Consolas, monospace; color: var(--color-text-2); } }
-    .rd-ev-time { font-size: 11px; color: var(--color-text-3); }
+    .rd-ev-head { display: flex; gap: 8px; align-items: baseline; b { font-size: var(--text-xs); font-family: ui-monospace, Consolas, monospace; color: var(--color-text-2); } }
+    .rd-ev-time { font-size: var(--text-xs); color: var(--color-text-3); }
     .rd-ev-msg { font-size: 13px; }
-    .rd-pre { font-size: 11.5px; background: var(--color-surface-2, var(--color-surface-2)); border-radius: 8px; padding: 8px 10px; margin: 4px 0 0; white-space: pre-wrap; max-height: 200px; overflow: auto; &.big { max-height: 50vh; margin-top: 8px; } }
+    .rd-pre { font-size: var(--text-xs); background: var(--color-surface-2, var(--color-surface-2)); border-radius: 8px; padding: 8px 10px; margin: 4px 0 0; white-space: pre-wrap; max-height: 200px; overflow: auto; &.big { max-height: 50vh; margin-top: 8px; } }
     .rd-actions { display: flex; gap: 6px; button { display: inline-flex; align-items: center; gap: 6px; } }
   `]
 })

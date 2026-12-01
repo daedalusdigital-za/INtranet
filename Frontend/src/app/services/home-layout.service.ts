@@ -131,29 +131,53 @@ export class HomeLayoutService {
     return SHORTCUT_OPTIONS.filter(s => this.can(s.permission));
   }
 
-  /** The layout everyone gets before customising: the panels Home always had, filtered by permission. */
+  /** The layout everyone gets before customising: a starter set for their role, filtered by permission. */
   defaultLayout(): HomeLayout {
-    const widgets: HomeWidget[] = [
-      { id: 'waiting', type: 'waiting', size: 'lg' },
-      { id: 'tasks', type: 'tasks', size: 'lg' },
-    ];
-    if (this.can('logistics')) widgets.push({ id: 'deliveries', type: 'deliveries', size: 'md' });
-    widgets.push({ id: 'flow-tasks', type: 'flow-tasks', size: this.can('logistics') ? 'lg' : 'md' });
-    widgets.push({ id: 'today', type: 'today', size: 'md' });
-    widgets.push({ id: 'announcements', type: 'announcements', size: 'md' });
-    widgets.push({ id: 'around', type: 'around', size: 'md' });
+    return { version: 1, widgets: this.starterWidgets(), shortcuts: this.defaultShortcuts() };
+  }
+
+  /**
+   * Starter widgets by role: executives and admins see the business at a glance, finance staff the
+   * payment pipeline, sales the sales graph, logistics today's deliveries, HR who is in. Everyone
+   * gets what is waiting for them first. Widgets they may not open are dropped.
+   */
+  starterWidgets(): HomeWidget[] {
+    const w = (type: WidgetType, size: WidgetSize): HomeWidget => ({ id: type, type, size });
+    const role = (this.auth.currentUserValue?.role || '').toLowerCase().trim();
+    let list: HomeWidget[];
+    if (this.auth.isExecutive || this.auth.isAdmin) {
+      list = [w('waiting', 'lg'), w('flow-tasks', 'lg'), w('payment-tracker', 'xl'), w('sales-graph', 'lg'),
+              w('deliveries', 'md'), w('currency', 'sm'), w('announcements', 'md'), w('today', 'md')];
+    } else if (this.auth.isFinanceStaff || role.includes('finance') || role.includes('account')) {
+      list = [w('waiting', 'lg'), w('tasks', 'lg'), w('payment-tracker', 'xl'), w('flow-tasks', 'lg'), w('today', 'md'), w('announcements', 'md')];
+    } else if (role === 'hr' || role.includes('human')) {
+      list = [w('waiting', 'lg'), w('tasks', 'lg'), w('early-birds', 'sm'), w('late-birds', 'sm'), w('around', 'md'), w('today', 'md'), w('announcements', 'md')];
+    } else if (this.can('sales') && !this.can('logistics')) {
+      list = [w('waiting', 'lg'), w('tasks', 'lg'), w('sales-graph', 'lg'), w('sales-vs-stock', 'lg'), w('today', 'md'), w('announcements', 'md')];
+    } else {
+      list = [w('waiting', 'lg'), w('tasks', 'lg')];
+      if (this.can('logistics')) list.push(w('deliveries', 'md'));
+      list.push(w('flow-tasks', this.can('logistics') ? 'lg' : 'md'), w('today', 'md'), w('announcements', 'md'), w('around', 'md'));
+    }
+    return list.filter(x => this.can(widgetMeta(x.type).permission));
+  }
+
+  private defaultShortcuts(): HomeShortcut[] {
     const shortcuts: HomeShortcut[] = [
       { id: 's-leave', label: 'Apply for leave', icon: 'event_available', target: 'action:leave' },
       { id: 's-todo', label: 'My tasks', icon: 'add_task', target: 'action:todo' },
       { id: 's-news', label: 'Company news', icon: 'campaign', target: '/welcome' },
     ];
-    return { version: 1, widgets, shortcuts };
+    return shortcuts;
   }
 
   /** Cached copy first (instant paint), then the server's. */
   load(): Observable<HomeLayout> {
     return this.http.get<{ layout: HomeLayout | null }>(this.url).pipe(
       map(r => r.layout && Array.isArray(r.layout.widgets) ? this.sanitise(r.layout) : null),
+      // A saved layout with no widgets left is an empty page, not a choice worth keeping: show the
+      // starter widgets for the person's role (their shortcuts stay).
+      map(l => l && l.widgets.length === 0 ? { ...l, widgets: this.starterWidgets() } : l),
       tap(l => { this.customised.set(!!l); if (l) localStorage.setItem(this.cacheKey, JSON.stringify(l)); else localStorage.removeItem(this.cacheKey); }),
       map(l => l ?? this.defaultLayout()),
       catchError(() => of(this.cached() ?? this.defaultLayout()))
@@ -165,7 +189,8 @@ export class HomeLayoutService {
       const raw = localStorage.getItem(this.cacheKey);
       const l = raw ? JSON.parse(raw) as HomeLayout : null;
       if (l) this.customised.set(true);
-      return l ? this.sanitise(l) : null;
+      const s = l ? this.sanitise(l) : null;
+      return s && s.widgets.length === 0 ? { ...s, widgets: this.starterWidgets() } : s;
     } catch { return null; }
   }
 

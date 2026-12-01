@@ -84,7 +84,7 @@ interface DetectResult {
               <mat-icon class="pk__fileicon">{{ scanIsPdf() ? 'picture_as_pdf' : 'image' }}</mat-icon>
               <div class="pk__filemeta"><b>{{ scanFile()!.name }}</b><small>{{ fmtSize(scanFile()!.size) }}@if (detect()?.pages) { · {{ detect()!.pages }} page(s) }@if (detect()?.method === 'ocr') { · OCR }</small></div>
               <button mat-icon-button type="button" (click)="showPreview.set(!showPreview())" [matTooltip]="showPreview() ? 'Hide preview' : 'Preview'"><mat-icon>{{ showPreview() ? 'visibility_off' : 'visibility' }}</mat-icon></button>
-              <button mat-icon-button type="button" (click)="clearScan()" matTooltip="Remove"><mat-icon>delete_outline</mat-icon></button>
+              <button aria-label="Remove" mat-icon-button type="button" (click)="clearScan()" matTooltip="Remove"><mat-icon>delete_outline</mat-icon></button>
             </div>
             @if (showPreview() && scanUrl()) {
               <div class="pk__preview">
@@ -102,9 +102,9 @@ interface DetectResult {
                 @for (k of kinds; track k.key) { <option [value]="k.key">{{ k.label }}</option> }
                 <option value="Other">Other</option>
               </select>
-              <button mat-icon-button type="button" (click)="movePart(i, -1)" [disabled]="i === 0" matTooltip="Up"><mat-icon>expand_less</mat-icon></button>
-              <button mat-icon-button type="button" (click)="movePart(i, 1)" [disabled]="i === parts().length - 1" matTooltip="Down"><mat-icon>expand_more</mat-icon></button>
-              <button mat-icon-button type="button" (click)="removePart(i)" matTooltip="Remove"><mat-icon>delete_outline</mat-icon></button>
+              <button aria-label="Up" mat-icon-button type="button" (click)="movePart(i, -1)" [disabled]="i === 0" matTooltip="Up"><mat-icon>expand_less</mat-icon></button>
+              <button aria-label="Down" mat-icon-button type="button" (click)="movePart(i, 1)" [disabled]="i === parts().length - 1" matTooltip="Down"><mat-icon>expand_more</mat-icon></button>
+              <button aria-label="Remove" mat-icon-button type="button" (click)="removePart(i)" matTooltip="Remove"><mat-icon>delete_outline</mat-icon></button>
             </div>
           }
           <label class="pk__drop pk__drop--sm" [class.drag]="dragging()" (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
@@ -153,7 +153,7 @@ interface DetectResult {
 
         @if (asking() || welly()) {
           <div class="pk__welly">
-            <div class="pk__welly-head"><mat-icon>smart_toy</mat-icon><b>Welly's review</b>@if (welly()?.provider) { <small>{{ welly()!.provider === 'rules' ? 'model offline — checker summary' : welly()!.provider }}</small> }<span class="pk__sp"></span>@if (!asking()) { <button mat-icon-button type="button" (click)="welly.set(null)" matTooltip="Dismiss"><mat-icon>close</mat-icon></button> }</div>
+            <div class="pk__welly-head"><mat-icon>smart_toy</mat-icon><b>Welly's review</b>@if (welly()?.provider) { <small>{{ welly()!.provider === 'rules' ? 'model offline — checker summary' : welly()!.provider }}</small> }<span class="pk__sp"></span>@if (!asking()) { <button aria-label="Dismiss" mat-icon-button type="button" (click)="welly.set(null)" matTooltip="Dismiss"><mat-icon>close</mat-icon></button> }</div>
             @if (asking()) { <div class="pk__busy"><mat-spinner diameter="18"></mat-spinner> Welly is reading the pages…</div> }
             @else {
               <pre class="pk__welly-body">{{ welly()!.answer }}</pre>

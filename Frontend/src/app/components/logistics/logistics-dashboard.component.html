@@ -1,6 +1,6 @@
     <app-navbar></app-navbar>
     <div class="logistics-dashboard">
-      <app-page-header [crumbs]="['Operations', 'Logistics']" [title]="currentSection()?.label ?? 'Logistics'"
+      <app-page-header [crumbs]="['Operations']" title="Logistics" [section]="currentSection()?.label"
                        [subtitle]="sectionSubtitle()">
         <div class="barcode-search" [class.busy]="barcodeBusy()">
           <mat-icon aria-hidden="true">qr_code_scanner</mat-icon>
@@ -271,6 +271,31 @@
                     <tr mat-header-row *matHeaderRowDef="loadColumns"></tr>
                     <tr mat-row *matRowDef="let row; columns: loadColumns;" [ngClass]="getLoadRowClass(row)"></tr>
                   </table>
+
+                  <!-- Phones: one card per load instead of the 900px-wide table -->
+                  <ul class="load-cards" aria-label="Active loads">
+                    @for (load of activeLoads(); track load.id) {
+                      <li class="load-card" [ngClass]="getLoadRowClass(load)">
+                        <button type="button" class="lc-main" (click)="openLoad(load)" [attr.aria-label]="'Open load ' + load.loadNumber">
+                          <div class="lc-top">
+                            <strong class="lc-num">@if (isLoadLive(load)) { <span class="live-dot"></span> }{{ load.loadNumber }}</strong>
+                            <span class="lc-date">{{ load.scheduledDate ? (load.scheduledDate | date:'dd MMM') : 'No date' }}</span>
+                          </div>
+                          <div class="lc-cust">{{ load.customerName }}</div>
+                          <div class="lc-route">{{ load.origin }} <mat-icon aria-hidden="true">arrow_forward</mat-icon> {{ load.destination }}</div>
+                          <div class="lc-meta">{{ load.vehicleRegistration || 'No vehicle' }} · {{ load.driverName || 'No driver' }}</div>
+                        </button>
+                        <div class="lc-actions">
+                          @if (isLoadLive(load)) {
+                            <button type="button" class="live-track-chip" (click)="trackLoad(load)"><span class="live-dot"></span>Track</button>
+                          } @else {
+                            <app-status-chip [status]="load.status"></app-status-chip>
+                          }
+                          <button mat-icon-button (click)="viewRouteOnMap(load)" aria-label="View route on map"><mat-icon>map</mat-icon></button>
+                        </div>
+                      </li>
+                    }
+                  </ul>
                 }
               </div>
             }

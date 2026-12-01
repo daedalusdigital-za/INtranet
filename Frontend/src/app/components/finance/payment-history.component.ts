@@ -66,7 +66,7 @@ import { PackPreviewDialogComponent } from './pack-preview-dialog.component';
           <span class="meta">paid {{ (b.paidAt || b.closedAt) | date:'EEE d MMM yyyy' }} · {{ b.items }} payment{{ b.items === 1 ? '' : 's' }}</span>
           @if (b.popMissing > 0) { <span class="chip warn">{{ b.popMissing }} POP missing</span> } @else { <span class="chip ok"><mat-icon>check</mat-icon>all POPs</span> }
           <span class="amt">{{ b.amount | currency:'ZAR':'R':'1.2-2' }}</span>
-          <button mat-icon-button matTooltip="Open pack" (click)="$event.stopPropagation(); openPack(b.id)"><mat-icon>open_in_new</mat-icon></button>
+          <button aria-label="Open pack" mat-icon-button matTooltip="Open pack" (click)="$event.stopPropagation(); openPack(b.id)"><mat-icon>open_in_new</mat-icon></button>
         </div>
         @if (open.has(b.id)) {
           <div class="hb-body">
@@ -91,7 +91,7 @@ import { PackPreviewDialogComponent } from './pack-preview-dialog.component';
                     <td>
                       @if (l.popDocId) {
                         <button mat-stroked-button (click)="viewPop(b, l)"><mat-icon>visibility</mat-icon>View</button>
-                        <button mat-icon-button (click)="downloadPop(b, l)" matTooltip="Download POP"><mat-icon>download</mat-icon></button>
+                        <button aria-label="Download POP" mat-icon-button (click)="downloadPop(b, l)" matTooltip="Download POP"><mat-icon>download</mat-icon></button>
                       } @else { <span class="missing"><mat-icon>warning</mat-icon>Missing</span> }
                     </td>
                   </tr>

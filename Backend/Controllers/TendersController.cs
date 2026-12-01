@@ -93,6 +93,8 @@ namespace ProjectTracker.API.Controllers
             return tender;
         }
 
+        private static readonly string[] PreSubmissionStatuses = { "Draft", "Review", "Director Signoff", "Submission Ready" };
+
         // GET: api/Tenders/stats
         [HttpGet("stats")]
         public async Task<ActionResult<TenderStats>> GetStats()
@@ -106,7 +108,10 @@ namespace ProjectTracker.API.Controllers
 
             var stats = new TenderStats
             {
-                ActiveTenders = tenders.Count(t => t.Status != "Awarded" && t.Status != "Lost" && t.Status != "Cancelled"),
+                // A tender still being prepared whose closing date has passed can no longer be
+                // submitted: it is expired, not active (the page shows those separately).
+                ActiveTenders = tenders.Count(t => t.Status != "Awarded" && t.Status != "Lost" && t.Status != "Cancelled"
+                    && !(PreSubmissionStatuses.Contains(t.Status) && t.ClosingDate < now.AddHours(2).Date)),
                 ClosingThisWeek = tenders.Count(t => t.ClosingDate >= now && t.ClosingDate <= endOfWeek && t.Status != "Awarded" && t.Status != "Lost" && t.Status != "Cancelled"),
                 ComplianceExpiring = complianceDocs.Count(c => c.DaysLeft <= 30 && c.DaysLeft >= 0),
                 AwardedYTD = tenders.Count(t => t.Status == "Awarded" && t.AwardDate >= startOfYear),

@@ -89,7 +89,7 @@ import { ToastService } from '../../ui/toast.service';
     .fsd-desc { margin: 0 0 12px; color: var(--color-text-2); font-size: var(--text-sm); }
     .fsd-form { display: grid; gap: 4px; }
     .full { width: 100%; }
-    .muted { color: var(--color-text-3); font-size: 12px; }
+    .muted { color: var(--color-text-3); font-size: var(--text-xs); }
     .fsd-none { color: var(--color-text-3); font-size: var(--text-sm); }
     mat-dialog-actions button { display: inline-flex; align-items: center; gap: 6px; }
   `]

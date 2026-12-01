@@ -67,7 +67,7 @@ type DocSortKey = 'vendorName' | 'docNumber' | 'docDate' | 'dueDate' | 'daysOver
         }
         <button mat-stroked-button (click)="exportXlsx()"><mat-icon>download</mat-icon> Excel</button>
         @if (isAdmin) {
-          <button mat-icon-button [matMenuTriggerFor]="more"><mat-icon>more_vert</mat-icon></button>
+          <button aria-label="More actions" mat-icon-button [matMenuTriggerFor]="more"><mat-icon>more_vert</mat-icon></button>
           <mat-menu #more="matMenu"><button mat-menu-item (click)="deleteSnapshot()"><mat-icon>delete</mat-icon> Delete this snapshot</button></mat-menu>
         }
       </div>
@@ -92,7 +92,7 @@ type DocSortKey = 'vendorName' | 'docNumber' | 'docDate' | 'dueDate' | 'daysOver
 
         @if (view() === 'documents') {
           <div class="ag-filters">
-            <div class="ag-search"><mat-icon>search</mat-icon><input type="text" placeholder="Search document number or vendor…" [ngModel]="docSearch()" (ngModelChange)="docSearch.set($event)">@if (docSearch()) { <button mat-icon-button (click)="docSearch.set('')"><mat-icon>close</mat-icon></button> }</div>
+            <div class="ag-search"><mat-icon>search</mat-icon><input type="text" placeholder="Search document number or vendor…" [ngModel]="docSearch()" (ngModelChange)="docSearch.set($event)">@if (docSearch()) { <button aria-label="Close" mat-icon-button (click)="docSearch.set('')"><mat-icon>close</mat-icon></button> }</div>
             <select class="ag-sel" [ngModel]="docType()" (ngModelChange)="docType.set($event)">
               <option value="">All types</option>
               @for (t of docTypes(); track t.code) { <option [value]="t.code">{{ t.label }} ({{ t.n }})</option> }
@@ -125,7 +125,7 @@ type DocSortKey = 'vendorName' | 'docNumber' | 'docDate' | 'dueDate' | 'daysOver
                     <td class="num" [class.danger]="d.daysOverdue > 90" [class.warn]="d.daysOverdue > 30 && d.daysOverdue <= 90">{{ d.daysOverdue || '—' }}</td>
                     <td><span class="pill b{{ d.bucket }}">{{ a.buckets[d.bucket].label }}</span></td>
                     <td class="num total" [class.credit]="d.total < 0">{{ d.total | number:'1.2-2' }}</td>
-                    <td class="chev"><button mat-icon-button (click)="openVendor(d.vendorCode!)" matTooltip="Show this vendor"><mat-icon>person_search</mat-icon></button></td>
+                    <td class="chev"><button aria-label="Show this vendor" mat-icon-button (click)="openVendor(d.vendorCode!)" matTooltip="Show this vendor"><mat-icon>person_search</mat-icon></button></td>
                   </tr>
                 }
                 @if (!visibleDocs().length) { <tr><td colspan="8"><div class="ag-state small"><mat-icon>inbox</mat-icon><p>No documents match these filters.</p></div></td></tr> }
@@ -136,7 +136,7 @@ type DocSortKey = 'vendorName' | 'docNumber' | 'docDate' | 'dueDate' | 'daysOver
           }
         } @else {
         <div class="ag-filters">
-          <div class="ag-search"><mat-icon>search</mat-icon><input type="text" placeholder="Search vendor name or number…" [ngModel]="search()" (ngModelChange)="search.set($event)">@if (search()) { <button mat-icon-button (click)="search.set('')"><mat-icon>close</mat-icon></button> }</div>
+          <div class="ag-search"><mat-icon>search</mat-icon><input type="text" placeholder="Search vendor name or number…" [ngModel]="search()" (ngModelChange)="search.set($event)">@if (search()) { <button aria-label="Close" mat-icon-button (click)="search.set('')"><mat-icon>close</mat-icon></button> }</div>
           <label class="ag-check"><input type="checkbox" [ngModel]="onlyOverdue()" (ngModelChange)="onlyOverdue.set($event)"> Only vendors overdue</label>
           <label class="ag-check"><input type="checkbox" [ngModel]="hideCredits()" (ngModelChange)="hideCredits.set($event)"> Hide credit balances</label>
           <label class="ag-check"><input type="checkbox" [ngModel]="showZero()" (ngModelChange)="toggleZero($event)"> Show zero-balance vendors</label>
@@ -170,7 +170,7 @@ type DocSortKey = 'vendorName' | 'docNumber' | 'docDate' | 'dueDate' | 'daysOver
                   <td class="num" [class.zero]="!v.overdue">{{ v.overdue | number:'1.2-2' }}</td>
                   <td class="num total" [class.credit]="v.total < 0">{{ v.total | number:'1.2-2' }}</td>
                   <td class="num">@if (v.inPacks) { <span class="badge ok" [matTooltip]="packTip(v)">R {{ v.inPacks | number:'1.0-0' }}</span> } @else { <span class="muted">—</span> }</td>
-                  <td class="chev"><button mat-icon-button (click)="paidHistory.emit({ company: company()!, vendor: v }); $event.stopPropagation()" matTooltip="Paid history — every pack that has paid this vendor"><mat-icon>history</mat-icon></button><button mat-icon-button (click)="pay.emit({ company: company()!, vendor: v }); $event.stopPropagation()" matTooltip="Start a payment to this vendor"><mat-icon>payments</mat-icon></button><mat-icon>{{ expanded() === v.code ? 'expand_less' : 'expand_more' }}</mat-icon></td>
+                  <td class="chev"><button aria-label="Paid history — every pack that has paid this vendor" mat-icon-button (click)="paidHistory.emit({ company: company()!, vendor: v }); $event.stopPropagation()" matTooltip="Paid history — every pack that has paid this vendor"><mat-icon>history</mat-icon></button><button aria-label="Start a payment to this vendor" mat-icon-button (click)="pay.emit({ company: company()!, vendor: v }); $event.stopPropagation()" matTooltip="Start a payment to this vendor"><mat-icon>payments</mat-icon></button><mat-icon>{{ expanded() === v.code ? 'expand_less' : 'expand_more' }}</mat-icon></td>
                 </tr>
                 @if (expanded() === v.code) {
                   <tr class="detail"><td colspan="10">

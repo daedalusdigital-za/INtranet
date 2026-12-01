@@ -203,7 +203,7 @@ interface Department {
   `,
   styles: [`
     :host { display:block; }
-    .exp-container { max-width:1320px; margin:0 auto; padding:var(--space-5) var(--space-5) var(--space-8); display:grid; gap:var(--space-4); }
+    .exp-container { max-width: var(--page-max); margin:0 auto; padding:var(--space-5) var(--space-5) var(--space-8); display:grid; gap:var(--space-4); }
     @media (max-width:600px) { .exp-container { padding:var(--space-4) var(--space-4) var(--space-6); } }
 
     .summary-grid { display:grid; grid-template-columns: repeat(4,1fr); gap:var(--space-4); }

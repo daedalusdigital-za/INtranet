@@ -74,7 +74,7 @@ function glow(color: string, size: number, opacity = 1) {
     :host { position: relative; display: block; width: 100%; height: 76vh; min-height: 520px; border-radius: 12px; overflow: hidden; background: radial-gradient(ellipse at 50% 30%, #0b1733 0%, #050a18 55%, #02050d 100%); }
     .cb-host { position: absolute; inset: 0; cursor: grab; touch-action: none; }
     .cb-host:active { cursor: grabbing; }
-    :host ::ng-deep .cb-label { pointer-events: none; white-space: nowrap; font: 600 11px/1.2 Inter, system-ui, sans-serif; color: #dbe4ff; text-shadow: 0 1px 6px rgba(0,0,0,.9), 0 0 2px rgba(0,0,0,1); letter-spacing: .01em; transform: translateY(-2px); transition: opacity .25s, color .25s; }
+    :host ::ng-deep .cb-label { pointer-events: none; white-space: nowrap; font: 600 var(--text-xs)/1.2 Inter, system-ui, sans-serif; color: #dbe4ff; text-shadow: 0 1px 6px rgba(0,0,0,.9), 0 0 2px rgba(0,0,0,1); letter-spacing: .01em; transform: translateY(-2px); transition: opacity .25s, color .25s; }
     :host ::ng-deep .cb-label.dim { opacity: .18; }
     :host ::ng-deep .cb-label.lit { color: #fff; font-size: 12px; }
     :host ::ng-deep .cb-label small { display: block; font-weight: 500; font-size: 9.5px; color: #9fb0d8; }
@@ -85,7 +85,7 @@ function glow(color: string, size: number, opacity = 1) {
         mat-icon { font-size: 18px; width: 18px; height: 18px; }
         &:hover { background: rgba(120,140,200,.18); color: #fff; }
         &.on { color: #f5b942; background: rgba(245,185,66,.12); } } }
-    .cb-hint { position: absolute; left: 12px; top: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: rgba(8,15,35,.75); border: 1px solid rgba(120,140,200,.25); color: #8b9bc4; font-size: 11px; z-index: 2; pointer-events: none;
+    .cb-hint { position: absolute; left: 12px; top: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: rgba(8,15,35,.75); border: 1px solid rgba(120,140,200,.25); color: #8b9bc4; font-size: var(--text-xs); z-index: 2; pointer-events: none;
       mat-icon { font-size: 14px; width: 14px; height: 14px; } }
     .cb-tip { position: absolute; z-index: 3; pointer-events: none; transform: translate(14px, 14px); padding: 6px 10px; border-radius: 8px; background: rgba(6,11,26,.92); border: 1px solid var(--c, #8b9bc4); box-shadow: 0 0 18px -4px var(--c, #8b9bc4); color: #fff; font-size: 12px; max-width: 260px;
       b { display: block; } small { color: #9fb0d8; font-size: 11px; } }

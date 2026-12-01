@@ -549,7 +549,7 @@ import {
       box-sizing: border-box;
       background: var(--color-canvas);
     }
-    .mgmt-inner { max-width: 1600px; margin: 0 auto; }
+    .mgmt-inner { max-width: var(--page-max); margin: 0 auto; }
     .mgmt-page-header { margin-bottom: var(--space-4); }
     @media (max-width: 600px) { .mgmt-container { padding: var(--space-4) var(--space-4) var(--space-6); } }
 
@@ -569,7 +569,7 @@ import {
     .mgmt-tabs ::ng-deep .mat-mdc-tab .mdc-tab__text-label mat-icon { font-size: 18px; width: 18px; height: 18px; }
     .tab-content { padding-top: 4px; }
     .tab-badge {
-      background: var(--color-warn); color: #fff; font-size: 11px; font-weight: 800; border-radius: 12px; padding: 1px 7px; margin-left: 2px; line-height: 16px;
+      background: var(--color-warn); color: #fff; font-size: var(--text-xs); font-weight: 800; border-radius: 12px; padding: 1px 7px; margin-left: 2px; line-height: 16px;
     }
     .tab-badge.danger { background: var(--color-danger); }
 
@@ -583,22 +583,22 @@ import {
     .sec-sub { color: var(--color-text-3); font-size: 13px; margin: 0 0 14px; }
 
     /* KPIs */
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    /* Ten tiles: 5 + 5 on desktop, two columns on tablets, one on phones (auto-fit wrapped them 7 + 3). */
+    .kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+    @media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 480px) { .kpi-grid { grid-template-columns: 1fr; } }
     .kpi-card {
       background: var(--color-surface); border-radius: var(--radius-lg); padding: 16px 18px;
-      box-shadow: var(--shadow-sm); border: 1px solid var(--color-line); border-left: 4px solid var(--color-text-3);
+      box-shadow: var(--shadow-sm); border: 1px solid var(--color-line); border-left: 4px solid var(--color-line-strong);
     }
-    .kpi-card.k-sales, .kpi-card.k-appr  { border-left-color: var(--color-primary); }
-    .kpi-card.k-margin, .kpi-card.k-fin   { border-left-color: var(--color-ok); }
-    .kpi-card.k-tenders, .kpi-card.k-logi, .kpi-card.k-fleet { border-left-color: var(--color-warn); }
-    .kpi-card.k-stock, .kpi-card.k-people, .kpi-card.k-support { border-left-color: var(--color-info); }
-    .kpi-card.attention { background: var(--color-primary-soft); }
+    /* Edge colour means something: neutral by default, amber when the tile needs attention. */
+    .kpi-card.attention { border-left-color: var(--color-warn); background: var(--color-warn-soft); }
     .kpi-top { display: flex; align-items: center; gap: 8px; color: var(--color-text-3); }
     .kpi-top mat-icon { font-size: 20px; width: 20px; height: 20px; }
-    .kpi-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
+    .kpi-label { font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
     .kpi-value { font-size: 26px; font-weight: 800; color: var(--color-text); margin: 6px 0 2px; }
     .kpi-of { font-size: 14px; font-weight: 600; color: var(--color-text-3); margin-left: 4px; }
-    .kpi-sub { font-size: 12.5px; color: var(--color-text-3); }
+    .kpi-sub { font-size: var(--text-xs); color: var(--color-text-3); }
     .delta { display: inline-block; margin-left: 6px; font-weight: 700; }
     .delta.up { color: var(--color-ok); } .delta.down { color: var(--color-danger); }
 
@@ -615,7 +615,7 @@ import {
     .mc-head.sub { margin-top: 10px; border-top: 1px dashed var(--color-line); border-bottom: none; }
     .mc-title { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--color-text); }
     .mc-title mat-icon { color: var(--color-primary); }
-    .count-pill { background: var(--color-surface-2); color: var(--color-text-2); font-size: 12px; padding: 1px 8px; border-radius: 12px; }
+    .count-pill { background: var(--color-surface-2); color: var(--color-text-2); font-size: var(--text-xs); padding: 1px 8px; border-radius: 12px; }
 
     .chart-box { position: relative; height: 220px; padding: 4px 12px 8px; }
     .chart-box.tall { height: 300px; }
@@ -639,12 +639,12 @@ import {
     }
     .chip.warnchip { background: var(--color-warn-soft); color: var(--color-warn); }
     .muted { color: var(--color-text-3); }
-    .small { font-size: 12px; }
+    .small { font-size: var(--text-xs); }
     .strong { font-weight: 600; color: var(--color-text); }
     .bad { color: var(--color-danger) !important; }
     .warnc { color: var(--color-warn) !important; }
     .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-    .footnote { padding: 0 12px 8px; font-size: 12px; color: var(--color-text-3); margin: 0; }
+    .footnote { padding: 0 12px 8px; font-size: var(--text-xs); color: var(--color-text-3); margin: 0; }
 
     /* alerts */
     .alert-list { padding: 4px 8px 8px; display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow: auto; }
@@ -655,7 +655,7 @@ import {
     .alert-row mat-icon { font-size: 20px; width: 20px; height: 20px; color: var(--color-info); }
     .alert-row.warn { border-left-color: var(--color-warn); } .alert-row.warn mat-icon { color: var(--color-warn); }
     .alert-row.danger { border-left-color: var(--color-danger); background: var(--color-danger-soft); } .alert-row.danger mat-icon { color: var(--color-danger); }
-    .alert-module { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .3px; color: var(--color-text-3); min-width: 72px; }
+    .alert-module { font-size: var(--text-xs); font-weight: 800; text-transform: uppercase; letter-spacing: .3px; color: var(--color-text-3); min-width: 72px; }
     .alert-text { flex: 1; }
     .alert-row .chev { color: var(--color-text-3); }
     .alert-row:hover { filter: brightness(.97); }
@@ -663,7 +663,7 @@ import {
     /* table */
     .table-wrap { overflow: auto; padding: 0 8px 8px; }
     .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .data-table th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .3px; color: var(--color-text-3); padding: 10px 8px; border-bottom: 1px solid var(--color-line); white-space: nowrap; }
+    .data-table th { text-align: left; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .3px; color: var(--color-text-3); padding: 10px 8px; border-bottom: 1px solid var(--color-line); white-space: nowrap; }
     .data-table td { padding: 9px 8px; border-bottom: 1px dashed var(--color-surface-2); color: var(--color-text-2); }
     .data-table tr:hover td { background: var(--color-canvas); }
     .data-table .num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -683,7 +683,7 @@ import {
     .tender-row:last-child { border-bottom: none; }
     .tender-days { display: flex; flex-direction: column; align-items: center; min-width: 48px; padding: 6px 4px; border-radius: 10px; background: var(--color-surface-2); color: var(--color-text-2); }
     .tender-days strong { font-size: 18px; line-height: 1; }
-    .tender-days span { font-size: 10px; text-transform: uppercase; }
+    .tender-days span { font-size: var(--text-xs); text-transform: uppercase; }
     .tender-days.warnc { background: var(--color-warn-soft); } .tender-days.bad { background: var(--color-danger-soft); }
     .tender-main { min-width: 0; flex: 1; }
 
@@ -695,9 +695,9 @@ import {
     .doc-icon { color: var(--color-primary); }
     .appr-main { flex: 1; min-width: 0; }
     .appr-name { font-weight: 600; color: var(--color-text); }
-    .appr-meta { font-size: 12.5px; color: var(--color-text-3); display: flex; align-items: center; gap: 6px; }
-    .role-chip { background: var(--color-surface-2); color: var(--color-text-2); font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 20px; text-transform: capitalize; }
-    .state-badge { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 20px; background: var(--color-surface-2); color: var(--color-text-3); }
+    .appr-meta { font-size: var(--text-xs); color: var(--color-text-3); display: flex; align-items: center; gap: 6px; }
+    .role-chip { background: var(--color-surface-2); color: var(--color-text-2); font-size: var(--text-xs); font-weight: 700; padding: 1px 7px; border-radius: 20px; text-transform: capitalize; }
+    .state-badge { font-size: var(--text-xs); font-weight: 700; padding: 4px 10px; border-radius: 20px; background: var(--color-surface-2); color: var(--color-text-3); }
     .state-badge.pending { background: var(--color-warn-soft); color: var(--color-warn); }
     .state-badge.approved { background: var(--color-ok-soft); color: var(--color-ok); }
     .state-badge.declined { background: var(--color-danger-soft); color: var(--color-danger); }

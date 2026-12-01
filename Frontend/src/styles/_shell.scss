@@ -74,3 +74,10 @@ body.has-shell.shell-collapsed {
   input { flex: 1; border: 0; outline: 0; background: transparent; font: inherit; font-size: var(--text-sm); color: var(--color-text); }
 }
 .fe-opt-sub { color: var(--color-text-3); font-size: var(--text-xs); }
+
+// Phones: page containers that use the 32px desktop side padding drop to 16px.
+@media (max-width: 600px) {
+  .logistics-dashboard, .sales-dashboard, .tenders-container, .finance-container, app-stock-management .container {
+    padding-inline: var(--space-4) !important;
+  }
+}

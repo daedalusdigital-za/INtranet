@@ -128,12 +128,12 @@ import { SkeletonRowsComponent } from '../../ui/skeleton-rows/skeleton-rows.comp
   `,
   styles: [`
     .hub-container {
-      padding: 80px 32px 32px; min-height: 100vh;
+      padding: var(--space-5) var(--space-6) var(--space-8); min-height: 100vh;
       position: relative;
       background: var(--color-canvas);
       overflow-x: hidden;
     }
-    .header-section { max-width: 1600px; margin: 0 auto 24px; }
+    .header-section { max-width: var(--page-max); margin: 0 auto 24px; }
     .header-top { display: flex; align-items: center; margin-bottom: 20px; }
     .breadcrumb-nav { display: flex; align-items: center; gap: 12px; }
     .back-btn { background: var(--color-surface-2); color: var(--color-text-2); }
@@ -144,7 +144,7 @@ import { SkeletonRowsComponent } from '../../ui/skeleton-rows/skeleton-rows.comp
     .separator { color: var(--color-text-3); font-size: var(--text-2xl); }
     .crumb { cursor: pointer; padding: 4px 12px; border-radius: var(--radius-sm); }
     .crumb:hover { background: var(--color-surface-2); }
-    .files-container { max-width: 1600px; margin: 0 auto; }
+    .files-container { max-width: var(--page-max); margin: 0 auto; }
     .loading-state { background: var(--color-surface); border: 1px solid var(--color-line);
       border-radius: var(--radius-lg); overflow: hidden; }
     .files-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }

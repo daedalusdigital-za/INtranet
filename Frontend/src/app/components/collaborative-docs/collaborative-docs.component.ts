@@ -167,7 +167,7 @@ import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component'
 
     .docs-content {
       padding: var(--space-5) var(--space-8) var(--space-6);
-      max-width: 1400px;
+      max-width: var(--page-max);
       margin: 0 auto;
     }
 

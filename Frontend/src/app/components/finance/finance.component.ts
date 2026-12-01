@@ -189,6 +189,12 @@ export class FinanceComponent implements OnInit {
     return (this.ov?.invoices.paymentRequested ?? 0) + (this.ov?.requisitions.requested ?? 0) + (this.quoteCounts.pending || 0) + this.packsForMe.length
       + (this.ov?.remittances.new ?? 0) + (this.ov?.vault.expired ?? 0);
   }
+  /** Whole days between an aging's as-at date and today. */
+  daysOld(asOf: string): number {
+    const d = new Date(asOf); d.setHours(0, 0, 0, 0);
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    return Math.max(0, Math.round((t.getTime() - d.getTime()) / 86_400_000));
+  }
   get staleCompanies(): number { return (this.ov?.debtors.byCompany ?? []).filter(c => c.stale).length; }
   get debtorsAttentionCount(): number {
     return (this.ov?.remittances.new ?? 0) + (this.ov?.pods.unlinked ?? 0) + ((this.ov?.debtors.d120 ?? 0) > 0 ? 1 : 0) + this.staleCompanies;

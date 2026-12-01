@@ -129,13 +129,13 @@ import { ConfirmService } from '../../ui/confirm.service';
     .ftd-title { display: flex; align-items: center; gap: 8px; font-size: 18px; line-height: 1.3; }
     .ftd-body { min-width: min(560px, 90vw); }
     .ftd-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-    .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--color-surface-2, var(--color-surface-2)); color: var(--color-text-2); }
+    .chip { font-size: var(--text-xs); padding: 2px 8px; border-radius: 999px; background: var(--color-surface-2, var(--color-surface-2)); color: var(--color-text-2); }
     .chip.urgent { background: var(--color-danger-soft); color: #b91c1c; } .chip.high { background: #ffedd5; color: #c2410c; } .chip.overdue { background: var(--color-danger-soft); color: #b91c1c; }
     .ftd-desc { white-space: pre-wrap; font-family: inherit; font-size: var(--text-sm); background: var(--color-surface-2, var(--color-surface-2)); border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; color: var(--color-text); max-height: 260px; overflow: auto; }
     .ftd-form { display: grid; gap: 4px; }
     .full { width: 100%; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .or { text-align: center; color: var(--color-text-3); font-size: 12px; margin: -4px 0 4px; }
-    .muted { color: var(--color-text-3); font-size: 12px; }
+    .or { text-align: center; color: var(--color-text-3); font-size: var(--text-xs); margin: -4px 0 4px; }
+    .muted { color: var(--color-text-3); font-size: var(--text-xs); }
     .ftd-actions { display: flex; gap: 6px; } .spacer { flex: 1; }
     .ftd-actions button { display: inline-flex; align-items: center; gap: 6px; }
     .ftd-welly { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin: 0 0 14px; border-radius: 12px;
@@ -144,11 +144,11 @@ import { ConfirmService } from '../../ui/confirm.service';
     .ftd-welly-face { width: 44px; height: 44px; object-fit: contain; flex: none; }
     .ftd-welly-main { flex: 1; min-width: 0; display: grid; gap: 6px; font-size: var(--text-sm); color: var(--color-text); }
     .ftd-welly-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .ftd-welly-unsure { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--color-warn-soft); color: #b45309; }
+    .ftd-welly-unsure { font-size: var(--text-xs); font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--color-warn-soft); color: #b45309; }
     .ftd-welly-sum { line-height: 1.4; }
-    .ftd-welly-ev { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 12.5px; color: var(--color-text-2);
+    .ftd-welly-ev { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: var(--text-xs); color: var(--color-text-2);
       li { overflow-wrap: anywhere; } span { color: var(--color-text-3); margin-right: 6px; } span::after { content: ':'; } }
-    .ftd-welly-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; color: var(--color-text-2);
+    .ftd-welly-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: var(--text-xs); color: var(--color-text-2);
       button { display: inline-flex; align-items: center; gap: 4px; } }
   `]
 })

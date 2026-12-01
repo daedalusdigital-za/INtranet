@@ -151,10 +151,10 @@ interface Summary {
               </td>
               <td><div class="pk-cust"><span>{{ p.uploadedAt | date:'d MMM yyyy' }}</span><small>{{ p.uploadedByName || '' }}</small></div></td>
               <td class="actions">
-                <button mat-icon-button type="button" (click)="preview(p)" matTooltip="Preview pack here"><mat-icon>visibility</mat-icon></button>
-                <button mat-icon-button type="button" (click)="edit(p)" matTooltip="Edit invoice / order / customer / contents"><mat-icon>edit</mat-icon></button>
-                <button mat-icon-button type="button" (click)="view(p)" matTooltip="Open pack PDF in new tab"><mat-icon>open_in_new</mat-icon></button>
-                <button mat-icon-button type="button" [matMenuTriggerFor]="menu" matTooltip="More"><mat-icon>more_vert</mat-icon></button>
+                <button aria-label="Preview pack here" mat-icon-button type="button" (click)="preview(p)" matTooltip="Preview pack here"><mat-icon>visibility</mat-icon></button>
+                <button aria-label="Edit invoice / order / customer / contents" mat-icon-button type="button" (click)="edit(p)" matTooltip="Edit invoice / order / customer / contents"><mat-icon>edit</mat-icon></button>
+                <button aria-label="Open pack PDF in new tab" mat-icon-button type="button" (click)="view(p)" matTooltip="Open pack PDF in new tab"><mat-icon>open_in_new</mat-icon></button>
+                <button aria-label="More" mat-icon-button type="button" [matMenuTriggerFor]="menu" matTooltip="More"><mat-icon>more_vert</mat-icon></button>
                 <mat-menu #menu="matMenu">
                   <button mat-menu-item (click)="edit(p)"><mat-icon>edit</mat-icon> Edit details</button>
                   <button mat-menu-item (click)="download(p)"><mat-icon>download</mat-icon> Download</button>
@@ -222,8 +222,8 @@ interface Summary {
                       <ul class="pk-files">
                         @for (f of p.files; track f.id) {
                           <li><mat-icon>{{ kindIcon(f.kind) }}</mat-icon> <span>{{ kindLabel(f.kind) }}</span> <small>{{ f.originalFileName }} · {{ fmtSize(f.size) }}</small>
-                            <button mat-icon-button type="button" (click)="previewPart(p, f)" matTooltip="Preview"><mat-icon>visibility</mat-icon></button>
-                            <button mat-icon-button type="button" (click)="viewPart(p, f.id)" matTooltip="Open in new tab"><mat-icon>open_in_new</mat-icon></button></li>
+                            <button aria-label="Preview" mat-icon-button type="button" (click)="previewPart(p, f)" matTooltip="Preview"><mat-icon>visibility</mat-icon></button>
+                            <button aria-label="Open in new tab" mat-icon-button type="button" (click)="viewPart(p, f.id)" matTooltip="Open in new tab"><mat-icon>open_in_new</mat-icon></button></li>
                         }
                       </ul>
                     }

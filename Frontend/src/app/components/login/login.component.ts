@@ -136,7 +136,7 @@ import { companyLogo, COMPANY_NAMES } from '../../core/company-logos';
       .brand { min-height: 0; padding: 28px 24px; gap: 18px; }
       .pitch h1 { font-size: 26px; }
       .pitch p, .illus { display: none; }
-      .companies { gap: 8px 14px; font-size: 12px; }
+      .companies { gap: 8px 14px; font-size: var(--text-xs); }
       .co img { width: 22px; height: 22px; }
     }
   `]

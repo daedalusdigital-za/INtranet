@@ -8,7 +8,8 @@
 
     .logistics-dashboard {
       padding: var(--space-5);
-      max-width: 1600px;
+      padding-inline: var(--space-6); /* same side padding as every page */
+      max-width: var(--page-max);
       margin: 0 auto;
     }
 
@@ -804,7 +805,7 @@
       left: 4px;
       top: 50%;
       transform: translateY(-50%);
-      font-size: 0.5rem;
+      font-size: var(--text-xs);
       color: var(--color-on-primary);
       opacity: 0.6;
       font-weight: 700;
@@ -913,7 +914,7 @@
       right: 2px;
       background: var(--color-cat-purple);
       color: var(--color-on-primary);
-      font-size: 0.6rem;
+      font-size: var(--text-xs);
       font-weight: 700;
       min-width: 16px;
       height: 16px;
@@ -1144,6 +1145,27 @@
       width: 100%;
     }
 
+    /* Phone layout for loads: cards replace the table under 640px. */
+    .load-cards { display: none; list-style: none; margin: 0; padding: 0; }
+    @media (max-width: 640px) {
+      .loads-table { display: none; }
+      .load-cards { display: grid; gap: 10px; }
+    }
+    .load-card {
+      display: grid; gap: 8px; padding: 12px 14px; border-radius: var(--radius-lg);
+      background: var(--color-surface); border: 1px solid var(--color-line); box-shadow: var(--shadow-sm);
+      &.load-row-overdue { border-left: 4px solid var(--color-danger); }
+    }
+    .lc-main { all: unset; display: grid; gap: 4px; cursor: pointer; min-width: 0; }
+    .lc-main:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 6px; }
+    .lc-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .lc-num { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-md); }
+    .lc-date, .lc-meta { font-size: var(--text-sm); color: var(--color-text-3); }
+    .lc-cust { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lc-route { display: flex; align-items: center; gap: 4px; font-size: var(--text-sm); color: var(--color-text-2);
+      mat-icon { font-size: 16px; width: 16px; height: 16px; } }
+    .lc-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
     /* ── Live load indicator (scheduled for today) ─────────────── */
     /* Visual refresh: the global .live-dot (pulsing green) draws the dot; only spacing here. */
     .live-dot {
@@ -1155,10 +1177,11 @@
       align-items: center;
       gap: 7px;
       padding: 5px 14px;
-      border: none;
+      border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
       border-radius: 16px;
-      background: var(--color-danger);
-      color: var(--color-on-primary);
+      /* Red means a problem; a load out for delivery today is normal, so it uses the primary tint. */
+      background: var(--color-primary-soft);
+      color: var(--color-primary);
       font-size: var(--text-xs);
       font-weight: 700;
       letter-spacing: 0.5px;
@@ -1171,7 +1194,6 @@
 
       .live-dot {
         margin-right: 0;
-        color: var(--color-on-primary);
       }
     }
 
@@ -1191,23 +1213,8 @@
       background-color: var(--color-danger-soft);
     }
 
-    .load-row-today {
-      background-color: var(--color-warn-soft);
-      border-left: 4px solid var(--color-warn);
-    }
-
-    .modern-table ::ng-deep tr.load-row-today.mat-mdc-row:hover {
-      background-color: var(--color-warn-soft);
-    }
-
-    .load-row-tomorrow {
-      background-color: var(--color-primary-soft);
-      border-left: 4px solid var(--color-primary);
-    }
-
-    .modern-table ::ng-deep tr.load-row-tomorrow.mat-mdc-row:hover {
-      background-color: var(--color-primary-soft);
-    }
+    /* Only a late load is tinted (red = problem). Today's and tomorrow's loads are the normal
+       workload: the live dot and the date say enough, so those rows stay plain. */
 
     .route-cell {
       display: flex;
@@ -1494,7 +1501,7 @@
       }
       &.corner {
         margin-left: 8px;
-        font-size: 12px;
+        font-size: var(--text-xs);
         padding: 3px 10px;
         border-radius: 999px;
         display: inline-flex;
@@ -1514,7 +1521,7 @@
     .last-edited-cell {
       white-space: nowrap;
       .edited-by { display: block; font-size: var(--text-sm); }
-      .edited-at { display: block; color: var(--color-text-muted); font-size: 11px; }
+      .edited-at { display: block; color: var(--color-text-muted); font-size: var(--text-xs); }
       .muted { color: var(--color-text-muted); }
     }
     .maint-quick-range {
@@ -4011,7 +4018,7 @@
     .modern-stat-card .stat-content .stat-label,
     .secondary-stat-card .stat-content .stat-label,
     .maintenance-stat-card .stat-label {
-      font-size: 12px;
+      font-size: var(--text-xs);
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.06em;

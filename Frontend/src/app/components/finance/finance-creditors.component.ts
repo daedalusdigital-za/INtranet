@@ -108,7 +108,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
         <option value="">All payment types</option>
         @for (p of meta()!.paymentTypes; track p.key) { <option [value]="p.key">{{ p.title }}</option> }
       </select>
-      <button mat-icon-button (click)="loadBoard()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
+      <button aria-label="Refresh" mat-icon-button (click)="loadBoard()" matTooltip="Refresh"><mat-icon>refresh</mat-icon></button>
       @if (meta()!.me.isAdmin) { <a mat-stroked-button routerLink="/settings/payment-approvers" matTooltip="Companies & approvers are managed in Settings"><mat-icon>approval</mat-icon> Approvers</a> }
       @if (meta()!.me.clerk) { <button mat-flat-button color="primary" (click)="newOpen.set(true)"><mat-icon>add</mat-icon> New batch</button> }
     </div>
@@ -393,7 +393,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                   } @else {
                     <span class="chip ok"><mat-icon>picture_as_pdf</mat-icon> {{ pendingInvoiceFile.name }} @if (readInfo()) { · {{ readInfo() }} }</span>
                     @if (reading()) { <mat-spinner diameter="18"></mat-spinner> }
-                    <button mat-icon-button (click)="pendingInvoiceFile = null; readInfo.set('')" matTooltip="Remove"><mat-icon>close</mat-icon></button>
+                    <button aria-label="Remove" mat-icon-button (click)="pendingInvoiceFile = null; readInfo.set('')" matTooltip="Remove"><mat-icon>close</mat-icon></button>
                   }
                   <input #invFileInput type="file" accept="application/pdf" hidden (change)="staffFileChosen($event, 'req')">
                 </div>
@@ -431,7 +431,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                     <small>{{ isEWallet() ? 'Not needed for an eWallet payment.' : 'PDF. We read the bank details off it — or add it under the payment later.' }}</small>
                   } @else {
                     <span class="chip ok"><mat-icon>account_balance</mat-icon> {{ pendingStatementFile.name }} @if (statementInfo()) { · {{ statementInfo() }} }</span>
-                    <button mat-icon-button (click)="pendingStatementFile = null; statementInfo.set('')" matTooltip="Remove"><mat-icon>close</mat-icon></button>
+                    <button aria-label="Remove" mat-icon-button (click)="pendingStatementFile = null; statementInfo.set('')" matTooltip="Remove"><mat-icon>close</mat-icon></button>
                   }
                   <input #stmtFileInput type="file" accept="application/pdf" hidden (change)="staffFileChosen($event, 'stmt')">
                 </div>
@@ -481,10 +481,10 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                   @if (reading()) { <mat-spinner diameter="18"></mat-spinner> }
                 } @else if (pendingInvoiceFile) {
                   <span class="chip ok"><mat-icon>picture_as_pdf</mat-icon> {{ pendingInvoiceFile.name }} @if (readInfo()) { · {{ readInfo() }} }</span>
-                  <button mat-icon-button (click)="clearInvoice()" matTooltip="Remove"><mat-icon>close</mat-icon></button>
+                  <button aria-label="Remove" mat-icon-button (click)="clearInvoice()" matTooltip="Remove"><mat-icon>close</mat-icon></button>
                 } @else if (pendingLink) {
                   <span class="chip ok"><mat-icon>link</mat-icon> Books #{{ pendingLink.id }} · {{ pendingLink.supplierName }} · {{ pendingLink.invoiceNumber || 'no number' }} · R {{ pendingLink.total | number:'1.2-2' }}</span>
-                  <button mat-icon-button (click)="clearInvoice()" matTooltip="Unlink"><mat-icon>close</mat-icon></button>
+                  <button aria-label="Unlink" mat-icon-button (click)="clearInvoice()" matTooltip="Unlink"><mat-icon>close</mat-icon></button>
                 }
                 <input #invFileInput type="file" accept="application/pdf" hidden (change)="invoiceChosen($event)">
               </div>
@@ -495,7 +495,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                     <small>@if (needsRecon()) { <mat-icon>priority_high</mat-icon> Required — every invoice must come with its recon } @else { Expected with the invoice } (.xlsx, .xls, .csv or .pdf). We read it too and fill in what the invoice didn't.</small>
                   } @else {
                     <span class="chip ok"><mat-icon>table_view</mat-icon> {{ pendingReconFile.name }} @if (reconInfo()) { · {{ reconInfo() }} }</span>
-                    <button mat-icon-button (click)="pendingReconFile = null; reconInfo.set('')" matTooltip="Remove"><mat-icon>close</mat-icon></button>
+                    <button aria-label="Remove" mat-icon-button (click)="pendingReconFile = null; reconInfo.set('')" matTooltip="Remove"><mat-icon>close</mat-icon></button>
                   }
                   <input #reconFileInput type="file" accept=".xlsx,.xls,.csv,application/pdf" hidden (change)="reconChosen($event)">
                 </div>
@@ -506,7 +506,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                       <small><mat-icon>priority_high</mat-icon> Required with the recon — PDF only.</small>
                     } @else {
                       <span class="chip ok"><mat-icon>picture_as_pdf</mat-icon> {{ pendingSageFile.name }}</span>
-                      <button mat-icon-button (click)="pendingSageFile = null" matTooltip="Remove"><mat-icon>close</mat-icon></button>
+                      <button aria-label="Remove" mat-icon-button (click)="pendingSageFile = null" matTooltip="Remove"><mat-icon>close</mat-icon></button>
                     }
                     <input #sageFileInput type="file" accept="application/pdf" hidden (change)="sageChosen($event)">
                   </div>
@@ -628,10 +628,10 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                 @if (it.prepaymentOpen && it.paidAt) { <span class="pre">awaiting invoice + GRV</span> }
                 @if (it.decisionStatus !== 'Pending') { <span [class]="'dec ' + it.decisionStatus.toLowerCase()">{{ it.decisionStatus === 'SentBack' ? 'Sent back' : it.decisionStatus }}</span> }
                 <span class="amt">R {{ it.amount | number:'1.2-2' }}</span>
-                @if (previewableDocs(it).length) { <button mat-icon-button (click)="$event.stopPropagation(); previewItem(it)" [matTooltip]="'Preview all — approval sheet + ' + (previewableDocs(it).length === 1 ? 'the document' : previewableDocs(it).length + ' documents') + ' for this payment'"><mat-icon>visibility</mat-icon></button> }
+                @if (previewableDocs(it).length) { <button [attr.aria-label]="'Preview all — approval sheet + ' + (previewableDocs(it).length === 1 ? 'the document' : previewableDocs(it).length + ' documents') + ' for this payment'" mat-icon-button (click)="$event.stopPropagation(); previewItem(it)" [matTooltip]="'Preview all — approval sheet + ' + (previewableDocs(it).length === 1 ? 'the document' : previewableDocs(it).length + ' documents') + ' for this payment'"><mat-icon>visibility</mat-icon></button> }
                 @if (b.can.edit) {
-                  <button mat-icon-button (click)="$event.stopPropagation(); startItem(it)" matTooltip="Edit"><mat-icon>edit</mat-icon></button>
-                  <button mat-icon-button (click)="$event.stopPropagation(); removeItem(it)" matTooltip="Remove"><mat-icon>delete</mat-icon></button>
+                  <button aria-label="Edit" mat-icon-button (click)="$event.stopPropagation(); startItem(it)" matTooltip="Edit"><mat-icon>edit</mat-icon></button>
+                  <button aria-label="Remove" mat-icon-button (click)="$event.stopPropagation(); removeItem(it)" matTooltip="Remove"><mat-icon>delete</mat-icon></button>
                 }
               </div>
 
@@ -706,7 +706,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
             <h3><mat-icon>event_repeat</mat-icon> Payment schedule</h3>
             <small>Generated from the payments below — updates as you add them. Nothing to upload.</small>
             @if (b.items.length) {
-              <button mat-icon-button (click)="previewSchedule()" [disabled]="!schedule()?.lines?.length" matTooltip="Preview the schedule"><mat-icon>visibility</mat-icon></button>
+              <button aria-label="Preview the schedule" mat-icon-button (click)="previewSchedule()" [disabled]="!schedule()?.lines?.length" matTooltip="Preview the schedule"><mat-icon>visibility</mat-icon></button>
               <button mat-stroked-button (click)="downloadSchedule()" [disabled]="busy()"><mat-icon>download</mat-icon> Download Excel</button>
             }
           </header>
@@ -821,9 +821,9 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
               </div>
               <div class="act">
                 @for (d of ds; track d.id) {
-                  @if (!d.isNotApplicable) { <button mat-icon-button matTooltip="Preview" (click)="openDoc(d)"><mat-icon>visibility</mat-icon></button> }
-                  @if (b.can.edit) { <button mat-icon-button matTooltip="Remove" (click)="removeDoc(d)"><mat-icon>close</mat-icon></button> }
-                  @else if (b.can.uploadAfterLock && !d.isNotApplicable) { <button mat-icon-button matTooltip="Replace (reason required)" (click)="replaceDoc(d)"><mat-icon>published_with_changes</mat-icon></button> }
+                  @if (!d.isNotApplicable) { <button aria-label="Preview" mat-icon-button matTooltip="Preview" (click)="openDoc(d)"><mat-icon>visibility</mat-icon></button> }
+                  @if (b.can.edit) { <button aria-label="Remove" mat-icon-button matTooltip="Remove" (click)="removeDoc(d)"><mat-icon>close</mat-icon></button> }
+                  @else if (b.can.uploadAfterLock && !d.isNotApplicable) { <button aria-label="Replace (reason required)" mat-icon-button matTooltip="Replace (reason required)" (click)="replaceDoc(d)"><mat-icon>published_with_changes</mat-icon></button> }
                 }
                 @if (!r.filled && (b.can.edit || b.can.uploadAfterLock)) {
                   <button mat-stroked-button class="sm" [disabled]="busy()" (click)="pickFor(r.docType, itemId)"><mat-icon>upload</mat-icon> Upload</button>
@@ -850,8 +850,8 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                 </div>
                 <div class="act">
                   @for (d of ds; track d.id) {
-                    @if (!d.isNotApplicable) { <button mat-icon-button matTooltip="Preview" (click)="openDoc(d)"><mat-icon>visibility</mat-icon></button> }
-                    @if (b.can.edit) { <button mat-icon-button matTooltip="Remove" (click)="removeDoc(d)"><mat-icon>close</mat-icon></button> }
+                    @if (!d.isNotApplicable) { <button aria-label="Preview" mat-icon-button matTooltip="Preview" (click)="openDoc(d)"><mat-icon>visibility</mat-icon></button> }
+                    @if (b.can.edit) { <button aria-label="Remove" mat-icon-button matTooltip="Remove" (click)="removeDoc(d)"><mat-icon>close</mat-icon></button> }
                   }
                   @if (b.can.edit || b.can.uploadAfterLock) {
                     <button mat-stroked-button class="sm" [disabled]="busy()" (click)="pickFor(r.docType, itemId)"><mat-icon>upload</mat-icon> {{ r.filled ? 'Add another' : 'Upload' }}</button>
@@ -875,8 +875,8 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
               <small class="file">{{ d.originalFileName }} · {{ d.pageCount }} page{{ d.pageCount === 1 ? '' : 's' }}</small>
             </div>
             <div class="act">
-              <button mat-icon-button matTooltip="Preview" (click)="openDoc(d)"><mat-icon>visibility</mat-icon></button>
-              @if (b.can.edit) { <button mat-icon-button matTooltip="Remove" (click)="removeDoc(d)"><mat-icon>close</mat-icon></button> }
+              <button aria-label="Preview" mat-icon-button matTooltip="Preview" (click)="openDoc(d)"><mat-icon>visibility</mat-icon></button>
+              @if (b.can.edit) { <button aria-label="Remove" mat-icon-button matTooltip="Remove" (click)="removeDoc(d)"><mat-icon>close</mat-icon></button> }
             </div>
           </li>
         }

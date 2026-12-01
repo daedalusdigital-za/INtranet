@@ -81,17 +81,17 @@ interface PaletteRow {
     .cp-input mat-icon { color: var(--color-text-3); }
     .cp-input input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 500 16px var(--font-body); color: var(--color-text); }
     .cp-input input:focus { box-shadow: none; }
-    kbd { font: 500 11px var(--font-mono); color: var(--color-text-3); border: 1px solid var(--color-line-strong); border-radius: 5px; padding: 1px 6px; background: var(--color-surface); }
+    kbd { font: 500 var(--text-xs) var(--font-mono); color: var(--color-text-3); border: 1px solid var(--color-line-strong); border-radius: 5px; padding: 1px 6px; background: var(--color-surface); }
     .cp-list { overflow-y: auto; padding: 6px; }
-    .cp-group { font-size: 11px; font-weight: 750; color: var(--color-text-3); text-transform: uppercase; letter-spacing: 0.06em; padding: 10px 10px 6px; }
+    .cp-group { font-size: var(--text-xs); font-weight: 750; color: var(--color-text-3); text-transform: uppercase; letter-spacing: 0.06em; padding: 10px 10px 6px; }
     .cp-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; }
     .cp-row mat-icon { color: var(--color-text-3); font-size: 20px; width: 20px; height: 20px; }
     .cp-row.on { background: var(--color-primary-soft); }
     .cp-row.on mat-icon { color: var(--color-primary); }
     .cp-label { flex: 1; min-width: 0; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .cp-hint { font-size: 12.5px; color: var(--color-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+    .cp-hint { font-size: var(--text-xs); color: var(--color-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
     .cp-empty { padding: 20px 12px; color: var(--color-text-3); font-size: 13.5px; }
-    .cp-foot { display: flex; gap: 16px; padding: 9px 16px; border-top: 1px solid var(--color-line); font-size: 12px; color: var(--color-text-3); }
+    .cp-foot { display: flex; gap: 16px; padding: 9px 16px; border-top: 1px solid var(--color-line); font-size: var(--text-xs); color: var(--color-text-3); }
     .cp-busy { margin-left: auto; }
   `]
 })
@@ -153,7 +153,19 @@ export class CommandPaletteComponent implements OnInit, OnDestroy {
       this.peopleLoading.set(false);
       this.people.set(users ?? []);
     });
+    // Focus at once (the input exists already: static ViewChild), and again after render in case
+    // the element was not attached yet.
+    this.box.nativeElement.focus();
     queueMicrotask(() => this.box.nativeElement.focus());
+  }
+
+  /** Characters typed between Ctrl K and the box taking focus: the navbar hands them over here. */
+  typeAhead(text: string): void {
+    const el = this.box.nativeElement;
+    el.value = el.value + text;
+    this.onInput(el.value);
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
   }
 
   ngOnDestroy(): void {

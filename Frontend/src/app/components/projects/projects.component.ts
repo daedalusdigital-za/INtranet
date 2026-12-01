@@ -325,7 +325,7 @@ import { environment } from '../../../environments/environment';
 
     .dashboard-container {
       padding: var(--space-5) var(--space-6) var(--space-8);
-      max-width: 1400px;
+      max-width: var(--page-max);
       margin: 0 auto;
       background: transparent;
     }

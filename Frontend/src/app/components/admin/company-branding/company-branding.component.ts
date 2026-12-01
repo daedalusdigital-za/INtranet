@@ -46,8 +46,8 @@ interface BrandCompany { code: string; name: string; logo: BrandFile | null; log
                   <input type="file" hidden [accept]="k.accept" [disabled]="!!busy()" (change)="upload(c, k.key, $event)">
                 </label>
                 @if (file(c, k.key)) {
-                  <button mat-icon-button matTooltip="Download" (click)="download(c, k.key)"><mat-icon>download</mat-icon></button>
-                  <button mat-icon-button matTooltip="Remove" [disabled]="!!busy()" (click)="remove(c, k.key)"><mat-icon>delete_outline</mat-icon></button>
+                  <button aria-label="Download" mat-icon-button matTooltip="Download" (click)="download(c, k.key)"><mat-icon>download</mat-icon></button>
+                  <button aria-label="Remove" mat-icon-button matTooltip="Remove" [disabled]="!!busy()" (click)="remove(c, k.key)"><mat-icon>delete_outline</mat-icon></button>
                 }
               </div>
             </section>

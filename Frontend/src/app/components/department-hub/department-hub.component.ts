@@ -394,7 +394,7 @@ import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component'
   `,
   styles: [`
     .hub-container {
-      padding: 80px 32px 32px;
+      padding: var(--space-5) var(--space-6) var(--space-8);
       min-height: 100vh;
       position: relative;
       background: var(--color-canvas);
@@ -402,7 +402,7 @@ import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component'
     }
 
     .header-section {
-      max-width: 1600px;
+      max-width: var(--page-max);
       margin: 0 auto 24px;
     }
 
@@ -579,7 +579,7 @@ import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component'
     }
 
     .upload-progress-bar {
-      max-width: 1600px;
+      max-width: var(--page-max);
       margin: 0 auto 16px;
       background: var(--color-surface);
       border: 1px solid var(--color-line);
@@ -629,7 +629,7 @@ import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component'
     }
 
     .files-container {
-      max-width: 1600px;
+      max-width: var(--page-max);
       margin: 0 auto;
     }
 
@@ -865,7 +865,7 @@ import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component'
 
     @media (max-width: 768px) {
       .hub-container {
-        padding: 72px 16px 16px;
+        padding: var(--space-4);
       }
 
       .header-top {

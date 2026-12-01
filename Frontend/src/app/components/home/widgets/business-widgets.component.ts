@@ -105,7 +105,7 @@ export interface TrackerStep {
     .tone-warn .pt-ic { background: var(--color-warn-soft); color: var(--color-warn); }
     .tone-danger .pt-ic { background: var(--color-danger-soft); color: var(--color-danger); }
     .pt-ic mat-icon { font-size: 20px; width: 20px; height: 20px; }
-    .pt-badge { position: absolute; top: -6px; right: -8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--color-danger); color: #fff; font: 700 10px/18px var(--font-sans, inherit); font-style: normal; }
+    .pt-badge { position: absolute; top: -6px; right: -8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--color-danger); color: #fff; font: 700 var(--text-xs)/18px var(--font-sans, inherit); font-style: normal; }
     .tone-warn .pt-badge { background: var(--color-warn); }
     .pt-n { font-size: var(--text-xl); font-weight: 800; line-height: 1.1; margin-top: 4px; }
     .pt-t { font-size: var(--text-xs); font-weight: 700; color: var(--color-text-2); }
@@ -278,9 +278,9 @@ const SERIES_COLOURS: Record<string, string> = { PMT: '#2563eb', ACM: '#16a34a',
     .sg-key i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
     .sg-key b { color: var(--color-text-3); font-weight: 700; }
     .sg-key.off { opacity: .45; text-decoration: line-through; }
-    .sg-chart { display: block; width: 100%; height: 190px; padding: 0 var(--space-2); }
+    .sg-chart { display: block; box-sizing: border-box; width: 100%; height: 190px; padding: 0 var(--space-2); }
     .sg-grid { stroke: var(--color-line); stroke-width: 1; }
-    .sg-ylab, .sg-xlab { font-size: 10px; fill: var(--color-text-3); }
+    .sg-ylab, .sg-xlab { font-size: var(--text-xs); fill: var(--color-text-3); }
     .sg-area { opacity: .08; }
     .sg-line { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
     .sg-pt { stroke: var(--color-surface); stroke-width: 1.5; cursor: help; }

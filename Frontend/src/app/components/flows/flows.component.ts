@@ -91,7 +91,11 @@ export class FlowsComponent implements OnInit, OnDestroy {
   isDesigner = computed(() => this.catalog()?.isDesigner ?? false);
   openMyTasks = computed(() => this.myTasks().filter(t => t.status === 'open' || t.status === 'escalated'));
   overdueMyTasks = computed(() => this.openMyTasks().filter(t => t.isOverdue));
-  startable = computed(() => this.flows().filter(f => f.canStart && !f.departmentName));
+  /** Every flow this user can start — process flows first, then human (department) flows, so the
+   *  Overview never says "nothing to start" while the Human flows tab lists startable flows. */
+  startable = computed(() => this.flows().filter(f => f.canStart)
+    .sort((a, b) => Number(!!a.departmentName) - Number(!!b.departmentName)
+      || (a.departmentName ?? '').localeCompare(b.departmentName ?? '') || a.name.localeCompare(b.name)));
   processFlows = computed(() => this.flows().filter(f => !f.departmentName));
   opsFlows = computed(() => this.flows().filter(f => !!f.departmentName));
   /** Departments that have at least one operational flow, in catalog order (then any extras). */

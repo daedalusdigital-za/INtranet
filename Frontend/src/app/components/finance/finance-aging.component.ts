@@ -115,7 +115,7 @@ type SortKey = keyof Pick<AgingCustomer, 'name' | 'current' | 'd30' | 'd60' | 'd
               <table class="ag-docs"><thead><tr><th>Invoice</th><th>Customer</th><th>PO</th><th>Doc date</th><th class="num">Age</th><th class="num">Balance</th><th></th></tr></thead><tbody>
                 @for (i of noPodForCompany(); track i.documentNumber) {
                   <tr><td class="mono"><button class="inv-link" (click)="openInvoice(i.documentNumber)">{{ i.documentNumber }}</button></td><td>{{ i.customerName }}<small>{{ i.customerCode }}</small></td><td>{{ i.poNumber || '—' }}</td><td>{{ i.documentDate | date:'dd MMM yy' }}</td><td class="num"><span class="badge danger">{{ i.ageDays }}d</span></td><td class="num">{{ i.balance | number:'1.2-2' }}</td>
-                    <td><button mat-icon-button (click)="open360(i.customerCode)" matTooltip="Customer 360"><mat-icon>hub</mat-icon></button></td></tr>
+                    <td><button aria-label="Customer 360" mat-icon-button (click)="open360(i.customerCode)" matTooltip="Customer 360"><mat-icon>hub</mat-icon></button></td></tr>
                 }
               </tbody></table>
             }
@@ -151,7 +151,7 @@ type SortKey = keyof Pick<AgingCustomer, 'name' | 'current' | 'd30' | 'd60' | 'd
                   <td class="num danger" [class.zero]="!c.d120">{{ c.d120 | number:'1.2-2' }}</td>
                   <td class="num total" [class.credit]="c.balance < 0">{{ c.balance | number:'1.2-2' }}</td>
                   <td class="num">@if (c.maxDaysOver > 0) { <span class="badge" [class.warn]="c.maxDaysOver <= 60" [class.danger]="c.maxDaysOver > 60">{{ c.maxDaysOver }}d over</span> } @else { <span class="muted">—</span> }</td>
-                  <td class="chev"><button mat-icon-button (click)="open360(c.code); $event.stopPropagation()" matTooltip="Customer 360 — across all companies"><mat-icon>hub</mat-icon></button><mat-icon>{{ expanded() === c.code ? 'expand_less' : 'expand_more' }}</mat-icon></td>
+                  <td class="chev"><button aria-label="Customer 360 — across all companies" mat-icon-button (click)="open360(c.code); $event.stopPropagation()" matTooltip="Customer 360 — across all companies"><mat-icon>hub</mat-icon></button><mat-icon>{{ expanded() === c.code ? 'expand_less' : 'expand_more' }}</mat-icon></td>
                 </tr>
                 @if (expanded() === c.code) {
                   <tr class="detail"><td colspan="9">

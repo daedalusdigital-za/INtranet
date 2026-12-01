@@ -256,7 +256,7 @@ interface PumaOrder {
                   <td>{{ o.date ? (o.date | date:'dd MMM yyyy') : '—' }}</td>
                   <td class="slip-cell">
                     @if (o.hasSlip) {
-                      <button type="button" class="slip-thumb" (click)="viewSlip(o)" matTooltip="View slip photo">
+                      <button aria-label="View slip photo" type="button" class="slip-thumb" (click)="viewSlip(o)" matTooltip="View slip photo">
                         <mat-icon>image</mat-icon>
                       </button>
                     }
