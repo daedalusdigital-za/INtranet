@@ -142,7 +142,7 @@ th{{width:32%;background:#f3f4f6;font-weight:bold}} .amt{{font-size:14pt;font-we
         using (var dest = new PdfDocument(writer))
         {
             var merger = new PdfMerger(dest);
-            using (var src = new PdfDocument(new PdfReader(new MemoryStream(sheet)))) merger.Merge(src, 1, src.GetNumberOfPages());
+            using (var src = new PdfDocument(new PdfReader(new MemoryStream(sheet)).SetUnethicalReading(true))) merger.Merge(src, 1, src.GetNumberOfPages());
             var docs = b.Documents.Where(d => d.StoragePath != null && !d.IsNotApplicable && (d.ContentType ?? "").Contains("pdf", StringComparison.OrdinalIgnoreCase)
                                               && (itemId == null || d.ItemId == itemId))
                 .OrderBy(d => d.ItemId ?? 0).ThenBy(d => d.Id);
@@ -153,7 +153,7 @@ th{{width:32%;background:#f3f4f6;font-weight:bold}} .amt{{font-size:14pt;font-we
                 try
                 {
                     var stamped = stamp ? Stamp(File.ReadAllBytes(path), b, slots, d) : File.ReadAllBytes(path);
-                    using var src = new PdfDocument(new PdfReader(new MemoryStream(stamped)));
+                    using var src = new PdfDocument(new PdfReader(new MemoryStream(stamped)).SetUnethicalReading(true));
                     merger.Merge(src, 1, src.GetNumberOfPages());
                 }
                 catch (Exception e) { _log.LogWarning(e, "Could not merge {Doc} into signed pack {Batch}", d.OriginalFileName, b.BatchNumber); }
@@ -166,7 +166,7 @@ th{{width:32%;background:#f3f4f6;font-weight:bold}} .amt{{font-size:14pt;font-we
     private static byte[] Stamp(byte[] pdfBytes, PaymentBatch b, List<Slot> slots, PaymentBatchDocument d)
     {
         using var ms = new MemoryStream();
-        using (var pdf = new PdfDocument(new PdfReader(new MemoryStream(pdfBytes)), new PdfWriter(ms)))
+        using (var pdf = new PdfDocument(new PdfReader(new MemoryStream(pdfBytes)).SetUnethicalReading(true), new PdfWriter(ms)))
         {
             var page = pdf.GetLastPage();
             var size = page.GetPageSize();
