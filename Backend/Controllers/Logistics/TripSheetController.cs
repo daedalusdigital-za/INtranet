@@ -2514,6 +2514,25 @@ namespace ProjectTracker.API.Controllers.Logistics
             }
         }
 
+        /// <summary>
+        /// The Create tripsheet dialog calls this after it saves a load built from an Excel import:
+        /// files the stashed Excel (and trip sheet + picking slip PDFs) against the load. Does nothing
+        /// when the batch's Excel is not in the stash (already filed, or never stashed).
+        /// </summary>
+        [HttpPost("{loadId}/attach-import")]
+        public async Task<IActionResult> AttachImport(int loadId, [FromBody] AttachImportRequest request)
+        {
+            if (!Guid.TryParse(request?.BatchId, out var batch)) return BadRequest(new { message = "A valid batch id is required" });
+            if (!await _context.Loads.AnyAsync(l => l.Id == loadId)) return NotFound(new { message = "Load not found" });
+            var batchId = batch.ToString();
+            var stashed = Directory.Exists(ImportStashDir) && Directory.GetFiles(ImportStashDir, $"{batchId}__*").Any();
+            if (!stashed) return Ok(new { attached = false });
+            await AttachImportArtifactsAsync(loadId, batchId);
+            return Ok(new { attached = true });
+        }
+
+        public class AttachImportRequest { public string? BatchId { get; set; } }
+
         /// <summary>List attachments for a load.</summary>
         [HttpGet("{loadId}/attachments")]
         public async Task<IActionResult> GetLoadAttachments(int loadId)

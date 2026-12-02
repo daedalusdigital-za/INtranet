@@ -11215,6 +11215,20 @@ export class CreateTripsheetDialog implements AfterViewInit, OnDestroy {
   removePortalShipment(s: any): void {
     this.selectedPortalShipments = this.selectedPortalShipments.filter(x => x.id !== s.id);
   }
+  /**
+   * A tripsheet built from an Excel import: once the load is saved, file that Excel on it (plus trip sheet and
+   * picking slip PDFs) and in Documents › Logistics › Tripsheet Imports. Never blocks or fails the save.
+   */
+  private attachImportExcel(loadId: number): Promise<void> {
+    const batchId = this.data.isImport ? this.data.batchId : null;
+    if (!loadId || !batchId) return Promise.resolve();
+    return new Promise(resolve => {
+      this.http.post(`${environment.apiUrl}/logistics/tripsheet/${loadId}/attach-import`, { batchId }).subscribe({
+        next: () => resolve(),
+        error: err => { console.warn('Could not file the import Excel on the tripsheet', err); resolve(); }
+      });
+    });
+  }
   /** After the load is created/updated, put the selected portal shipments on it (server adds stops + issues waybills). */
   private planPortalShipments(loadId: number): Promise<void> {
     const ids = this.selectedPortalShipments.map(s => s.id);
@@ -13662,6 +13676,7 @@ export class CreateTripsheetDialog implements AfterViewInit, OnDestroy {
       next: async (result: any) => {
         const loadId = isUpdate ? loadIdToUpdate : result.id;
         await this.planPortalShipments(loadId);
+        await this.attachImportExcel(loadId);
         // Download the PDF
         this.http.get(`${environment.apiUrl}/logistics/tripsheet/${loadId}/pdf`, { responseType: 'text' }).subscribe({
           next: (html) => {
@@ -13781,6 +13796,7 @@ export class CreateTripsheetDialog implements AfterViewInit, OnDestroy {
       next: async (result: any) => {
         const loadId = isUpdate ? loadIdToUpdate : result.id;
         await this.planPortalShipments(loadId);
+        await this.attachImportExcel(loadId);
         
         // Send email with the tripsheet
         this.http.post(`${environment.apiUrl}/logistics/tripsheet/${loadId}/email`, {
