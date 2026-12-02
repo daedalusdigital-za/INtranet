@@ -44,6 +44,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { forkJoin, of, Subject, firstValueFrom } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { ImportExcelViewComponent } from './import-excel-view.component';
 import { WellyActivityService } from '../../services/welly-activity.service';
 import { NavbarComponent } from '../shared/navbar/navbar.component';
 import { GoogleMapsModule } from '@angular/google-maps';
@@ -17527,7 +17528,8 @@ export class UpdateLoadStatusDialog {
     MatDividerModule,
     MatChipsModule,
     MatTabsModule,
-    MatTooltipModule
+    MatTooltipModule,
+    ImportExcelViewComponent
   ],
   template: `
     <h2 mat-dialog-title>
@@ -17536,7 +17538,7 @@ export class UpdateLoadStatusDialog {
     </h2>
     
     <mat-dialog-content class="load-details-content">
-      <mat-tab-group>
+      <mat-tab-group [(selectedIndex)]="tabIndex">
         <!-- Overview Tab -->
         <mat-tab label="Overview">
           <div class="details-section">
@@ -17714,24 +17716,8 @@ export class UpdateLoadStatusDialog {
                 <mat-icon>download</mat-icon>
               </button>
             </div>
-            <div class="excel-view" *ngIf="excelFor">
-              <p class="excel-note" *ngIf="excelLoading">Opening the spreadsheet&hellip;</p>
-              <p class="excel-note" *ngIf="excelError">{{ excelError }}</p>
-              <ng-container *ngIf="!excelLoading && !excelError && excelSheets.length">
-                <div class="excel-sheets" *ngIf="excelSheets.length > 1" role="tablist" aria-label="Sheets">
-                  <button *ngFor="let s of excelSheets; let i = index" type="button" role="tab"
-                          [attr.aria-selected]="i === excelSheet" [class.on]="i === excelSheet" (click)="excelSheet = i">{{ s.name }}</button>
-                </div>
-                <div class="excel-scroll">
-                  <table>
-                    <tr *ngFor="let row of excelSheets[excelSheet].rows; let r = index" [class.head]="r === 0">
-                      <td *ngFor="let c of row">{{ c }}</td>
-                    </tr>
-                  </table>
-                </div>
-                <p class="excel-note" *ngIf="excelSheets[excelSheet].more">Showing the first {{ excelSheets[excelSheet].rows.length }} rows. Download it to see the rest.</p>
-                <p class="excel-note" *ngIf="!excelSheets[excelSheet].rows.length">This sheet is empty.</p>
-              </ng-container>
+            <div class="excel-view" *ngIf="excelFor as id">
+              <app-import-excel-view [attachmentId]="id" [fileName]="excelName"></app-import-excel-view>
             </div>
             <div class="empty-state" *ngIf="!loadingAttachments && attachments.length === 0">
               <mat-icon>attach_file</mat-icon>
@@ -17748,6 +17734,10 @@ export class UpdateLoadStatusDialog {
 
     <mat-dialog-actions align="end">
       <button mat-button (click)="onClose()">Close</button>
+      <button mat-stroked-button color="primary" *ngIf="excelAttachment" (click)="showExcel()">
+        <mat-icon>table_chart</mat-icon>
+        Imported Excel
+      </button>
       <button mat-raised-button color="primary" *ngIf="data.id">
         <mat-icon>print</mat-icon>
         Print TripSheet
@@ -17970,26 +17960,17 @@ export class UpdateLoadStatusDialog {
     }
     .empty-hint { font-size: var(--text-xs); color: var(--color-text-3); margin-top: 4px; }
     .excel-view { margin: -2px 0 12px; }
-    .excel-note { margin: 6px 0; font-size: var(--text-sm); color: var(--color-text-3); }
-    .excel-sheets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;
-      button { border: 1px solid var(--color-line); background: var(--color-canvas); color: var(--color-text-2); border-radius: 999px; padding: 3px 12px; font: inherit; font-size: var(--text-xs); cursor: pointer; }
-      button.on { background: var(--color-primary); border-color: var(--color-primary); color: #fff; } }
-    .excel-scroll { max-height: 420px; overflow: auto; border: 1px solid var(--color-line); border-radius: 8px; }
-    .excel-scroll table { border-collapse: collapse; font-size: var(--text-xs); min-width: 100%; }
-    .excel-scroll td { border: 1px solid var(--color-line); padding: 4px 8px; white-space: nowrap; color: var(--color-text); }
-    .excel-scroll tr.head td { position: sticky; top: 0; background: var(--color-surface-2); font-weight: 700; }
   `]
 })
 export class ViewLoadDetailsDialog {
   attachments: any[] = [];
   loadingAttachments = false;
-  /** The imported Excel shown inline (attachment id), and its sheets as plain text rows. */
+  /** The imported Excel shown inline in the Attachments tab (attachment id). */
   excelFor: number | null = null;
-  excelLoading = false;
-  excelError = '';
-  excelSheets: { name: string; rows: string[][]; more: boolean }[] = [];
-  excelSheet = 0;
-  private static readonly ExcelMaxRows = 500;
+  excelName = '';
+  tabIndex = 0;
+  private static readonly AttachmentsTab = 3;
+  get excelAttachment(): any { return this.attachments.find(a => a.category === 'ImportExcel') ?? null; }
 
   constructor(
     public dialogRef: MatDialogRef<ViewLoadDetailsDialog>,
@@ -18026,34 +18007,18 @@ export class ViewLoadDetailsDialog {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 
-  /** Show (or hide) the imported Excel as a table, read in the browser from the stored file. */
+  /** Show (or hide) the imported Excel as a table under its attachment row. */
   toggleExcel(att: any): void {
     if (this.excelFor === att.id) { this.excelFor = null; return; }
-    this.excelFor = att.id; this.excelLoading = true; this.excelError = ''; this.excelSheets = []; this.excelSheet = 0;
-    this.http.get(`${this.apiUrl}/logistics/tripsheet/attachments/${att.id}/download`, { responseType: 'arraybuffer' }).subscribe({
-      next: async (buf) => {
-        try {
-          const XLSX = await import('xlsx');
-          if (this.excelFor !== att.id) return;   // closed or switched while loading
-          const wb = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true });
-          const max = ViewLoadDetailsDialog.ExcelMaxRows;
-          this.excelSheets = wb.SheetNames.map(name => {
-            const all = XLSX.utils.sheet_to_json<any[]>(wb.Sheets[name], { header: 1, raw: false, blankrows: false, defval: '' });
-            // Width = last column that holds something (sheets often claim thousands of empty formatted columns).
-            const width = Math.min(60, all.reduce((w, r) => {
-              for (let i = r.length - 1; i >= w; i--) if (String(r[i] ?? '').trim()) return i + 1;
-              return w;
-            }, 0));
-            const rows = all.slice(0, max).map(r => Array.from({ length: width }, (_, i) => String(r[i] ?? '')));
-            return { name, rows, more: all.length > max };
-          });
-        } catch {
-          this.excelError = 'This spreadsheet could not be opened here. Download it instead.';
-        }
-        if (this.excelFor === att.id) this.excelLoading = false;
-      },
-      error: () => { this.excelLoading = false; this.excelError = 'The spreadsheet could not be fetched. Download it instead.'; }
-    });
+    this.excelFor = att.id; this.excelName = att.fileName;
+  }
+
+  /** The "Imported Excel" button: jump to Attachments with the spreadsheet open. */
+  showExcel(): void {
+    const att = this.excelAttachment;
+    if (!att) return;
+    this.tabIndex = ViewLoadDetailsDialog.AttachmentsTab;
+    this.excelFor = att.id; this.excelName = att.fileName;
   }
 
   downloadAttachment(att: any): void {
@@ -26231,7 +26196,7 @@ export class TripsheetEmailRecipientsDialog {
 @Component({
   selector: 'app-tripsheet-document-preview-dialog',
   standalone: true,
-  imports: [CommonModule, MatDialogModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatTooltipModule, MatButtonToggleModule, FormsModule],
+  imports: [CommonModule, MatDialogModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatTooltipModule, MatButtonToggleModule, FormsModule, ImportExcelViewComponent],
   template: `
     <div class="ts-doc-preview">
       <div class="doc-header">
@@ -26254,20 +26219,31 @@ export class TripsheetEmailRecipientsDialog {
             <mat-button-toggle value="delivery-note">
               <mat-icon>receipt</mat-icon> Delivery Notes
             </mat-button-toggle>
+            @if (excelAtt) {
+              <mat-button-toggle value="excel">
+                <mat-icon>table_chart</mat-icon> Imported Excel
+              </mat-button-toggle>
+            }
           </mat-button-toggle-group>
-          <button aria-label="Print" mat-icon-button (click)="print()" matTooltip="Print" [disabled]="loading">
-            <mat-icon>print</mat-icon>
-          </button>
-          <button aria-label="Download PDF" mat-icon-button (click)="downloadPdf()" matTooltip="Download PDF" [disabled]="loading">
-            <mat-icon>download</mat-icon>
-          </button>
+          @if (mode !== 'excel') {
+            <button aria-label="Print" mat-icon-button (click)="print()" matTooltip="Print" [disabled]="loading">
+              <mat-icon>print</mat-icon>
+            </button>
+            <button aria-label="Download PDF" mat-icon-button (click)="downloadPdf()" matTooltip="Download PDF" [disabled]="loading">
+              <mat-icon>download</mat-icon>
+            </button>
+          }
           <button aria-label="Close" mat-icon-button mat-dialog-close matTooltip="Close">
             <mat-icon>close</mat-icon>
           </button>
         </div>
       </div>
 
-      @if (loading) {
+      @if (mode === 'excel' && excelAtt) {
+        <div class="doc-excel">
+          <app-import-excel-view [attachmentId]="excelAtt.id" [fileName]="excelAtt.fileName"></app-import-excel-view>
+        </div>
+      } @else if (loading) {
         <div class="doc-loading">
           <mat-spinner diameter="40"></mat-spinner>
           <p>Loading {{ modeLabel().toLowerCase() }}...</p>
@@ -26330,17 +26306,21 @@ export class TripsheetEmailRecipientsDialog {
     .sel-chip.active { background: var(--color-surface); color: var(--color-primary); border-color: var(--color-surface); font-weight: 700; }
     .doc-error mat-icon { font-size: 48px; width: 48px; height: 48px; color: var(--color-danger); }
     .doc-frame { flex: 1; width: 100%; border: none; background: var(--color-surface); }
+    .doc-excel { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px; background: var(--color-surface); --xv-max-height: calc(90vh - 150px); }
   `]
 })
 export class TripsheetDocumentPreviewDialog implements OnInit {
   loading = true;
   error: string | null = null;
-  mode: 'tripsheet' | 'picking' | 'invoice' | 'delivery-note' = 'tripsheet';
+  mode: 'tripsheet' | 'picking' | 'invoice' | 'delivery-note' | 'excel' = 'tripsheet';
+  /** The Excel this trip sheet was imported from, when there is one (adds the "Imported Excel" view). */
+  excelAtt: { id: number; fileName: string } | null = null;
   safeHtml: SafeHtml | null = null;
   loadNumber: string | null = null;
   invoiceList: Array<{ transactionNumber: string; company: string; customerName: string; lineCount: number; total: number }> = [];
   selectedTxn: string | null = null;
   private rawHtml = '';
+  private loadedFor: string | null = null;
   private apiUrl = environment.apiUrl;
 
   constructor(
@@ -26359,6 +26339,7 @@ export class TripsheetDocumentPreviewDialog implements OnInit {
       case 'picking': return 'Picking Slip';
       case 'invoice': return 'Tax Invoices';
       case 'delivery-note': return 'Delivery Notes';
+      case 'excel': return 'Imported Excel';
       default: return 'Trip Sheet';
     }
   }
@@ -26368,6 +26349,7 @@ export class TripsheetDocumentPreviewDialog implements OnInit {
       case 'picking': return 'inventory_2';
       case 'invoice': return 'receipt_long';
       case 'delivery-note': return 'receipt';
+      case 'excel': return 'table_chart';
       default: return 'description';
     }
   }
@@ -26375,6 +26357,13 @@ export class TripsheetDocumentPreviewDialog implements OnInit {
   ngOnInit(): void {
     this.loadDocument();
     this.loadInvoiceList();
+    this.http.get<any[]>(`${this.apiUrl}/logistics/tripsheet/${this.data.loadId}/attachments`).subscribe({
+      next: list => {
+        const x = (list || []).find(a => a.category === 'ImportExcel');
+        this.excelAtt = x ? { id: x.id, fileName: x.fileName } : null;
+      },
+      error: () => this.excelAtt = null
+    });
   }
 
   loadInvoiceList(): void {
@@ -26390,9 +26379,12 @@ export class TripsheetDocumentPreviewDialog implements OnInit {
     this.loadDocument();
   }
 
-  switchMode(mode: 'tripsheet' | 'picking' | 'invoice' | 'delivery-note'): void {
+  switchMode(mode: 'tripsheet' | 'picking' | 'invoice' | 'delivery-note' | 'excel'): void {
     if (mode === this.mode) return;
+    const fromExcel = this.mode === 'excel';
     this.mode = mode;
+    if (mode === 'excel') return;            // the Excel view loads itself
+    if (fromExcel && this.rawHtml && !this.error && this.loadedFor === mode) return;
     this.loadDocument();
   }
 
@@ -26414,8 +26406,10 @@ export class TripsheetDocumentPreviewDialog implements OnInit {
       default:
         url = `${this.apiUrl}/logistics/tripsheet/${this.data.loadId}/pdf`;
     }
+    const loadingFor = this.mode;
     this.http.get(url, { responseType: 'text' }).subscribe({
       next: (html) => {
+        this.loadedFor = loadingFor;
         this.rawHtml = html;
         // Safe: only rendered via <iframe sandbox="allow-same-origin"> (no allow-scripts), so scripts/handlers in it can never execute.
         this.safeHtml = this.sanitizer.bypassSecurityTrustHtml(html);
