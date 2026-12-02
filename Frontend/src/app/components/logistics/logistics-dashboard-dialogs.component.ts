@@ -17705,9 +17705,33 @@ export class UpdateLoadStatusDialog {
                   <span *ngIf="att.uploadedBy">&bull; {{ att.uploadedBy }}</span>
                 </div>
               </div>
+              <button *ngIf="att.category === 'ImportExcel'" mat-icon-button color="primary" (click)="toggleExcel(att)"
+                      [attr.aria-label]="excelFor === att.id ? 'Hide the spreadsheet' : 'View the spreadsheet'"
+                      [matTooltip]="excelFor === att.id ? 'Hide' : 'View'">
+                <mat-icon>{{ excelFor === att.id ? 'visibility_off' : 'visibility' }}</mat-icon>
+              </button>
               <button aria-label="Download" mat-icon-button color="primary" (click)="downloadAttachment(att)" matTooltip="Download">
                 <mat-icon>download</mat-icon>
               </button>
+            </div>
+            <div class="excel-view" *ngIf="excelFor">
+              <p class="excel-note" *ngIf="excelLoading">Opening the spreadsheet&hellip;</p>
+              <p class="excel-note" *ngIf="excelError">{{ excelError }}</p>
+              <ng-container *ngIf="!excelLoading && !excelError && excelSheets.length">
+                <div class="excel-sheets" *ngIf="excelSheets.length > 1" role="tablist" aria-label="Sheets">
+                  <button *ngFor="let s of excelSheets; let i = index" type="button" role="tab"
+                          [attr.aria-selected]="i === excelSheet" [class.on]="i === excelSheet" (click)="excelSheet = i">{{ s.name }}</button>
+                </div>
+                <div class="excel-scroll">
+                  <table>
+                    <tr *ngFor="let row of excelSheets[excelSheet].rows; let r = index" [class.head]="r === 0">
+                      <td *ngFor="let c of row">{{ c }}</td>
+                    </tr>
+                  </table>
+                </div>
+                <p class="excel-note" *ngIf="excelSheets[excelSheet].more">Showing the first {{ excelSheets[excelSheet].rows.length }} rows. Download it to see the rest.</p>
+                <p class="excel-note" *ngIf="!excelSheets[excelSheet].rows.length">This sheet is empty.</p>
+              </ng-container>
             </div>
             <div class="empty-state" *ngIf="!loadingAttachments && attachments.length === 0">
               <mat-icon>attach_file</mat-icon>
@@ -17945,11 +17969,27 @@ export class UpdateLoadStatusDialog {
       color: var(--color-primary);
     }
     .empty-hint { font-size: var(--text-xs); color: var(--color-text-3); margin-top: 4px; }
+    .excel-view { margin: -2px 0 12px; }
+    .excel-note { margin: 6px 0; font-size: var(--text-sm); color: var(--color-text-3); }
+    .excel-sheets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;
+      button { border: 1px solid var(--color-line); background: var(--color-canvas); color: var(--color-text-2); border-radius: 999px; padding: 3px 12px; font: inherit; font-size: var(--text-xs); cursor: pointer; }
+      button.on { background: var(--color-primary); border-color: var(--color-primary); color: #fff; } }
+    .excel-scroll { max-height: 420px; overflow: auto; border: 1px solid var(--color-line); border-radius: 8px; }
+    .excel-scroll table { border-collapse: collapse; font-size: var(--text-xs); min-width: 100%; }
+    .excel-scroll td { border: 1px solid var(--color-line); padding: 4px 8px; white-space: nowrap; color: var(--color-text); }
+    .excel-scroll tr.head td { position: sticky; top: 0; background: var(--color-surface-2); font-weight: 700; }
   `]
 })
 export class ViewLoadDetailsDialog {
   attachments: any[] = [];
   loadingAttachments = false;
+  /** The imported Excel shown inline (attachment id), and its sheets as plain text rows. */
+  excelFor: number | null = null;
+  excelLoading = false;
+  excelError = '';
+  excelSheets: { name: string; rows: string[][]; more: boolean }[] = [];
+  excelSheet = 0;
+  private static readonly ExcelMaxRows = 500;
 
   constructor(
     public dialogRef: MatDialogRef<ViewLoadDetailsDialog>,
@@ -17984,6 +18024,36 @@ export class ViewLoadDetailsDialog {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  /** Show (or hide) the imported Excel as a table, read in the browser from the stored file. */
+  toggleExcel(att: any): void {
+    if (this.excelFor === att.id) { this.excelFor = null; return; }
+    this.excelFor = att.id; this.excelLoading = true; this.excelError = ''; this.excelSheets = []; this.excelSheet = 0;
+    this.http.get(`${this.apiUrl}/logistics/tripsheet/attachments/${att.id}/download`, { responseType: 'arraybuffer' }).subscribe({
+      next: async (buf) => {
+        try {
+          const XLSX = await import('xlsx');
+          if (this.excelFor !== att.id) return;   // closed or switched while loading
+          const wb = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true });
+          const max = ViewLoadDetailsDialog.ExcelMaxRows;
+          this.excelSheets = wb.SheetNames.map(name => {
+            const all = XLSX.utils.sheet_to_json<any[]>(wb.Sheets[name], { header: 1, raw: false, blankrows: false, defval: '' });
+            // Width = last column that holds something (sheets often claim thousands of empty formatted columns).
+            const width = Math.min(60, all.reduce((w, r) => {
+              for (let i = r.length - 1; i >= w; i--) if (String(r[i] ?? '').trim()) return i + 1;
+              return w;
+            }, 0));
+            const rows = all.slice(0, max).map(r => Array.from({ length: width }, (_, i) => String(r[i] ?? '')));
+            return { name, rows, more: all.length > max };
+          });
+        } catch {
+          this.excelError = 'This spreadsheet could not be opened here. Download it instead.';
+        }
+        if (this.excelFor === att.id) this.excelLoading = false;
+      },
+      error: () => { this.excelLoading = false; this.excelError = 'The spreadsheet could not be fetched. Download it instead.'; }
+    });
   }
 
   downloadAttachment(att: any): void {

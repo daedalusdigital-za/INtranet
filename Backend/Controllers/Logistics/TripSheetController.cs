@@ -892,32 +892,9 @@ namespace ProjectTracker.API.Controllers.Logistics
                     });
                 }
 
-                // Attach stored import artifacts (e.g. the original Excel import file)
-                try
-                {
-                    var loadFiles = await _context.LoadAttachments
-                        .Where(a => a.LoadId == loadId)
-                        .ToListAsync();
-                    foreach (var att in loadFiles)
-                    {
-                        var path = Path.Combine(AttachmentsDir, att.StoredFileName);
-                        if (!System.IO.File.Exists(path)) continue;
-                        // Skip duplicating the trip sheet PDF we already attached
-                        if (att.FileName.Equals(attachmentFileName, StringComparison.OrdinalIgnoreCase)) continue;
-                        attachments.Add(new EmailAttachment
-                        {
-                            FileName = att.FileName,
-                            Content = await System.IO.File.ReadAllBytesAsync(path),
-                            ContentType = string.IsNullOrWhiteSpace(att.ContentType)
-                                ? "application/octet-stream"
-                                : att.ContentType
-                        });
-                    }
-                }
-                catch (Exception attEx)
-                {
-                    _logger.LogWarning(attEx, "Failed to attach stored load files for load {LoadId}", loadId);
-                }
+                // The Excel the tripsheet was imported from. The stored trip sheet / picking slip PDFs are
+                // snapshots from import time, so they are not sent: the fresh ones above replace them.
+                attachments.AddRange(await ImportExcelEmailAttachmentsAsync(loadId));
 
                 // Get recipient emails
                 var recipients = new List<string>();
@@ -1159,6 +1136,8 @@ namespace ProjectTracker.API.Controllers.Logistics
                         ContentType = attachmentContentType
                     }
                 };
+
+                attachments.AddRange(await ImportExcelEmailAttachmentsAsync(loadId));
 
                 // Send email to warehouse manager
                 var subject = $"TripSheet {tripSheet.LoadNumber} - Stock Preparation Required - {scheduledDate}";
@@ -2532,6 +2511,34 @@ namespace ProjectTracker.API.Controllers.Logistics
         }
 
         public class AttachImportRequest { public string? BatchId { get; set; } }
+
+        /// <summary>The load's imported Excel file(s), ready to attach to an email. Never throws.</summary>
+        private async Task<List<EmailAttachment>> ImportExcelEmailAttachmentsAsync(int loadId)
+        {
+            var list = new List<EmailAttachment>();
+            try
+            {
+                var files = await _context.LoadAttachments.AsNoTracking()
+                    .Where(a => a.LoadId == loadId && a.Category == "ImportExcel")
+                    .OrderBy(a => a.UploadedAt).ToListAsync();
+                foreach (var att in files)
+                {
+                    var path = Path.Combine(AttachmentsDir, att.StoredFileName);
+                    if (!System.IO.File.Exists(path)) continue;
+                    list.Add(new EmailAttachment
+                    {
+                        FileName = att.FileName,
+                        Content = await System.IO.File.ReadAllBytesAsync(path),
+                        ContentType = string.IsNullOrWhiteSpace(att.ContentType) ? "application/octet-stream" : att.ContentType
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to attach the import Excel for load {LoadId}", loadId);
+            }
+            return list;
+        }
 
         /// <summary>List attachments for a load.</summary>
         [HttpGet("{loadId}/attachments")]
