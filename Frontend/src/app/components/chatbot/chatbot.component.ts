@@ -7,6 +7,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { Subscription } from 'rxjs';
 import { ChatService, ActionResult, ChatStreamEvent } from '../../services/chat.service';
 import { WellyMascotComponent, WellyMood, WellyGesture } from './welly-mascot/welly-mascot.component';
+import { ArchiveWellyBridge, looksLikeArchiveSearch } from '../archives/archive-search';
 
 interface ChatMessage {
   text: string;
@@ -117,6 +118,9 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   private readonly dialog = inject(MatDialog);
   readonly dialogOpen = signal(false);
   private dialogSubscriptions: Subscription[] = [];
+
+  /** Set while an archive is open on the Email archives page: Welly can search it from the chat. */
+  private readonly archiveBridge = inject(ArchiveWellyBridge);
 
   constructor(private chatService: ChatService) {}
 
@@ -258,6 +262,22 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     this.currentStatus = '';
     this.thinkingExpanded = false;
     this.scrollToBottom();
+
+    // On the Email archives page with an archive open, "find emails from X about Y" searches that archive
+    // (on the server, through the page, so the archive password still applies). The hits show in the page's list.
+    const archiveSearch = !fileToSend && this.archiveBridge.openArchive() && looksLikeArchiveSearch(userMessage)
+      ? this.archiveBridge.search(userMessage) : null;
+    if (archiveSearch) {
+      this.currentStatus = `Searching ${this.archiveBridge.openArchive()}…`;
+      archiveSearch.then(o => {
+        this.isTyping = false;
+        this.currentStatus = '';
+        this.setMascotMood(o.ok ? 'happy' : 'error', 2200);
+        this.addBotMessage(o.summary);
+        this.scrollToBottom();
+      });
+      return;
+    }
 
     // Use AI service if available, otherwise fall back to basic responses
     if (this.isServiceAvailable) {

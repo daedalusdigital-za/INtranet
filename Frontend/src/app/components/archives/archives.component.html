@@ -86,8 +86,53 @@
 
       <!-- Message list -->
       <section class="list">
+        <div class="welly-head">
+          <div class="welly-row">
+            <mat-icon class="welly-ic">auto_awesome</mat-icon>
+            <input [(ngModel)]="wellyModel" (keyup.enter)="askWelly()" aria-label="Ask Welly to search this whole archive"
+                   placeholder="Ask Welly: emails from john@acme.co.za about invoice" />
+            <button (click)="askWelly()" [disabled]="wellyBusy() || !wellyText().trim()">Find</button>
+          </div>
+          @if (wellyPreview(); as p) {
+            <div class="welly-chips">
+              <span class="hint">Whole archive ·</span>
+              @if (p.subject) { <span class="chip">Subject: {{ p.subject }}</span> }
+              @if (p.from) { <span class="chip">From: {{ p.from }}</span> }
+              @if (!p.subject && !p.from) { <span class="hint">add a subject or a sender</span> }
+            </div>
+          }
+        </div>
+        @if (wellyBusy()) {
+          <div class="welly-status"><span class="spinner"></span> Welly is searching every folder… large archives take a minute.</div>
+        } @else if (wellyError()) {
+          <div class="welly-status err">{{ wellyError() }}</div>
+        }
+        @if (wellyResult(); as r) {
+          <div class="welly-status">
+            <span>
+              Welly found <b>{{ r.total }}</b> email{{ r.total === 1 ? '' : 's' }}
+              @if (r.shown < r.total) { (newest {{ r.shown }} shown) }
+              @if (r.timedOut) { · stopped early, archive is very large }
+            </span>
+            <button class="link" (click)="clearWelly(); loadMessages()">✕ Back to folder</button>
+          </div>
+          <div class="msg-rows">
+            @for (h of r.items; track hitKey(h)) {
+              <button class="msg-row" [class.active]="openedHit() === hitKey(h)" (click)="openHit(h)">
+                <div class="msg-from" [title]="h.fromEmail">{{ h.from || '—' }}@if (h.fromEmail && h.fromEmail !== h.from) { <span class="addr"> · {{ h.fromEmail }}</span> }</div>
+                <div class="msg-subject">
+                  {{ h.subject }}
+                  @if (h.hasAttachments) { <span class="clip"><mat-icon>attach_file</mat-icon></span> }
+                </div>
+                <div class="msg-date">{{ h.date ? (h.date | date:'yyyy-MM-dd HH:mm') : '' }} · <span class="folder-tag">{{ h.folderName }}</span></div>
+              </button>
+            }
+            @if (!r.items.length) { <div class="empty">No emails match. Try fewer words or part of the address.</div> }
+          </div>
+        }
+        @if (!wellyResult() && !wellyBusy() && !wellyError()) {
         <div class="list-head">
-          <input [(ngModel)]="searchModel" (keyup.enter)="doSearch()" placeholder="Search subject / from / to…" />
+          <input [(ngModel)]="searchModel" (keyup.enter)="doSearch()" placeholder="Search this folder: subject / from / to…" />
           <button (click)="doSearch()">Search</button>
         </div>
         @if (messages(); as mp) {
@@ -112,6 +157,7 @@
           </div>
         } @else if (!loading()) {
           <div class="empty">Select a folder.</div>
+        }
         }
       </section>
 

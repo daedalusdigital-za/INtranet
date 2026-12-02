@@ -1,4 +1,4 @@
-import { Component, OnInit, signal, computed, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal, computed, inject, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,6 +7,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { sanitizeUntrustedHtml } from '../../utils/sanitize-html';
 import { NavbarComponent } from '../shared/navbar/navbar.component';
 import { environment } from '../../../environments/environment';
+import { ArchiveHit, ArchiveQuery, ArchiveSearchOutcome, ArchiveSearchResult, ArchiveWellyBridge, parseArchiveQuery } from './archive-search';
 
 interface CompanyInfo { key: string; label: string; exists: boolean; archiveCount: number; }
 interface ArchiveFile { name: string; relativePath: string; sizeBytes: number; modified?: string; }
@@ -23,10 +24,11 @@ interface MessageDetail { index: number; subject: string; from: string; to: stri
   templateUrl: './archives.component.html',
   styleUrls: ['./archives.component.scss']
 })
-export class ArchivesComponent implements OnInit {
+export class ArchivesComponent implements OnInit, OnDestroy {
   private http = inject(HttpClient);
   private sanitizer = inject(DomSanitizer);
   private api = `${environment.apiUrl}/archives`;
+  private bridge = inject(ArchiveWellyBridge);
 
   // State machine: locked -> companies -> files -> browse
   password = signal('');
@@ -50,6 +52,19 @@ export class ArchivesComponent implements OnInit {
 
   selectedMessage = signal<MessageDetail | null>(null);
 
+  // Ask Welly: whole-archive search by subject and/or sender (server-side, every folder).
+  wellyText = signal('');
+  wellyQuery = signal<ArchiveQuery | null>(null);
+  wellyResult = signal<ArchiveSearchResult | null>(null);
+  wellyBusy = signal(false);
+  wellyError = signal('');
+  /** folderPath + index of the hit open in the reader, to highlight its row. */
+  openedHit = signal<string | null>(null);
+  get wellyModel(): string { return this.wellyText(); }
+  set wellyModel(v: string) { this.wellyText.set(v); }
+  /** Live read of the box, so people see how Welly understood it before searching. */
+  wellyPreview = computed(() => this.wellyText().trim() ? parseArchiveQuery(this.wellyText()) : null);
+
   view = computed<'locked' | 'companies' | 'files' | 'browse'>(() => {
     if (!this.unlocked()) return 'locked';
     if (!this.selectedCompany()) return 'companies';
@@ -57,7 +72,18 @@ export class ArchivesComponent implements OnInit {
     return 'browse';
   });
 
+  constructor() {
+    // While an archive is open, Welly in the chat can search it (through this page, so the password gate holds).
+    effect(() => {
+      const c = this.selectedCompany(), f = this.selectedFile();
+      if (this.unlocked() && c && f) this.bridge.register(`${c.label} · ${f.name}`, q => this.runWellySearch(q));
+      else this.bridge.unregister();
+    }, { allowSignalWrites: true });
+  }
+
   ngOnInit(): void {}
+
+  ngOnDestroy(): void { this.bridge.unregister(); }
 
   // ngModel bridges to signals
   get passwordModel(): string { return this.password(); }
@@ -101,6 +127,7 @@ export class ArchivesComponent implements OnInit {
 
   pickFile(f: ArchiveFile): void {
     this.selectedFile.set(f);
+    this.clearWelly();
     this.folders.set([]); this.selectedFolder.set(null);
     this.messages.set(null); this.selectedMessage.set(null);
     this.loading.set(true); this.error.set('');
@@ -122,6 +149,7 @@ export class ArchivesComponent implements OnInit {
 
   pickFolder(f: FolderNode): void {
     this.selectedFolder.set(f);
+    this.wellyResult.set(null); this.wellyQuery.set(null); this.openedHit.set(null);
     this.page.set(1); this.selectedMessage.set(null);
     this.loadMessages();
   }
@@ -154,13 +182,86 @@ export class ArchivesComponent implements OnInit {
     });
   }
 
+  // ── Ask Welly ─────────────────────────────────────────────────────────
+
+  askWelly(): void {
+    const text = this.wellyText().trim();
+    if (!text) return;
+    this.runWellySearch(parseArchiveQuery(text));
+  }
+
+  /** Search the whole open archive. Used by the box on this page and by Welly in the chat. */
+  runWellySearch(q: ArchiveQuery): Promise<ArchiveSearchOutcome> {
+    const c = this.selectedCompany(), f = this.selectedFile();
+    if (!c || !f) return Promise.resolve({ ok: false, summary: 'Open an archive first.', query: q });
+    if (!q.subject && !q.from) {
+      this.wellyError.set('Tell me a subject or a sender, e.g. "from john@acme.co.za about invoice".');
+      return Promise.resolve({ ok: false, summary: 'Tell me a subject or a sender to look for, e.g. "emails from john@acme.co.za about invoice".', query: q });
+    }
+    this.wellyQuery.set(q);
+    this.wellyBusy.set(true); this.wellyError.set(''); this.wellyResult.set(null);
+    const params: Record<string, string> = { company: c.key, file: f.relativePath };
+    if (q.subject) params['subject'] = q.subject;
+    if (q.from) params['from'] = q.from;
+    return new Promise(resolve => {
+      this.http.get<ArchiveSearchResult>(`${this.api}/search`, { headers: this.headers(), params }).subscribe({
+        next: r => {
+          this.wellyResult.set(r); this.wellyBusy.set(false);
+          resolve({ ok: true, summary: this.describe(q, r, f.name), query: q, result: r });
+        },
+        error: e => {
+          const msg = e?.error?.error || 'Could not search this archive.';
+          this.wellyError.set(msg); this.wellyBusy.set(false);
+          resolve({ ok: false, summary: msg, query: q });
+        }
+      });
+    });
+  }
+
+  describe(q: ArchiveQuery, r: ArchiveSearchResult, archive: string): string {
+    const what = [q.subject ? `subject "${q.subject}"` : '', q.from ? `from "${q.from}"` : ''].filter(Boolean).join(' and ');
+    if (!r.total) return `No emails with ${what} in ${archive}${r.timedOut ? ' (I stopped early: the archive is very large)' : ''}.`;
+    const shown = r.shown < r.total ? ` (showing the newest ${r.shown})` : '';
+    return `Found ${r.total} email${r.total === 1 ? '' : 's'} with ${what} in ${archive}${shown}. They're listed on the archives page; click one to open it.`
+      + (r.timedOut ? ' I stopped early because the archive is very large, so there may be more.' : '');
+  }
+
+  clearWelly(): void {
+    this.wellyResult.set(null); this.wellyQuery.set(null); this.wellyError.set(''); this.openedHit.set(null);
+  }
+
+  hitKey(h: ArchiveHit): string { return `${h.folderPath}#${h.index}`; }
+
+  openHit(h: ArchiveHit): void {
+    const node = this.findNode(this.folders(), h.folderPath);
+    if (node) this.selectedFolder.set(node);
+    this.openedHit.set(this.hitKey(h));
+    const c = this.selectedCompany()!.key, file = this.selectedFile()!.relativePath;
+    this.loading.set(true);
+    this.http.get<MessageDetail>(`${this.api}/message`, {
+      headers: this.headers(), params: { company: c, file, folder: h.folderPath, index: h.index }
+    }).subscribe({
+      next: d => { this.selectedMessage.set(d); this.loading.set(false); },
+      error: () => { this.error.set('Could not open message.'); this.loading.set(false); }
+    });
+  }
+
+  private findNode(nodes: FolderNode[], path: string): FolderNode | null {
+    for (const n of nodes) {
+      if (n.path.toLowerCase() === path.toLowerCase()) return n;
+      const c = this.findNode(n.children, path);
+      if (c) return c;
+    }
+    return null;
+  }
+
   doSearch(): void { this.page.set(1); this.loadMessages(); }
 
   nextPage(): void { const m = this.messages(); if (m && this.page() < m.totalPages) { this.page.update(p => p + 1); this.loadMessages(); } }
   prevPage(): void { if (this.page() > 1) { this.page.update(p => p - 1); this.loadMessages(); } }
 
-  backToCompanies(): void { this.selectedCompany.set(null); this.selectedFile.set(null); this.files.set([]); this.folders.set([]); this.messages.set(null); this.selectedMessage.set(null); }
-  backToFiles(): void { this.selectedFile.set(null); this.folders.set([]); this.messages.set(null); this.selectedMessage.set(null); }
+  backToCompanies(): void { this.clearWelly(); this.selectedCompany.set(null); this.selectedFile.set(null); this.files.set([]); this.folders.set([]); this.messages.set(null); this.selectedMessage.set(null); }
+  backToFiles(): void { this.clearWelly(); this.selectedFile.set(null); this.folders.set([]); this.messages.set(null); this.selectedMessage.set(null); }
 
   /** Archived (external) mail HTML: purified with DOMPurify before being marked trusted. */
   safeHtml(html: string): SafeHtml { return this.sanitizer.bypassSecurityTrustHtml(sanitizeUntrustedHtml(html)); }

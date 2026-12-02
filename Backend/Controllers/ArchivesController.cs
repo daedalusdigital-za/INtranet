@@ -118,7 +118,7 @@ namespace ProjectTracker.API.Controllers
 
             try
             {
-                using var xst = new XstFile(pstPath);
+                var xst = OpenPst(pstPath);
                 var tree = xst.RootFolder.Folders.Select(BuildFolderNode).ToList();
                 return Ok(tree);
             }
@@ -145,33 +145,35 @@ namespace ProjectTracker.API.Controllers
 
             try
             {
-                using var xst = new XstFile(pstPath);
+                var xst = OpenPst(pstPath);
                 var target = FindFolder(xst.RootFolder.Folders, folder);
                 if (target == null) return NotFound(new { error = "Folder not found." });
 
-                var ordered = OrderMessages(target.Messages).ToList();
+                // Keep each message's position in the whole folder: /message and /attachment open by
+                // that index, so a filtered list must still hand back the unfiltered one.
+                var ordered = OrderMessages(target.Messages).Select((m, i) => (m, i)).ToList();
 
                 if (!string.IsNullOrWhiteSpace(search))
                 {
                     var q = search.Trim();
-                    ordered = ordered.Where(m =>
-                        (m.Subject ?? "").Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                        (m.From ?? "").Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                        (m.To ?? "").Contains(q, StringComparison.OrdinalIgnoreCase))
+                    ordered = ordered.Where(x =>
+                        (x.m.Subject ?? "").Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                        (x.m.From ?? "").Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                        (x.m.To ?? "").Contains(q, StringComparison.OrdinalIgnoreCase))
                         .ToList();
                 }
 
                 var total = ordered.Count;
                 var pageItems = ordered.Skip((page - 1) * pageSize).Take(pageSize)
-                    .Select((m, i) => new
+                    .Select(x => new
                     {
-                        index = (page - 1) * pageSize + i,
-                        subject = string.IsNullOrEmpty(m.Subject) ? "(no subject)" : m.Subject,
-                        from = m.From ?? "",
-                        to = m.To ?? "",
-                        date = m.Date,
-                        isRead = m.IsRead,
-                        hasAttachments = m.HasAttachments
+                        index = x.i,
+                        subject = string.IsNullOrEmpty(x.m.Subject) ? "(no subject)" : x.m.Subject,
+                        from = x.m.From ?? "",
+                        to = x.m.To ?? "",
+                        date = x.m.Date,
+                        isRead = x.m.IsRead,
+                        hasAttachments = x.m.HasAttachments
                     })
                     .ToList();
 
@@ -191,6 +193,139 @@ namespace ProjectTracker.API.Controllers
             }
         }
 
+        // GET: api/archives/search?company=..&file=..&subject=invoice 123&from=john@acme.co.za&max=100
+        /// <summary>
+        /// Search a whole archive (every folder) by subject text and/or sender. Used by the
+        /// "Ask Welly" box on the archives page and by Welly in the chat. Subject matches when
+        /// every word appears in the subject; sender matches the From name or the sender's
+        /// address. Each hit carries its folder path and index, so /message opens it as-is.
+        /// </summary>
+        [HttpGet("search")]
+        public IActionResult Search([FromQuery] string company, [FromQuery] string file,
+            [FromQuery] string? subject = null, [FromQuery] string? from = null, [FromQuery] int max = 100)
+        {
+            if (!PasswordOk()) return Unauthorized(new { error = "Archives locked." });
+
+            var subjectWords = (subject ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var sender = (from ?? "").Trim();
+            if (subjectWords.Length == 0 && sender.Length == 0)
+                return BadRequest(new { error = "Give a subject or a sender to search for." });
+
+            var pstPath = ResolvePstPath(company, file, out var err);
+            if (pstPath == null) return BadRequest(new { error = err });
+
+            if (max < 1 || max > 300) max = 100;
+            var ct = HttpContext.RequestAborted;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var budget = TimeSpan.FromSeconds(90);
+
+            try
+            {
+                var xst = OpenPst(pstPath);
+                var hits = new List<(XstFolder Folder, int Index, XstMessage Msg, string FromEmail)>();
+                int scanned = 0, matched = 0;
+                bool timedOut = false;
+
+                foreach (var folder in AllFolders(xst.RootFolder.Folders))
+                {
+                    if (ct.IsCancellationRequested) return new EmptyResult();
+                    if (clock.Elapsed > budget) { timedOut = true; break; }
+
+                    List<XstMessage> ordered;
+                    try { ordered = OrderMessages(folder.Messages).ToList(); }
+                    catch (Exception fex) { _logger.LogWarning(fex, "Search skipped folder {Folder}", folder.Path); continue; }
+
+                    for (int i = 0; i < ordered.Count; i++)
+                    {
+                        var m = ordered[i];
+                        scanned++;
+
+                        if (subjectWords.Length > 0)
+                        {
+                            var s = m.Subject ?? "";
+                            if (!subjectWords.All(w => s.Contains(w, StringComparison.OrdinalIgnoreCase))) continue;
+                        }
+
+                        string fromEmail = "";
+                        if (sender.Length > 0)
+                        {
+                            var fromName = m.From ?? "";
+                            fromEmail = SenderAddress(m);
+                            if (!fromName.Contains(sender, StringComparison.OrdinalIgnoreCase) &&
+                                !fromEmail.Contains(sender, StringComparison.OrdinalIgnoreCase)) continue;
+                        }
+
+                        matched++;
+                        if (hits.Count < max) hits.Add((folder, i, m, fromEmail));
+                    }
+                }
+
+                var items = hits
+                    .OrderByDescending(h => h.Msg.Date ?? DateTime.MinValue)
+                    .Select(h => new
+                    {
+                        folderPath = h.Folder.Path,
+                        folderName = h.Folder.DisplayName,
+                        index = h.Index,
+                        subject = string.IsNullOrEmpty(h.Msg.Subject) ? "(no subject)" : h.Msg.Subject,
+                        from = h.Msg.From ?? "",
+                        fromEmail = h.FromEmail.Length > 0 ? h.FromEmail : SenderAddress(h.Msg),
+                        to = h.Msg.To ?? "",
+                        date = h.Msg.Date,
+                        hasAttachments = h.Msg.HasAttachments
+                    })
+                    .ToList();
+
+                return Ok(new
+                {
+                    total = matched,
+                    shown = items.Count,
+                    scanned,
+                    timedOut,
+                    seconds = Math.Round(clock.Elapsed.TotalSeconds, 1),
+                    items
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Archive search failed in {Path}", pstPath);
+                return StatusCode(500, new { error = "Could not search this archive." });
+            }
+        }
+
+        private static IEnumerable<XstFolder> AllFolders(IEnumerable<XstFolder> folders)
+        {
+            foreach (var f in folders)
+            {
+                yield return f;
+                if (f.HasSubFolders)
+                    foreach (var c in AllFolders(f.Folders)) yield return c;
+            }
+        }
+
+        private static readonly XstReader.ElementProperties.PropertyCanonicalName[] SenderAddressTags =
+        {
+            XstReader.ElementProperties.PropertyCanonicalName.PidTagSenderSmtpAddress,
+            XstReader.ElementProperties.PropertyCanonicalName.PidTagSenderEmailAddress,
+            XstReader.ElementProperties.PropertyCanonicalName.PidTagSentRepresentingSmtpAddress,
+            XstReader.ElementProperties.PropertyCanonicalName.PidTagSentRepresentingEmailAddress,
+        };
+
+        /// <summary>The sender's SMTP address when the PST has one (Exchange senders may only carry an X500 DN).</summary>
+        private static string SenderAddress(XstMessage m)
+        {
+            foreach (var tag in SenderAddressTags)
+            {
+                try
+                {
+                    var v = m.PropertyValue(tag) as string;
+                    if (!string.IsNullOrWhiteSpace(v) && v.Contains('@')) return v.Trim();
+                }
+                catch { }
+            }
+            return "";
+        }
+
         // GET: api/archives/message?company=..&file=..&folder=Path&index=N
         [HttpGet("message")]
         public IActionResult GetMessage([FromQuery] string company, [FromQuery] string file,
@@ -203,7 +338,7 @@ namespace ProjectTracker.API.Controllers
 
             try
             {
-                using var xst = new XstFile(pstPath);
+                var xst = OpenPst(pstPath);
                 var target = FindFolder(xst.RootFolder.Folders, folder);
                 if (target == null) return NotFound(new { error = "Folder not found." });
 
@@ -277,7 +412,7 @@ namespace ProjectTracker.API.Controllers
 
             try
             {
-                using var xst = new XstFile(pstPath);
+                var xst = OpenPst(pstPath);
                 var target = FindFolder(xst.RootFolder.Folders, folder);
                 if (target == null) return NotFound(new { error = "Folder not found." });
 
@@ -304,6 +439,15 @@ namespace ProjectTracker.API.Controllers
         }
 
         // ── Helpers ──────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Open a PST for one request. Deliberately NOT disposed: XstReader 1.0.6's Dispose starts a
+        /// background thread (XstElement.ClearContents) that re-reads the file after it is closed and
+        /// throws "magic cookie is missing" on that thread, which kills the whole backend process
+        /// (seen 2 Dec 2026, reproduced locally). Dropping the reference lets GC release the memory
+        /// and close the file handle instead.
+        /// </summary>
+        private static XstFile OpenPst(string path) => new XstFile(path);
 
         private static string GetContentType(string fileName)
         {
