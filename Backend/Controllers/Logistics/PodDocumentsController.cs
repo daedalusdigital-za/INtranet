@@ -92,10 +92,11 @@ namespace ProjectTracker.API.Controllers.Logistics
 
             if (!string.IsNullOrEmpty(linkStatus))
             {
+                // A typed number still waiting for its invoice to be imported (link with no invoice) is not a link yet.
                 if (linkStatus == "linked")
-                    query = query.Where(p => p.LoadId != null || p.InvoiceId != null || p.InvoiceLinks.Any());
+                    query = query.Where(p => p.LoadId != null || p.InvoiceId != null || p.InvoiceLinks.Any(l => l.InvoiceId != null));
                 else if (linkStatus == "not-linked")
-                    query = query.Where(p => p.LoadId == null && p.InvoiceId == null && !p.InvoiceLinks.Any());
+                    query = query.Where(p => p.LoadId == null && p.InvoiceId == null && !p.InvoiceLinks.Any(l => l.InvoiceId != null));
             }
 
             var total = await query.CountAsync();
@@ -148,10 +149,13 @@ namespace ProjectTracker.API.Controllers.Logistics
         {
             var total = await _context.PodDocuments.CountAsync();
             
-            var linked = await _context.PodDocuments.CountAsync(p => p.LoadId != null || p.InvoiceId != null || p.InvoiceLinks.Any());
+            var linked = await _context.PodDocuments.CountAsync(p => p.LoadId != null || p.InvoiceId != null || p.InvoiceLinks.Any(l => l.InvoiceId != null));
             var unlinked = total - linked;
             var linkedToTripsheet = await _context.PodDocuments.CountAsync(p => p.LoadId != null);
-            var linkedToInvoice = await _context.PodDocuments.CountAsync(p => p.InvoiceId != null || p.InvoiceLinks.Any());
+            var linkedToInvoice = await _context.PodDocuments.CountAsync(p => p.InvoiceId != null || p.InvoiceLinks.Any(l => l.InvoiceId != null));
+            // Unlinked PODs whose typed invoice numbers are waiting for the invoices to be imported.
+            var waitingForImport = await _context.PodDocuments.CountAsync(p => p.LoadId == null && p.InvoiceId == null
+                && !p.InvoiceLinks.Any(l => l.InvoiceId != null) && p.InvoiceLinks.Any(l => l.InvoiceId == null));
 
             var byRegion = await _context.PodDocuments
                 .GroupBy(p => p.Region)
@@ -178,7 +182,7 @@ namespace ProjectTracker.API.Controllers.Logistics
                 }
                 : null;
 
-            return Ok(new { total, linked, unlinked, linkedToTripsheet, linkedToInvoice, byRegion, byMonth, drivers, dateRange });
+            return Ok(new { total, linked, unlinked, waitingForImport, linkedToTripsheet, linkedToInvoice, byRegion, byMonth, drivers, dateRange });
         }
 
         /// <summary>
@@ -1123,8 +1127,30 @@ namespace ProjectTracker.API.Controllers.Logistics
             if (pod == null)
                 return NotFound("POD document not found");
 
+            // Numbers that are not in the imported sales data yet: kept as pending links and matched
+            // automatically once the invoice is imported (PodPendingLinkResolver).
+            var pendingAdded = new List<string>();
+            var pendingKeys = (request.PendingNumbers ?? new())
+                .Select(ProjectTracker.API.Services.Logistics.PodPendingLinkResolver.Key).Where(k => k != null).Select(k => k!)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (pendingKeys.Count > 0)
+            {
+                var known = (await _context.PodDocumentInvoiceLinks.Where(l => l.PodDocumentId == pod.Id)
+                        .Select(l => l.Invoice != null ? l.Invoice.TransactionNumber : l.InvoiceNumber).ToListAsync())
+                    .Where(n => n != null).Select(n => n!.ToUpperInvariant()).ToHashSet();
+                foreach (var k in pendingKeys.Where(k => !known.Contains(k)))
+                {
+                    _context.PodDocumentInvoiceLinks.Add(new PodDocumentInvoiceLink { PodDocumentId = pod.Id, InvoiceId = null, InvoiceNumber = k, LinkedAt = DateTime.UtcNow });
+                    pendingAdded.Add(k);
+                }
+            }
+
             if (request.InvoiceIds == null || request.InvoiceIds.Count == 0)
-                return BadRequest("At least one invoice is required");
+            {
+                if (pendingKeys.Count == 0) return BadRequest("At least one invoice is required");
+                await _context.SaveChangesAsync();
+                return Ok(new { message = $"{pendingAdded.Count} invoice number(s) saved as waiting for the invoice import", pod.Id, pending = pendingAdded });
+            }
 
             var invoiceIds = request.InvoiceIds.Distinct().ToList();
             var invoices = await _context.ImportedInvoices
@@ -1204,7 +1230,8 @@ namespace ProjectTracker.API.Controllers.Logistics
 
             return Ok(new
             {
-                message = $"POD linked to {invoices.Count} invoice(s)" + (loadNumber != null ? $" and auto-linked to tripsheet {loadNumber}" : ""),
+                message = $"POD linked to {invoices.Count} invoice(s)" + (loadNumber != null ? $" and auto-linked to tripsheet {loadNumber}" : "")
+                    + (pendingAdded.Count > 0 ? $" · {pendingAdded.Count} waiting for the invoice import" : ""),
                 pod.Id,
                 pod.LoadId,
                 pod.InvoiceId,
@@ -1268,6 +1295,14 @@ namespace ProjectTracker.API.Controllers.Logistics
             await _context.SaveChangesAsync();
 
             return Ok(new { message = "POD delinked from all invoices", pod.Id });
+        }
+
+        /// <summary>Match pending invoice numbers on PODs to invoices imported since (also runs every 15 minutes).</summary>
+        [HttpPost("resolve-pending")]
+        public async Task<IActionResult> ResolvePending()
+        {
+            var r = await ProjectTracker.API.Services.Logistics.PodPendingLinkResolver.ResolveAsync(_context, _podHandoff, _logger);
+            return Ok(new { r.Pending, r.Resolved, r.Pods, message = $"Matched {r.Resolved} of {r.Pending} waiting invoice number(s) on {r.Pods} POD(s)" });
         }
 
         /// <summary>
@@ -1859,6 +1894,8 @@ namespace ProjectTracker.API.Controllers.Logistics
     public class LinkPodInvoicesRequest
     {
         public List<int> InvoiceIds { get; set; } = new();
+        /// <summary>Typed invoice numbers not found yet: stored as pending links, matched once the invoice is imported.</summary>
+        public List<string>? PendingNumbers { get; set; }
     }
 
     public class MatchInvoiceNumbersRequest

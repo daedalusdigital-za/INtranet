@@ -22,6 +22,8 @@ interface Pod {
 }
 interface PodSummary {
   total: number; linked: number; unlinked: number; linkedToTripsheet: number; linkedToInvoice: number;
+  /** Unlinked PODs whose typed invoice numbers are waiting for the invoices to be imported. */
+  waitingForImport?: number;
   byRegion: { region: string; count: number }[];
   byMonth: { year: number; month: number; count: number }[];
   drivers: { driverName: string; count: number }[];
@@ -54,6 +56,7 @@ interface PodSummary {
         <mat-icon>link_off</mat-icon>
         <span class="v">{{ summary()?.unlinked ?? 0 }}</span>
         <span class="l">Unlinked — not yet billable</span>
+        @if (summary()?.waitingForImport) { <span class="l sub">{{ summary()!.waitingForImport }} waiting for the invoice import</span> }
       </button>
       <div class="fp-kpi static">
         <mat-icon>receipt_long</mat-icon>
@@ -187,13 +190,18 @@ interface PodSummary {
                 <td>
                   @if (invoiceNumbers(p).length) {
                     <div class="fp-chips">
-                      @for (n of invoiceNumbers(p); track n) { <span class="fp-chip">{{ n }}</span> }
+                      @for (n of invoiceNumbers(p); track n) {
+                        @if (isWaiting(p, n)) { <span class="fp-chip wait" matTooltip="Not in the imported sales data yet: it links by itself once the invoice is imported">{{ n }} · waiting</span> }
+                        @else { <span class="fp-chip">{{ n }}</span> }
+                      }
                     </div>
                   } @else { <span class="muted">None</span> }
                 </td>
                 <td>@if (p.loadNumber) { <span class="ref">{{ p.loadNumber }}</span> } @else { <span class="muted">—</span> }</td>
                 <td>
-                  @if (isLinked(p)) { <span class="badge ok">Linked</span> } @else { <span class="badge warn">Unlinked</span> }
+                  @if (isLinked(p)) { <span class="badge ok">Linked</span> }
+                  @else if (hasWaiting(p)) { <span class="badge warn" matTooltip="The invoice numbers on this POD are not in the imported sales data yet">Waiting for invoice import</span> }
+                  @else { <span class="badge warn">Unlinked</span> }
                 </td>
                 <td class="actions">
                   <button aria-label="View" mat-icon-button matTooltip="View" (click)="view(p)"><mat-icon>visibility</mat-icon></button>
@@ -268,6 +276,8 @@ interface PodSummary {
     .nowrap { white-space: nowrap; }
     .muted { color: var(--color-text-3); }
     .fp-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .fp-chip.wait { background: var(--color-warn-soft); color: var(--color-warn); }
+    .fp-kpi .l.sub { font-size: var(--text-xs); opacity: .85; }
     .fp-chip { padding: 2px 8px; border-radius: 999px; background: var(--color-primary-soft); color: var(--color-primary); font-family: var(--font-mono); font-size: var(--text-xs); }
     .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: var(--text-xs); font-weight: 600;
       &.ok { background: var(--color-ok-soft); color: var(--color-ok); } &.warn { background: var(--color-warn-soft); color: var(--color-warn); } }
@@ -330,7 +340,10 @@ export class FinancePodsComponent implements OnInit {
 
   monthLabel(y: number, m: number): string { return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }); }
   isImage(p: Pod): boolean { return (p.contentType ?? '').startsWith('image/'); }
-  isLinked(p: Pod): boolean { return !!(p.loadId || p.invoiceId || p.invoiceLinks?.length); }
+  /** Linked to a tripsheet or a real invoice. Typed numbers still waiting for the invoice import don't count. */
+  isLinked(p: Pod): boolean { return !!(p.loadId || p.invoiceId || p.invoiceLinks?.some(l => l.invoiceId)); }
+  hasWaiting(p: Pod): boolean { return !!p.invoiceLinks?.some(l => !l.invoiceId && l.invoiceNumber); }
+  isWaiting(p: Pod, n: string): boolean { return !!p.invoiceLinks?.some(l => !l.invoiceId && l.invoiceNumber === n) && !p.invoiceLinks.some(l => l.invoiceId && l.invoiceNumber === n); }
   invoiceNumbers(p: Pod): string[] {
     const s = new Set<string>();
     if (p.invoiceNumber) s.add(p.invoiceNumber);
@@ -447,11 +460,16 @@ export class FinancePodsComponent implements OnInit {
     this.http.post<{ matches: { id: number; transactionNumber?: string }[]; unmatched: string[] }>(`${this.api}/PodDocuments/match-invoice-numbers`, { candidates }).subscribe({
       next: r => {
         const ids = (r.matches ?? []).map(m => m.id).filter(Boolean);
-        if (!ids.length) { this.toast.warn(`No invoices found for: ${candidates.join(', ')}`); return; }
-        this.http.put(`${this.api}/PodDocuments/${p.id}/link-invoices`, { invoiceIds: ids }).subscribe({
+        // The matcher lists every spelling it tried; a typed number only counts as missing when none of them matched.
+        const found = new Set((r.matches ?? []).flatMap((m: any) => [(m.transactionNumber || '').toUpperCase(), (m.ocrText || '').toUpperCase()]));
+        const missing = candidates.filter(c => !found.has(c.toUpperCase()) && !found.has(c.toUpperCase().replace(/[\s-]/g, '')) && !found.has('IN' + c.replace(/\D/g, '')));
+        // Numbers not imported yet are kept on the POD and link by themselves once the invoice is imported.
+        this.http.put<any>(`${this.api}/PodDocuments/${p.id}/link-invoices`, { invoiceIds: ids, pendingNumbers: missing }).subscribe({
           next: () => {
-            const miss = r.unmatched?.length ? ` (not found: ${r.unmatched.join(', ')})` : '';
-            this.toast.done(`Linked ${ids.length} invoice(s)${miss}`); this.loadSummary(); this.reload();
+            const wait = missing.length ? ` · ${missing.join(', ')} not imported yet: kept as waiting, they link once the invoice is imported` : '';
+            if (ids.length) this.toast.done(`Linked ${ids.length} invoice line(s)${wait}`);
+            else this.toast.warn(`${missing.join(', ')} not in the imported sales data yet: kept as waiting, they link once the invoice is imported`);
+            this.loadSummary(); this.reload();
           },
           error: (e) => this.toast.error(e?.error?.message || e?.error || "Couldn't link the invoices.")
         });

@@ -280,6 +280,8 @@ namespace ProjectTracker.API.Extensions
             services.AddScoped<Services.Logistics.IFuelAnalysisService, Services.Logistics.FuelAnalysisService>();
             services.AddHostedService<Services.Logistics.MovementHistoryBackgroundService>();
             services.AddHostedService<Services.Logistics.VehicleBreadcrumbBackgroundService>();
+            // POD invoice numbers typed before the invoice was imported: matched every 15 minutes.
+            services.AddHostedService<Services.Logistics.PodPendingLinkBackgroundService>();
 
             // Always-on (24/7) fleet incident monitor — speeding/curfew/geofence into Reports log
             services.AddHostedService<Services.Logistics.IncidentMonitoringService>();
