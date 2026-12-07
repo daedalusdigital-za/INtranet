@@ -17,7 +17,10 @@ export type WidgetType =
   | 'waiting' | 'tasks' | 'today' | 'announcements' | 'deliveries' | 'around'
   | 'payment-tracker' | 'currency' | 'sales-graph' | 'sales-vs-stock' | 'early-birds' | 'late-birds'
   | 'flow-start' | 'flow-tasks' | 'flow-runs' | 'flow-kpi'
-  | 'links' | 'note';
+  | 'links' | 'note'
+  // Action widgets: one question, one number, five rows, one button (see widgets/action-widget.component.ts).
+  | 'act-pod-missing' | 'act-fleet' | 'act-invoices-unplanned' | 'act-transfers' | 'act-debtors-risk' | 'act-remittances'
+  | 'act-tenders-closing' | 'act-compliance' | 'act-contracts' | 'act-cases' | 'act-tickets' | 'act-welly-help';
 
 export interface HomeWidget {
   /** Stable id for the instance (several flow widgets may exist for different flows). */
@@ -49,16 +52,19 @@ export interface WidgetMeta {
   name: string;
   icon: string;
   description: string;
-  /** Module permission needed to use this widget (none = everyone). */
-  permission?: string;
+  /** Module permission needed to use this widget (none = everyone; a list = any one of them). */
+  permission?: string | string[];
   sizes: WidgetSize[];
   defaultSize: WidgetSize;
   /** Allows more than one on the page (flow widgets, links, notes). */
   multiple?: boolean;
   /** Needs the person to choose something when adding (e.g. a flow). */
   configurable?: boolean;
-  group: 'Work' | 'Business' | 'Flows' | 'Personal';
+  group: WidgetGroup;
 }
+
+export type WidgetGroup = 'Work' | 'Sales' | 'Logistics' | 'Stock' | 'Finance' | 'Tenders' | 'People' | 'IT' | 'Business' | 'Flows' | 'Personal';
+export const WIDGET_GROUPS: WidgetGroup[] = ['Work', 'Sales', 'Logistics', 'Stock', 'Finance', 'Tenders', 'People', 'IT', 'Business', 'Flows', 'Personal'];
 
 export const WIDGETS: WidgetMeta[] = [
   { type: 'waiting', name: 'Waiting for you', icon: 'pending_actions', description: 'Documents to sign, approvals, leave requests and task requests.', sizes: ['md', 'lg', 'xl'], defaultSize: 'lg', group: 'Work' },
@@ -67,6 +73,25 @@ export const WIDGETS: WidgetMeta[] = [
   { type: 'announcements', name: 'Announcements', icon: 'campaign', description: 'The latest company announcements.', sizes: ['sm', 'md', 'lg'], defaultSize: 'md', group: 'Work' },
   { type: 'deliveries', name: 'Deliveries today', icon: 'local_shipping', description: "Today's loads: delivered, on the road, not left yet.", permission: 'logistics', sizes: ['md', 'lg'], defaultSize: 'md', group: 'Work' },
   { type: 'around', name: 'Around the company', icon: 'cake', description: 'Upcoming birthdays and new starters.', sizes: ['sm', 'md'], defaultSize: 'md', group: 'Work' },
+
+  { type: 'act-invoices-unplanned', name: 'Which invoices are not on a trip sheet?', icon: 'receipt_long', description: 'Pending invoices with no load yet, by company, oldest first.', permission: ['sales', 'logistics'], sizes: ['sm', 'md', 'lg'], defaultSize: 'md', group: 'Sales' },
+
+  { type: 'act-pod-missing', name: 'Which loads need a POD?', icon: 'assignment_late', description: "Delivered loads with no proof of delivery: what can't be billed and how long it has waited.", permission: 'logistics', sizes: ['sm', 'md', 'lg'], defaultSize: 'md', group: 'Logistics' },
+  { type: 'act-fleet', name: 'Which vehicles need attention?', icon: 'car_repair', description: 'Maintenance past its date and tracked vehicles that have gone quiet for a day.', permission: 'logistics', sizes: ['sm', 'md', 'lg'], defaultSize: 'md', group: 'Logistics' },
+
+  { type: 'act-transfers', name: 'What stock is between warehouses?', icon: 'swap_horiz', description: 'Internal transfers waiting to leave or on the road, oldest first.', permission: ['stock_management', 'logistics'], sizes: ['sm', 'md', 'lg'], defaultSize: 'md', group: 'Stock' },
+
+  { type: 'act-debtors-risk', name: 'Which debtors are 60+ days late?', icon: 'running_with_errors', description: 'Customers with invoices over 60 days, split by whether we have the POD to chase with.', permission: 'finance', sizes: ['sm', 'md', 'lg'], defaultSize: 'md', group: 'Finance' },
+  { type: 'act-remittances', name: 'Which remittances need allocating?', icon: 'price_check', description: 'Remittance advices not yet allocated, including short-payments.', permission: 'finance', sizes: ['sm', 'md', 'lg'], defaultSize: 'md', group: 'Finance' },
+
+  { type: 'act-tenders-closing', name: 'Which tenders close soon?', icon: 'gavel', description: 'Open tenders closing in the next 14 days with a countdown. Yours first.', permission: 'tenders', sizes: ['sm', 'md', 'lg'], defaultSize: 'md', group: 'Tenders' },
+  { type: 'act-compliance', name: 'Which compliance documents expire soon?', icon: 'verified_user', description: 'CSD, tax clearance, B-BBEE and other documents expiring in 60 days (or already expired).', permission: 'tenders', sizes: ['sm', 'md', 'lg'], defaultSize: 'md', group: 'Tenders' },
+
+  { type: 'act-contracts', name: 'Whose contracts end soon?', icon: 'event_busy', description: 'Employee contracts ending in the next 60 days, and any that ended but are still active.', permission: 'human_resource', sizes: ['sm', 'md', 'lg'], defaultSize: 'md', group: 'People' },
+  { type: 'act-cases', name: 'Which disciplinary cases are open?', icon: 'policy', description: 'Active warnings and suspensions, next review date first.', permission: 'human_resource', sizes: ['sm', 'md', 'lg'], defaultSize: 'md', group: 'People' },
+
+  { type: 'act-tickets', name: 'Which tickets are open?', icon: 'support_agent', description: 'Open support tickets by priority and age. Yours first.', sizes: ['sm', 'md', 'lg'], defaultSize: 'md', group: 'IT' },
+  { type: 'act-welly-help', name: 'Where did Welly need help?', icon: 'smart_toy', description: 'Recorded-task runs in the last two weeks where Welly stopped or a person had to finish steps.', sizes: ['sm', 'md', 'lg'], defaultSize: 'md', group: 'IT' },
 
   { type: 'payment-tracker', name: 'Payment tracker', icon: 'account_balance_wallet', description: 'Creditors pipeline as a stepper: received → auto-matched → approval queue → payment schedule → paid. Click a step to see what is in it.', permission: 'finance', sizes: ['md', 'lg', 'xl'], defaultSize: 'lg', group: 'Business' },
   { type: 'currency', name: 'Currency', icon: 'currency_exchange', description: 'What the rand is doing against the dollar, euro and pound today vs yesterday.', sizes: ['sm', 'md'], defaultSize: 'sm', multiple: true, configurable: true, group: 'Business' },
@@ -117,8 +142,9 @@ export class HomeLayoutService {
 
   private get cacheKey(): string { return `${STORAGE_KEY}.${this.auth.currentUserValue?.userId ?? 0}`; }
 
-  can(permission?: string): boolean {
+  can(permission?: string | string[]): boolean {
     if (!permission) return true;
+    if (Array.isArray(permission)) return permission.some(p => this.can(p));
     // Starting flows and watching runs belong to the Flows module, which is admin-only.
     if (permission === 'flows-admin') return this.auth.canOpenFlows;
     return this.auth.hasModulePermission(permission as any);
@@ -151,14 +177,14 @@ export class HomeLayoutService {
       list = [w('waiting', 'lg'), w('flow-tasks', 'lg'), w('payment-tracker', 'xl'), w('sales-graph', 'lg'),
               w('deliveries', 'md'), w('currency', 'sm'), w('announcements', 'md'), w('today', 'md')];
     } else if (this.auth.isFinanceStaff || role.includes('finance') || role.includes('account')) {
-      list = [w('waiting', 'lg'), w('tasks', 'lg'), w('payment-tracker', 'xl'), w('flow-tasks', 'lg'), w('today', 'md'), w('announcements', 'md')];
+      list = [w('waiting', 'lg'), w('tasks', 'lg'), w('payment-tracker', 'xl'), w('act-debtors-risk', 'md'), w('act-remittances', 'md'), w('flow-tasks', 'md'), w('today', 'md'), w('announcements', 'md')];
     } else if (role === 'hr' || role.includes('human')) {
-      list = [w('waiting', 'lg'), w('tasks', 'lg'), w('early-birds', 'sm'), w('late-birds', 'sm'), w('around', 'md'), w('today', 'md'), w('announcements', 'md')];
+      list = [w('waiting', 'lg'), w('tasks', 'lg'), w('early-birds', 'sm'), w('late-birds', 'sm'), w('act-contracts', 'md'), w('around', 'md'), w('today', 'md'), w('announcements', 'md')];
     } else if (this.can('sales') && !this.can('logistics')) {
-      list = [w('waiting', 'lg'), w('tasks', 'lg'), w('sales-graph', 'lg'), w('sales-vs-stock', 'lg'), w('today', 'md'), w('announcements', 'md')];
+      list = [w('waiting', 'lg'), w('tasks', 'lg'), w('sales-graph', 'lg'), w('sales-vs-stock', 'lg'), w('act-invoices-unplanned', 'md'), w('today', 'md'), w('announcements', 'md')];
     } else {
       list = [w('waiting', 'lg'), w('tasks', 'lg')];
-      if (this.can('logistics')) list.push(w('deliveries', 'md'));
+      if (this.can('logistics')) list.push(w('deliveries', 'md'), w('act-pod-missing', 'md'));
       list.push(w('flow-tasks', this.can('logistics') ? 'lg' : 'md'), w('today', 'md'), w('announcements', 'md'), w('around', 'md'));
     }
     return list.filter(x => this.can(widgetMeta(x.type).permission));

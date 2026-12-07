@@ -976,7 +976,7 @@ namespace ProjectTracker.API.Controllers.Logistics
 
         private static readonly char[] InvoiceSeparators = { ',', ';', '/', '\n', '\r', '|' };
 
-        private static List<string> CollectInvoiceNumbers(Load load)
+        internal static List<string> CollectInvoiceNumbers(Load load)
         {
             var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var stop in load.Stops)
@@ -1308,7 +1308,7 @@ namespace ProjectTracker.API.Controllers.Logistics
         private static string LineKey(string? invoiceNumber, string? comment) =>
             $"{NormalizeInvoiceNumber(invoiceNumber ?? string.Empty)}|{(comment ?? string.Empty).Trim()}";
 
-        private static string NormalizeInvoiceNumber(string invoiceNo)
+        internal static string NormalizeInvoiceNumber(string invoiceNo)
         {
             if (string.IsNullOrWhiteSpace(invoiceNo))
                 return string.Empty;

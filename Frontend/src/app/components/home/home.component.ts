@@ -27,6 +27,7 @@ import { HomeLayout, HomeLayoutService, HomeShortcut, HomeWidget, SIZE_LABEL, Wi
 import { FlowKpiWidgetComponent, FlowRunsWidgetComponent, FlowStartWidgetComponent, FlowTasksWidgetComponent, HomeFlowsStore } from './widgets/flow-widgets.component';
 import { BirdsWidgetComponent, CurrencyWidgetComponent, PaymentTrackerWidgetComponent, SalesGraphWidgetComponent, SalesVsStockWidgetComponent } from './widgets/business-widgets.component';
 import { HomeCustomizeDialogComponent } from './home-customize-dialog.component';
+import { ActionWidgetComponent, isActionWidget } from './widgets/action-widget.component';
 
 interface HomeTask {
   id: number;
@@ -84,7 +85,8 @@ interface Person { name: string; department: string; when: string; photo?: strin
     DatePipe, NgTemplateOutlet, RouterLink, MatButtonModule, MatIconModule, MatTooltipModule, NavbarComponent,
     EmptyStateComponent, AvatarComponent, KpiStripComponent, StatusChipComponent, SkeletonRowsComponent,
     FlowStartWidgetComponent, FlowTasksWidgetComponent, FlowRunsWidgetComponent, FlowKpiWidgetComponent,
-    PaymentTrackerWidgetComponent, CurrencyWidgetComponent, SalesGraphWidgetComponent, SalesVsStockWidgetComponent, BirdsWidgetComponent
+    PaymentTrackerWidgetComponent, CurrencyWidgetComponent, SalesGraphWidgetComponent, SalesVsStockWidgetComponent, BirdsWidgetComponent,
+    ActionWidgetComponent
   ],
   template: `
     <app-navbar></app-navbar>
@@ -204,6 +206,9 @@ interface Person { name: string; department: string; when: string; photo?: strin
               }
               @case ('note') {
                 <textarea class="note" [value]="w.config?.['text'] ?? ''" (input)="noteChanged(w, $any($event.target).value)" placeholder="Type a note only you can see…" rows="5"></textarea>
+              }
+              @default {
+                @if (isAction(w.type)) { <app-action-widget [type]="w.type" [size]="w.size" [scope]="w.config?.['scope'] ?? null" (scopeChange)="setWidgetScope(w, $event)"></app-action-widget> }
               }
             }
           </section>
@@ -442,6 +447,7 @@ interface Person { name: string; department: string; when: string; photo?: strin
     .note:focus { outline: none; }
 
     .panel { background: var(--color-surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden; min-width: 0; }
+    .panel:has(app-action-widget) { display: flex; flex-direction: column; }
     .panel-h { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 12px var(--space-4); border-bottom: 1px solid var(--color-line); }
     .panel-h h2 { margin: 0; display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-md); font-weight: 750; letter-spacing: 0; color: var(--color-text); }
     .count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--color-primary-soft); color: var(--color-primary); font-size: var(--text-xs); font-weight: 800; }
@@ -693,6 +699,13 @@ export class HomeComponent implements OnInit {
 
   removeShortcut(id: string): void {
     this.commit(l => { l.shortcuts = l.shortcuts.filter(s => s.id !== id); });
+  }
+
+  isAction(type: string): boolean { return isActionWidget(type); }
+
+  /** Remembers Mine / Everyone on the widget so it opens the same way next time. */
+  setWidgetScope(w: HomeWidget, scope: string): void {
+    this.commit(l => { const x = l.widgets.find(v => v.id === w.id); if (x) x.config = { ...(x.config ?? {}), scope }; });
   }
 
   noteChanged(w: HomeWidget, text: string): void {

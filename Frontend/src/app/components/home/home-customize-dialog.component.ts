@@ -10,7 +10,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 
-import { HomeLayout, HomeLayoutService, HomeShortcut, HomeWidget, ShortcutOption, WidgetMeta, WidgetType, widgetMeta } from '../../services/home-layout.service';
+import { HomeLayout, HomeLayoutService, HomeShortcut, HomeWidget, ShortcutOption, WIDGET_GROUPS, WidgetMeta, WidgetType, widgetMeta } from '../../services/home-layout.service';
 import { FlowDefinition, FlowWidget, FlowsService } from '../../services/flows.service';
 import { FLOW_KPI_METRICS, FlowKpiMetric } from './widgets/flow-widgets.component';
 import { CURRENCY_OPTIONS } from './widgets/business-widgets.component';
@@ -228,7 +228,7 @@ export class HomeCustomizeDialogComponent {
 
   readonly layout: HomeLayout = structuredClone(this.data.layout);
   tab = 0;
-  readonly groups: WidgetMeta['group'][] = ['Work', 'Business', 'Flows', 'Personal'];
+  readonly groups: WidgetMeta['group'][] = WIDGET_GROUPS;
   readonly available = this.layouts.availableWidgets();
   readonly picking = signal<WidgetMeta | null>(null);
   readonly flows = signal<FlowDefinition[]>([]);
