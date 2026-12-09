@@ -104,10 +104,13 @@ export class Api {
   schedule() { return this.http.get<PaySchedule>(`${this.cr}/schedule`); }
   // Treasury
   setStatus(id: number, decision: 'LoadedOnBank' | 'Paid' | 'Closed', comment?: string) { return this.http.post<unknown>(`${this.cr}/batches/${id}/status`, { decision, comment }); }
-  uploadPop(id: number, itemId: number, file: File) {
+  uploadPop(id: number, itemId: number, file: File, replaceDocId?: number, reason?: string) {
     const fd = new FormData(); fd.append('file', file, file.name); fd.append('docType', 'ProofOfPayment'); fd.append('itemId', String(itemId));
+    if (replaceDocId) { fd.append('supersedesDocumentId', String(replaceDocId)); fd.append('versionReason', reason || ''); }
     return this.http.post<unknown>(`${this.cr}/batches/${id}/documents`, fd);
   }
+  /** Take a wrong proof of payment off a payment (reason is kept in the pack's history). */
+  removePop(id: number, docId: number, reason: string) { return this.http.delete<unknown>(`${this.cr}/batches/${id}/documents/${docId}`, { params: { reason } }); }
   bankFileUrl(id: number) { return `${this.cr}/batches/${id}/bank-file`; }
 
   history(f: { from?: string; to?: string; company?: string; q?: string }) {

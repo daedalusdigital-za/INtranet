@@ -66,7 +66,7 @@ export interface BatchRow {
 export interface RequiredDoc { docType: string; title: string; filled: boolean; }
 export interface BatchDoc {
   id: number; itemId?: number | null; docType: string; title: string; suggestedDocType?: string; isNotApplicable: boolean; naReason?: string;
-  originalFileName?: string; size: number; pageCount: number; textMethod?: string; documentDate?: string; extractedAccountNumber?: string;
+  originalFileName?: string; contentType?: string; size: number; pageCount: number; textMethod?: string; documentDate?: string; extractedAccountNumber?: string;
   extractedVatNumber?: string; extractedInvoiceNumber?: string; extractedAmount?: number; uploadedByName?: string; uploadedAt: string;
   version: number; supersedesDocumentId?: number; versionReason?: string; sha256?: string;
 }
@@ -136,6 +136,12 @@ export interface RequisitionFormInput {
 }
 export interface CreditorAlert { batchId: number; batchNumber: string; companyCode: string; status: string; code: string; title: string; severity: string; detail?: string; supplier?: string; }
 export interface SupplierHit { name: string; vatNumber?: string; bankName?: string; accountNumber?: string; branchCode?: string; accountHolder?: string; paymentReference?: string; supplierAccount?: string; payments: number; invoices: number; lastUsed?: string; source: string; vendorCode?: string | null; agingBalance?: number | null; agingOverdue?: number | null; agingCompany?: string | null; }
+export interface ScanPage { n: number; kind: string; itemId: number | null; newKey?: string | null; shareGroup?: string | null; startsNew: boolean; hasImage: boolean; faint: boolean; invoiceNumber?: string | null; amount?: number | null; date?: string | null; supplier?: string | null; snippet: string; }
+export interface ScanKind { kind: string; title: string; docType: string | null; batchLevel: boolean; shared?: boolean; }
+export interface ScanResult {
+  scanId: string; fileName: string; method: string; pageCount: number; pages: ScanPage[]; kinds: ScanKind[];
+  items: { id: number; supplierName: string; invoiceNumbers?: string | null; amount: number; group?: string }[]; proposals: { key: string; supplierName: string; group?: string; invoiceNumber?: string | null }[]; groups?: { key: string; name: string }[]; ocrAvailable: boolean;
+}
 export interface InvoiceRead { supplierName?: string; knownSupplier: boolean; supplier?: SupplierHit; amount?: number; vatAmount?: number; vatNumber?: string; invoiceNumber?: string; documentDate?: string; description?: string; orderNumber?: string; customerAccount?: string; bankName?: string; accountNumber?: string; branchCode?: string; accountHolder?: string; employeeName?: string; employeeNumber?: string; department?: string; reason?: string; suggestedType?: string; pages: number; method?: string; scanned: boolean; readable: boolean; }
 export interface BooksInvoiceHit { id: number; supplierName: string; supplierAccount?: string; invoiceNumber?: string; invoiceDate?: string; total: number; vatAmount?: number; companyName?: string; departmentName?: string; description?: string; status: string; paymentDate?: string; hasPdf: boolean; fileName?: string; alreadyLinked: boolean; }
 
@@ -213,9 +219,22 @@ export class CreditorPacksService {
     if (versionReason) fd.append('versionReason', versionReason);
     return this.postProgress<BatchDetail>(`${this.base}/batches/${id}/documents`, fd, onProgress);
   }
+  // ── Batch scan: one scan holding many papers, split into documents page by page ──
+  scanUpload(id: number, files: File[], itemId?: number | null, onProgress?: (pct: number) => void) {
+    const fd = new FormData();
+    for (const f of files) fd.append('files', f, f.name);
+    if (itemId) fd.append('itemId', String(itemId));
+    return this.postProgress<ScanResult>(`${this.base}/batches/${id}/scan`, fd, onProgress);
+  }
+  scanPageImage(id: number, scanId: string, n: number) { return this.http.get(`${this.base}/batches/${id}/scan/${scanId}/page/${n}/image`, { responseType: 'blob' }); }
+  scanCommit(id: number, scanId: string, documents: { kind: string; itemId: number | null; newKey?: string | null; shareItemIds?: number[]; shareNewKeys?: string[]; pages: number[] }[], newPayments: { key: string; supplierName: string; amount: number | null; invoiceNumbers?: string | null }[] = []) {
+    return this.http.post<{ saved: number; created: number; errors: string[]; scanKept: boolean; batch: BatchDetail }>(`${this.base}/batches/${id}/scan/${scanId}/commit`, { documents, newPayments });
+  }
+  scanDiscard(id: number, scanId: string) { return this.http.delete(`${this.base}/batches/${id}/scan/${scanId}`); }
   markNa(id: number, docType: string, itemId: number | null, reason: string) { return this.http.post<BatchDetail>(`${this.base}/batches/${id}/documents/na`, { docType, itemId, reason }); }
   updateDoc(id: number, docId: number, dto: { docType?: string; itemId?: number; documentDate?: string }) { return this.http.put<BatchDetail>(`${this.base}/batches/${id}/documents/${docId}`, dto); }
-  deleteDoc(id: number, docId: number) { return this.http.delete<BatchDetail>(`${this.base}/batches/${id}/documents/${docId}`); }
+  /** Remove a document. On a signed pack only a proof of payment can be removed and a reason is required (kept in the history). */
+  deleteDoc(id: number, docId: number, reason?: string) { return this.http.delete<BatchDetail>(`${this.base}/batches/${id}/documents/${docId}`, { params: reason ? { reason } : {} }); }
   fileUrl(id: number, docId: number, download = false) { return `${this.base}/batches/${id}/documents/${docId}/file${download ? '?download=true' : ''}`; }
   file(id: number, docId: number) { return this.http.get(this.fileUrl(id, docId), { responseType: 'blob' }); }
   /** Parsed grid + extracted facts for a spreadsheet document (recon / schedule). */
@@ -250,6 +269,8 @@ export class CreditorPacksService {
   bankFile(id: number) { return this.http.get(`${this.base}/batches/${id}/bank-file`, { responseType: 'blob' }); }
   documentsZip(id: number) { return this.http.get(`${this.base}/batches/${id}/documents.zip`, { responseType: 'blob' }); }
   setStatus(id: number, decision: 'LoadedOnBank' | 'Paid' | 'Closed' | 'Draft', comment?: string) { return this.http.post<BatchDetail>(`${this.base}/batches/${id}/status`, { decision, comment }); }
+  /** Treasury: mark one approved payment paid (or un-mark it) when a pack is not released in one go. */
+  setItemPaid(id: number, itemId: number, paid = true, comment?: string) { return this.http.post<BatchDetail>(`${this.base}/batches/${id}/items/${itemId}/paid`, { paid, comment }); }
 
   // ── Payment schedule (treasury) ──
   schedule() { return this.http.get<PaymentSchedule>(`${this.base}/schedule`); }
@@ -262,7 +283,48 @@ export class CreditorPacksService {
   cashflow(asAt?: string) { return this.http.get<Cashflow>(`${this.base}/cashflow`, { params: asAt ? new HttpParams().set('asAt', asAt) : undefined }); }
   cashflowXlsx(asAt?: string) { return this.http.get(`${this.base}/cashflow/export`, { params: asAt ? new HttpParams().set('asAt', asAt) : undefined, responseType: 'blob' }); }
   setCashBalance(b: { companyCode: string; asAt: string; balance: number; note?: string }) { return this.http.put<Cashflow>(`${this.base}/cashflow/balance`, b); }
-  cashBalanceHistory(code: string) { return this.http.get<CashBalance[]>(`${this.base}/cashflow/balance/${code}/history`); }
+  cashBalanceHistory(code: string, take = 5) { return this.http.get<{ total: number; rows: CashCapture[] }>(`${this.base}/cashflow/balance/${code}/history`, { params: new HttpParams().set('take', take) }); }
+  deleteCashCapture(id: number, reason: string) { return this.http.delete<Cashflow>(`${this.base}/cashflow/bank-balances/${id}`, { body: { reason } }); }
+  parseStatements(files: File[], companyCode?: string) {
+    const fd = new FormData(); files.forEach(f => fd.append('files', f, f.name)); if (companyCode) fd.append('companyCode', companyCode);
+    return this.http.post<{ files: ParsedStatement[] }>(`${this.base}/cashflow/bank-statements/parse`, fd);
+  }
+  /** One statement for a fixed company + account; Claude reads the period and closing balance. Nothing is saved. */
+  readStatement(file: File, companyCode: string, bankAccountId: number, kind: 'monthly' | 'daily', period: string) {
+    const fd = new FormData(); fd.append('file', file, file.name); fd.append('companyCode', companyCode); fd.append('bankAccountId', String(bankAccountId)); fd.append('kind', kind); fd.append('period', period);
+    return this.http.post<StatementRead>(`${this.base}/cashflow/bank-statements/read`, fd);
+  }
+  /** Bank reconciliation: the transaction lines read from one statement capture. */
+  statementLines(captureId: number) { return this.http.get<StatementLines>(`${this.base}/cashflow/bank-balances/${captureId}/lines`); }
+  /** Read (again) a statement's lines in the background. */
+  reconcile(companyCode: string, status: 'open' | 'Matched' | 'Ignored' | 'all' = 'open') { return this.http.get<ReconcileView>(`${this.base}/cashflow/reconcile`, { params: new HttpParams().set('companyCode', companyCode).set('status', status) }); }
+  reconcileCandidates(depositId: number, search = '') { return this.http.get<RemittanceRef[]>(`${this.base}/cashflow/reconcile/deposits/${depositId}/candidates`, { params: new HttpParams().set('search', search) }); }
+  confirmMatch(id: number) { return this.http.post(`${this.base}/cashflow/reconcile/matches/${id}/confirm`, {}); }
+  rejectMatch(id: number) { return this.http.post(`${this.base}/cashflow/reconcile/matches/${id}/reject`, {}); }
+  undoMatch(id: number) { return this.http.post(`${this.base}/cashflow/reconcile/matches/${id}/undo`, {}); }
+  linkDeposit(depositId: number, remittanceId: number) { return this.http.post(`${this.base}/cashflow/reconcile/deposits/${depositId}/link`, { remittanceId }); }
+  ignoreDeposit(depositId: number, ignore: boolean) { return this.http.post(`${this.base}/cashflow/reconcile/deposits/${depositId}/ignore`, { ignore }); }
+  runMatching(companyCode: string) { return this.http.post<{ added: number }>(`${this.base}/cashflow/reconcile/run`, {}, { params: new HttpParams().set('companyCode', companyCode) }); }
+  rereadRemittances() { return this.http.post<{ started: boolean; count: number }>(`${this.base}/cashflow/reconcile/reread-remittances`, {}); }
+  readStatementLines(captureId: number) { return this.http.post<{ id: number; linesStatus: LinesStatus }>(`${this.base}/cashflow/bank-balances/${captureId}/lines`, {}); }
+  saveCaptures(items: CaptureInput[]) { return this.http.post<{ saved: number; results: CaptureResult[] }>(`${this.base}/cashflow/bank-balances`, items); }
+  bankAccounts() { return this.http.get<BankAccount[]>(`${this.base}/cashflow/bank-accounts`); }
+  addBankAccount(a: BankAccountInput) { return this.http.post<BankAccount>(`${this.base}/cashflow/bank-accounts`, a); }
+  updateBankAccount(id: number, a: BankAccountInput) { return this.http.put<BankAccount>(`${this.base}/cashflow/bank-accounts/${id}`, a); }
+  deleteBankAccount(id: number) { return this.http.delete(`${this.base}/cashflow/bank-accounts/${id}`); }
+  cashflowSettings() { return this.http.get<CashflowSettings>(`${this.base}/cashflow/settings`); }
+  saveCashflowSettings(s: { staleAmber: number; staleRed: number; permissions: Record<string, string[]> }) { return this.http.put<CashflowSettings>(`${this.base}/cashflow/settings`, s); }
+  // ── Vault (bank statements) ──
+  private get vault() { return `${environment.apiUrl}/finance/vault`; }
+  vaultFiles(path?: string) { return this.http.get<VaultListing>(`${this.vault}/files`, { params: path ? new HttpParams().set('path', path) : undefined }); }
+  vaultDownload(fileId: number) { return this.http.get<SignedDownload>(`${this.vault}/files/${fileId}/download`); }
+  vaultZip(opts: { path?: string; month?: string }) { let p = new HttpParams(); if (opts.path) p = p.set('path', opts.path); if (opts.month) p = p.set('month', opts.month); return this.http.get<SignedDownload>(`${this.vault}/folders/download-zip`, { params: p }); }
+  /** Inline preview (PDF/image as a blob; spreadsheets/CSV/OFX as JSON rows or text). Open to everyone who can view statements. */
+  vaultPreview(fileId: number) { return this.http.get(`${this.vault}/files/${fileId}/preview`, { responseType: 'blob' }); }
+  vaultDownloadLog(fileId: number) { return this.http.get<{ file: { id: number; originalName: string; folderPath: string; downloadCount: number }; rows: VaultDownloadRow[] }>(`${this.vault}/files/${fileId}/downloads`); }
+  vaultShareLinks() { return this.http.get<VaultShareLink[]>(`${this.vault}/share-links`); }
+  createShareLink(s: { folderPath: string; days: number; password?: string | null; label?: string | null }) { return this.http.post<VaultShareLink>(`${this.vault}/share-links`, s); }
+  revokeShareLink(id: number) { return this.http.delete(`${this.vault}/share-links/${id}`); }
   addCashLine(l: CashLineInput) { return this.http.post<Cashflow>(`${this.base}/cashflow/lines`, l); }
   updateCashLine(id: number, l: CashLineInput) { return this.http.put<Cashflow>(`${this.base}/cashflow/lines/${id}`, l); }
   deleteCashLine(id: number) { return this.http.delete<Cashflow>(`${this.base}/cashflow/lines/${id}`); }
@@ -291,8 +353,8 @@ export interface ScheduleItem {
 export interface ScheduleBatch {
   id: number; batchNumber: string; companyCode: string; companyName: string; paymentType: string; paymentTypeTitle: string; status: string; statusTitle: string;
   scheduledPayDate: string; overdue: boolean; directorName?: string; directorSignedAt?: string; accountantName?: string; preparedByName?: string; bankExportedAt?: string; paidAt?: string;
-  approvedAmount: number; approvedItems: number; popDone: number; popMissing: number; openPrepayments: number; items: ScheduleItem[];
-  can: { bankFile: boolean; markLoaded: boolean; markPaid: boolean; uploadPop: boolean; close: boolean; reschedule: boolean };
+  approvedAmount: number; approvedItems: number; popDone: number; popMissing: number; paidItems: number; paidAmount: number; openPrepayments: number; items: ScheduleItem[];
+  can: { bankFile: boolean; markLoaded: boolean; markPaid: boolean; markItemPaid: boolean; uploadPop: boolean; close: boolean; reschedule: boolean };
 }
 export interface GeneratedScheduleLine { no: number; itemId: number; supplier: string; invoiceDate?: string | null; documentNumber: string; description?: string | null; payableBy: string; amount: number; payable: number; bank?: string | null; accountNumber?: string | null; branchCode?: string | null; reference?: string | null; decision: string; hasInvoice: boolean; }
 export interface GeneratedSchedule {
@@ -331,15 +393,69 @@ export interface CashLine extends CashLineInput { id: number; sortOrder: number;
 export interface CashBalance { id: number; companyCode: string; asAt: string; balance: number; note?: string | null; updatedByName?: string | null; updatedAt: string; }
 export interface CashBatchRef { id: number; batchNumber: string; status: string; paymentType: string; batchDate: string; amount: number; approved: boolean; }
 export interface CashPaymentLine { no: number; supplier: string; invoiceDate?: string | null; documentNumber: string; description?: string | null; payableBy: string; amount: number; batchNumber: string; status: string; }
+export interface BankAccount { id: number; companyCode: string; bankName: string; accountNumber?: string; masked: string; accountType?: string | null; branchCode?: string | null; isActive: boolean; }
+export interface BankAccountInput { companyCode: string; bankName: string; accountNumber: string; accountType?: string | null; branchCode?: string | null; isActive: boolean; }
+export interface CashCapture {
+  id: number; companyCode: string; asAt: string; balance: number; source: 'Statement' | 'Manual'; note?: string | null; reason?: string | null; noProof: boolean;
+  vaultFileId?: number | null; fileName?: string | null; fileSize?: number | null; downloadCount: number; bankAccount?: string | null;
+  capturedBy?: string | null; capturedByRole?: string | null; capturedAt: string; extractedJson?: string | null;
+  /** Statement lines (bank reconciliation): null = not read; Pending | Reading | Done | Mismatch | Failed. */
+  hasAccount: boolean; linesStatus?: LinesStatus | null; linesNote?: string | null; linesRead?: number | null;
+}
+export interface ParsedStatement {
+  token: string; fileName: string; size: number; sha256: string; duplicate: boolean; duplicateFolder?: string | null;
+  bankName?: string | null; accountNumber?: string | null; accountMasked?: string | null; statementDate?: string | null; closingBalance?: number | null;
+  format: string; succeeded: boolean; notes: string[]; snippet?: string | null;
+  matchedCompanyCode?: string | null; matchedCompanyName?: string | null; matchedBankAccountId?: number | null; status: 'Matched' | 'Needs company' | 'Needs account' | 'Failed';
+}
+export type LinesStatus = 'Pending' | 'Reading' | 'Done' | 'Mismatch' | 'Failed';
+export interface StatementLine { id: number; date: string; description: string; reference?: string | null; amount: number; balance?: number | null; fromThisStatement: boolean; matchStatus: string; }
+export interface RemittanceRef { id: number; subject?: string | null; from?: string | null; receivedAt: string; paymentDate?: string | null; paymentReference?: string | null; payer?: string | null; total?: number | null; invoiceCount: number; readBy?: string | null; companyCode?: string | null; }
+export interface DepositMatch { id: number; score: number; reasons?: string | null; status: 'Suggested' | 'Confirmed'; decidedBy?: string | null; decidedAt?: string | null; remittance: RemittanceRef; }
+export interface Deposit { id: number; bankAccountId: number; date: string; description: string; reference?: string | null; amount: number; matchStatus: 'Unmatched' | 'Suggested' | 'Matched' | 'Ignored'; matches: DepositMatch[]; }
+export interface ReconcileView { counts: { status: string; n: number; amount: number }[]; unmatchedRemittances: number; rereading: boolean; deposits: Deposit[]; }
+export interface StatementLines {
+  id: number; companyCode: string; bankAccount?: string | null; linesStatus?: LinesStatus | null; linesNote?: string | null; linesRead?: number | null; linesAdded?: number | null;
+  linesAt?: string | null; linesFrom?: string | null; linesTo?: string | null; moneyIn: number; moneyOut: number; lines: StatementLine[];
+}
+export interface StatementRead {
+  token: string; fileName: string; size: number; duplicate: boolean; duplicateFolder?: string | null;
+  source: 'claude' | 'parser' | 'none'; statementType?: string | null; periodStart?: string | null; periodEnd?: string | null; balanceDate?: string | null; closingBalance?: number | null;
+  bankName?: string | null; accountMasked?: string | null; accountMatches?: boolean | null; otherAccountId?: number | null; currency?: string | null; notes: string[];
+}
+export interface CaptureInput {
+  companyCode: string; bankAccountId?: number | null; balance: number; balanceDate: string; source: 'Statement' | 'Manual';
+  fileToken?: string | null; accountNumber?: string | null; reason?: string | null; note?: string | null; extracted?: string | null; acceptWarnings?: boolean;
+}
+export interface CaptureResult { index: number; saved: boolean; captureId?: number | null; warnings: string[]; error?: string | null; }
+export interface CashGrants { view: boolean; capture: boolean; delete: boolean; download: boolean; log: boolean; share: boolean; settings: boolean; role: string; }
+export interface CashflowSettings {
+  staleAmber: number; staleRed: number; permissions: Record<string, string[]>; canEdit: boolean;
+  actions: { key: string; title: string; hint: string }[]; roles: { key: string; title: string }[]; defaults: Record<string, string[]>;
+}
 export interface CashCompany {
   code: string; name: string; balance?: number | null; balanceAsAt?: string | null; balanceNote?: string | null;
-  payments: number; paymentsApproved: number; batchCount: number; debitOrders: number; monthly: number; closing: number;
-  batches: CashBatchRef[]; paymentLines: CashPaymentLine[]; lines: CashLine[];
+  balanceSource?: string | null; balanceFileId?: number | null; balanceFileName?: string | null; balanceNoProof: boolean; balanceAgeDays?: number | null; balanceBank?: string | null; balanceCapturedBy?: string | null; balanceCapturedAt?: string | null;
+  /** A bank statement was uploaded for this company today. */
+  statementToday?: boolean;
+  payments: number; paymentsApproved: number; batchCount: number; debitOrders: number; debitOrderCount: number; monthly: number; monthlyCount: number;
+  outflows: number; coverage?: number | null; closing: number;
+  batches: CashBatchRef[]; paymentLines: CashPaymentLine[]; lines: CashLine[]; bankAccounts: BankAccount[];
+}
+export interface CashSummary {
+  groupClosing: number; shortCount: number; companyCount: number; balances: number; balancesCaptured: number; oldestBalanceDate?: string | null; oldestBalanceAgeDays?: number | null;
+  packs: number; packCount: number; debitOrders: number; debitOrderCompanies: number; monthly: number; monthlyCompanies: number; notCapturedWithOutflows: number;
 }
 export interface Cashflow {
-  asAt: string; generatedAt: string; companies: CashCompany[]; canEdit: boolean;
-  totals: { balance: number; payments: number; paymentsApproved: number; debitOrders: number; monthly: number; closing: number };
+  asAt: string; generatedAt: string; companies: CashCompany[]; canEdit: boolean; grants: CashGrants; staleAmber: number; staleRed: number; summary: CashSummary;
+  totals: { balance: number; payments: number; paymentsApproved: number; debitOrders: number; monthly: number; outflows: number; coverage?: number | null; closing: number };
 }
+export interface SignedDownload { url: string; expiresInSeconds: number; fileName: string; files?: number; }
+export interface VaultFile { id: number; folderPath: string; name: string; mimeType?: string | null; size: number; uploadedAt: string; uploadedBy?: string | null; downloadCount: number; companyCode?: string | null; linked: boolean; }
+export interface VaultFolder { path: string; companyCode?: string | null; companyName?: string | null; count: number; size: number; latest: string; }
+export interface VaultListing { grants: { download: boolean; log: boolean; share: boolean }; folders: VaultFolder[]; files: VaultFile[]; }
+export interface VaultDownloadRow { id: number; userId?: number | null; userName: string; role?: string | null; ipAddress?: string | null; downloadedAt: string; shareLink?: string | null; }
+export interface VaultShareLink { id: number; folderPath: string; label?: string | null; createdAt?: string; createdByName?: string | null; expiresAt: string; revokedAt?: string | null; downloadCount?: number; hasPassword: boolean; active?: boolean; url: string; }
 export interface ExecutiveAwaiting {
   id: number; batchNumber: string; companyCode: string; companyName: string; paymentType: string; paymentTypeTitle: string; totalAmount: number; items: number; decided: number;
   preparedByName?: string; submittedAt?: string; accountantName?: string; accountantApprovedAt?: string; checksStatus?: string; forMe: boolean; waitingDays: number;

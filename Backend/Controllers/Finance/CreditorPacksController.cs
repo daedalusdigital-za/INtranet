@@ -22,7 +22,7 @@ namespace ProjectTracker.API.Controllers.Finance;
 [ApiController]
 [Route("api/finance/creditors")]
 [RequireModule("finance", AlsoAllowRoles = "Finance,Manager,Admin")]
-public class CreditorPacksController : ControllerBase
+public partial class CreditorPacksController : ControllerBase
 {
     private readonly ApplicationDbContext _db;
     private readonly CreditorChecksService _checks;
@@ -34,6 +34,8 @@ public class CreditorPacksController : ControllerBase
     private readonly ILogger<CreditorPacksController> _log;
     private readonly string _root;
     private const long MaxFileBytes = 20L * 1024 * 1024;
+    /// <summary>Proof-of-work video clips (phone recordings) are allowed up to this size.</summary>
+    private const long MaxVideoBytes = 150L * 1024 * 1024;
 
     public CreditorPacksController(ApplicationDbContext db, CreditorChecksService checks, ISignatureService sign,
         INotificationBroadcaster notify, IEmailService email, IConfiguration cfg, CreditorPackPdfService packPdf, ILogger<CreditorPacksController> log,
@@ -760,21 +762,27 @@ public class CreditorPacksController : ControllerBase
 
     /// <summary>Upload one PDF (one document). After lock only ProofOfPayment and prepayment closing docs (TaxInvoice, GRV) may be added, and replacements need a reason.</summary>
     [HttpPost("batches/{id:int}/documents")]
-    [RequestSizeLimit(25 * 1024 * 1024)]
+    [RequestSizeLimit(160 * 1024 * 1024)]
     public async Task<IActionResult> Upload(int id, IFormFile file, [FromForm] string? docType, [FromForm] int? itemId, [FromForm] int? supersedesDocumentId, [FromForm] string? versionReason)
     {
         var b = await Load(id); if (b == null) return NotFound();
         if (file == null || file.Length == 0) return BadRequest(new { message = "No file." });
-        if (file.Length > MaxFileBytes) return BadRequest(new { message = "File is larger than 20 MB." });
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
         var isPdf = file.ContentType?.Contains("pdf", StringComparison.OrdinalIgnoreCase) == true || ext == ".pdf";
         var isSheet = ext is ".xlsx" or ".xls" or ".csv";
-        if (!isPdf && !isSheet) return BadRequest(new { message = "PDF only — one document per file (Excel/CSV is accepted for recons and schedules)." });
+        var isImage = !isPdf && CreditorDocTypes.ImageExtensions.Contains(ext);
+        var isVideo = !isPdf && CreditorDocTypes.VideoExtensions.Contains(ext);
+        var isMedia = isImage || isVideo;
+        if (file.Length > (isVideo ? MaxVideoBytes : MaxFileBytes)) return BadRequest(new { message = isVideo ? "Video is larger than 150 MB." : "File is larger than 20 MB." });
+        if (!isPdf && !isSheet && !isMedia) return BadRequest(new { message = "PDF only — one document per file (Excel/CSV is accepted for recons and schedules; photos and videos for proof of work)." });
         if (isSheet && (string.IsNullOrWhiteSpace(docType) || !CreditorDocTypes.AllowsSpreadsheet(docType)))
             return BadRequest(new { message = "Spreadsheets are only accepted for the supplier recon, creditors recon, payment schedule and Sage batch slots. Pick that slot first." });
+        if (isMedia && (string.IsNullOrWhiteSpace(docType) || !CreditorDocTypes.AllowsMedia(docType)))
+            return BadRequest(new { message = "Photos and videos are only accepted as proof of work. Use that slot's Upload button." });
         if (itemId != null && b.Items.All(i => i.Id != itemId)) return BadRequest(new { message = "That payment is not on this batch." });
-        if (IsExecToken && (docType != CreditorDocTypes.ProofOfPayment || itemId == null || !isPdf || b.Status != CreditorWorkflow.Paid || !await HasAsync(CreditorWorkflow.RoleBank)))
-            return StatusCode(403, new { message = "From the off-site portal you can only upload a proof of payment (PDF) on a paid pack." });
+        if (IsExecToken && (docType != CreditorDocTypes.ProofOfPayment || itemId == null || !isPdf || !await HasAsync(CreditorWorkflow.RoleBank)
+            || !(b.Status == CreditorWorkflow.Paid || b.Items.Any(i => i.Id == itemId && i.PaidAt != null))))
+            return StatusCode(403, new { message = "From the off-site portal you can only upload a proof of payment (PDF) on a paid payment." });
 
         var locked = CreditorWorkflow.Locked.Contains(b.Status);
         var editable = CreditorWorkflow.PreparerEditable.Contains(b.Status);
@@ -787,15 +795,20 @@ public class CreditorPacksController : ControllerBase
         var sha = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         if (b.Documents.Any(d => d.Sha256 == sha)) return Conflict(new { message = "This exact file is already on the batch." });
 
-        var rel = $"Finance/Creditors/{b.CompanyCode}/{b.BatchNumber}/{Guid.NewGuid():N}{(isSheet ? ext : ".pdf")}";
+        var rel = $"Finance/Creditors/{b.CompanyCode}/{b.BatchNumber}/{Guid.NewGuid():N}{(isSheet || isMedia ? ext : ".pdf")}";
         var abs = Abs(rel);
         Directory.CreateDirectory(Path.GetDirectoryName(abs)!);
         await System.IO.File.WriteAllBytesAsync(abs, bytes);
 
-        var ex = isSheet ? _checks.ReadSheet(abs, file.FileName) : await _checks.ReadAsync(abs, file.ContentType, file.FileName);
-        if (isSheet) ex.SuggestedType = docType;
+        CreditorChecksService.Extracted ex;
+        if (isSheet) ex = _checks.ReadSheet(abs, file.FileName);
+        else if (isVideo) ex = new CreditorChecksService.Extracted { Method = "media", Pages = 1 };
+        else if (isImage) { ex = await _checks.ReadAsync(abs, CreditorDocTypes.MediaContentType(ext), file.FileName); ex.Method = ex.Method == "none" ? "media" : ex.Method; if (ex.Pages == 0) ex.Pages = 1; }
+        else ex = await _checks.ReadAsync(abs, file.ContentType, file.FileName);
+        if (isSheet || isMedia) ex.SuggestedType = docType;
         if (ex.Encrypted) { TryDelete(abs); return BadRequest(new { message = "Password-protected PDFs are not accepted." }); }
-        var storedContentType = isSheet ? ext switch { ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".xls" => "application/vnd.ms-excel", _ => "text/csv" } : "application/pdf";
+        var storedContentType = isMedia ? CreditorDocTypes.MediaContentType(ext)
+            : isSheet ? ext switch { ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".xls" => "application/vnd.ms-excel", _ => "text/csv" } : "application/pdf";
 
         var type = !string.IsNullOrWhiteSpace(docType) && CreditorDocTypes.All.Any(d => d.Key == docType) ? docType! : (ex.SuggestedType ?? CreditorDocTypes.Other);
         if (locked)
@@ -813,7 +826,19 @@ public class CreditorPacksController : ControllerBase
             DocumentDate = ex.DocumentDate, ExtractedAccountNumber = ex.AccountNumber, ExtractedVatNumber = ex.VatNumber, ExtractedInvoiceNumber = ex.InvoiceNumber, ExtractedAmount = ex.Amount,
             UploadedByUserId = UserId, UploadedByName = UserName, SupersedesDocumentId = supersedesDocumentId, VersionReason = versionReason
         };
-        if (supersedesDocumentId != null && b.Documents.FirstOrDefault(d => d.Id == supersedesDocumentId) is { } prev) doc.Version = prev.Version + 1;
+        if (supersedesDocumentId != null && b.Documents.FirstOrDefault(d => d.Id == supersedesDocumentId) is { } prev)
+        {
+            doc.Version = prev.Version + 1;
+            // A wrong proof of payment is a mistake, not a revision: the replaced POP is taken off the pack (the audit trail
+            // keeps who/when/why and the old file name) so the schedule, ZIP and signed pack only ever show the correct one.
+            if (prev.DocType == CreditorDocTypes.ProofOfPayment && type == CreditorDocTypes.ProofOfPayment && prev.ItemId == itemId)
+            {
+                if (prev.StoragePath != null) TryDelete(Abs(prev.StoragePath));
+                _db.PaymentBatchDocuments.Remove(prev); b.Documents.Remove(prev);
+                doc.SupersedesDocumentId = null;
+                b.Events.Add(Ev("DocumentRemoved", null, null, $"Proof of payment replaced · {prev.OriginalFileName}" + (itemId != null ? $" · {b.Items.First(i => i.Id == itemId).SupplierName}" : "") + (string.IsNullOrWhiteSpace(versionReason) ? "" : $" — {versionReason.Trim()}")));
+            }
+        }
         // An N/A placeholder for the same slot is replaced by the real file
         var na = b.Documents.FirstOrDefault(d => d.IsNotApplicable && d.DocType == type && d.ItemId == itemId);
         if (na != null && !locked) _db.PaymentBatchDocuments.Remove(na);
@@ -824,6 +849,8 @@ public class CreditorPacksController : ControllerBase
         // Prepayment closing: tax invoice + GRV both present ⇒ item closed
         if (locked && itemId != null) ClosePrepaymentIfComplete(b, itemId.Value);
         if (locked && type == CreditorDocTypes.ProofOfPayment && itemId != null) b.Items.First(i => i.Id == itemId).PaidAt ??= DateTime.UtcNow;
+        // Last POP (or last prepayment closing doc) in ⇒ nothing left to do on the pack: close it automatically.
+        var autoClosed = locked && TryAutoClose(b);
 
         b.UpdatedAt = DateTime.UtcNow;
         // Re-check right before saving: the OCR above can take a while and a second click on "Upload" with the same file
@@ -831,7 +858,31 @@ public class CreditorPacksController : ControllerBase
         if (await _db.PaymentBatchDocuments.AsNoTracking().AnyAsync(d => d.BatchId == id && d.Sha256 == sha)) { TryDelete(abs); return Conflict(new { message = "This exact file is already on the batch." }); }
         try { await _db.SaveChangesAsync(); }
         catch (DbUpdateException dup) when (dup.InnerException?.Message.Contains("UX_PaymentBatchDocuments_Batch_Sha") == true) { TryDelete(abs); return Conflict(new { message = "This exact file is already on the batch." }); }
+        if (autoClosed)
+            await NotifyAsync(new[] { (int?)b.PreparedByUserId, b.AccountantUserId }, "Payment pack closed", $"{b.BatchNumber}: proof of payment is on file for every payment — the pack has been closed automatically.", b.Id);
         return Ok(await DetailAsync(id));
+    }
+
+    /// <summary>Approved lines that still have no proof of payment on file.</summary>
+    private static List<PaymentBatchItem> MissingPop(PaymentBatch b) =>
+        b.Items.Where(i => i.DecisionStatus == "Approved" && !b.Documents.Any(d => d.ItemId == i.Id && d.DocType == CreditorDocTypes.ProofOfPayment && d.StoragePath != null)).ToList();
+
+    /// <summary>Approved lines whose prepayment is still waiting for tax invoice + GRV.</summary>
+    private static List<PaymentBatchItem> OpenPrepayments(PaymentBatch b) =>
+        b.Items.Where(i => i.DecisionStatus == "Approved" && i.PrepaymentOpen).ToList();
+
+    /// <summary>
+    /// Closes a paid pack as soon as every approved payment has a POP and no prepayment is still open.
+    /// Returns true when the status was changed (caller saves).
+    /// </summary>
+    private bool TryAutoClose(PaymentBatch b)
+    {
+        if (b.Status != CreditorWorkflow.Paid) return false;
+        if (MissingPop(b).Count > 0 || OpenPrepayments(b).Count > 0) return false;
+        var from = b.Status;
+        b.Status = CreditorWorkflow.Closed; b.ClosedAt = DateTime.UtcNow;
+        b.Events.Add(Ev("StatusChanged", from, b.Status, "Closed automatically — proof of payment on file for every payment."));
+        return true;
     }
 
     public record NaDto(string DocType, int? ItemId, string Reason);
@@ -915,12 +966,37 @@ public class CreditorPacksController : ControllerBase
         return Ok(await DetailAsync(id));
     }
 
+    /// <summary>
+    /// Remove a document. While the pack is a draft the preparer can remove anything. After lock the only thing that may come off
+    /// is a proof of payment (Treasury or the preparer, reason required) — e.g. the wrong POP was uploaded on a payment. If that
+    /// leaves a closed pack with a payment lacking a POP, the pack goes back to Paid so it can be closed again once the right one is in.
+    /// </summary>
     [HttpDelete("batches/{id:int}/documents/{docId:int}")]
-    public async Task<IActionResult> DeleteDoc(int id, int docId)
+    public async Task<IActionResult> DeleteDoc(int id, int docId, [FromQuery] string? reason = null)
     {
         var b = await Load(id); if (b == null) return NotFound();
         var d = b.Documents.FirstOrDefault(x => x.Id == docId); if (d == null) return NotFound();
-        if (CreditorWorkflow.Locked.Contains(b.Status)) return Conflict(new { message = "The batch is signed and locked — files cannot be removed. Upload a replacement with a reason instead." });
+        var supplier = d.ItemId != null ? b.Items.FirstOrDefault(i => i.Id == d.ItemId)?.SupplierName : null;
+        if (IsExecToken && (d.DocType != CreditorDocTypes.ProofOfPayment || d.ItemId == null || !await HasAsync(CreditorWorkflow.RoleBank)))
+            return StatusCode(403, new { message = "From the off-site portal you can only remove a proof of payment." });
+        if (CreditorWorkflow.Locked.Contains(b.Status))
+        {
+            if (d.DocType != CreditorDocTypes.ProofOfPayment || d.ItemId == null)
+                return Conflict(new { message = "The batch is signed and locked — only a proof of payment can be removed. Upload a replacement with a reason instead." });
+            if (!await HasAsync(CreditorWorkflow.RoleBank) && !await CanPrepareAsync(b)) return Forbid();
+            if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length < 5) return BadRequest(new { message = "Give a reason (a few words) why this proof of payment is being removed — it is kept in the history." });
+            if (d.StoragePath != null) TryDelete(Abs(d.StoragePath));
+            _db.PaymentBatchDocuments.Remove(d); b.Documents.Remove(d);
+            b.Events.Add(Ev("DocumentRemoved", null, null, $"Proof of payment removed · {d.OriginalFileName ?? "N/A"}" + (supplier != null ? $" · {supplier}" : "") + $" — {reason.Trim()}"));
+            if (b.Status == CreditorWorkflow.Closed && MissingPop(b).Count > 0)
+            {
+                b.Status = CreditorWorkflow.Paid; b.ClosedAt = null;
+                b.Events.Add(Ev("StatusChanged", CreditorWorkflow.Closed, b.Status, $"Reopened — proof of payment for {supplier ?? "a payment"} was removed; upload the correct one to close the pack again."));
+            }
+            b.UpdatedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            return Ok(await DetailAsync(id));
+        }
         if (!CreditorWorkflow.PreparerEditable.Contains(b.Status)) return Conflict(new { message = "This batch is with an approver." });
         if (!await CanPrepareAsync(b)) return Forbid();
         if (d.StoragePath != null) TryDelete(Abs(d.StoragePath));
@@ -1020,8 +1096,9 @@ public class CreditorPacksController : ControllerBase
         var abs = Abs(d.StoragePath);
         if (!System.IO.File.Exists(abs)) return NotFound();
         var isPdfDoc = string.IsNullOrEmpty(d.ContentType) || d.ContentType.Contains("pdf", StringComparison.OrdinalIgnoreCase);
-        if (!download && isPdfDoc) Response.Headers["Content-Disposition"] = $"inline; filename=\"{d.OriginalFileName ?? d.FileName}\"";
-        return PhysicalFile(abs, isPdfDoc ? "application/pdf" : d.ContentType!, download || !isPdfDoc ? (d.OriginalFileName ?? d.FileName) : null);
+        var isMediaDoc = !isPdfDoc && (d.ContentType!.StartsWith("image/") || d.ContentType.StartsWith("video/"));
+        if (!download && (isPdfDoc || isMediaDoc)) Response.Headers["Content-Disposition"] = $"inline; filename=\"{d.OriginalFileName ?? d.FileName}\"";
+        return PhysicalFile(abs, isPdfDoc ? "application/pdf" : d.ContentType!, download || !(isPdfDoc || isMediaDoc) ? (d.OriginalFileName ?? d.FileName) : null, enableRangeProcessing: isMediaDoc);
     }
 
     /// <summary>
@@ -1822,6 +1899,49 @@ public class CreditorPacksController : ControllerBase
         return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray(), "text/csv", $"{b.BatchNumber}-bank.csv");
     }
 
+    public record ItemPaidDto(bool Paid = true, string? Comment = null);
+
+    /// <summary>
+    /// Treasury marks ONE approved payment on a signed pack as paid (or un-marks it) when the pack is not released in one go.
+    /// Once every approved payment is paid the pack itself moves to Paid, exactly as "Mark all paid" would.
+    /// </summary>
+    [HttpPost("batches/{id:int}/items/{itemId:int}/paid")]
+    public async Task<IActionResult> SetItemPaid(int id, int itemId, [FromBody] ItemPaidDto? dto)
+    {
+        dto ??= new ItemPaidDto();
+        var b = await Load(id); if (b == null) return NotFound();
+        if (!await HasAsync(CreditorWorkflow.RoleBank)) return Forbid();
+        if (b.Status is not (CreditorWorkflow.Approved or CreditorWorkflow.LoadedOnBank)) return Conflict(new { message = "Payments can only be marked paid on an approved or loaded pack." });
+        var it = b.Items.FirstOrDefault(i => i.Id == itemId); if (it == null) return NotFound();
+        if (it.DecisionStatus != "Approved") return Conflict(new { message = "Only an approved payment can be marked paid." });
+
+        if (dto.Paid)
+        {
+            if (it.PaidAt != null) return Ok(await DetailAsync(id));
+            it.PaidAt = DateTime.UtcNow;
+            b.Events.Add(Ev("ItemPaid", null, null, Trunc($"{it.SupplierName} R{it.Amount:N2} paid" + (string.IsNullOrWhiteSpace(dto.Comment) ? "" : $" — {dto.Comment}"), 1000)));
+        }
+        else
+        {
+            if (it.PaidAt == null) return Ok(await DetailAsync(id));
+            if (b.Documents.Any(d => d.ItemId == it.Id && d.DocType == CreditorDocTypes.ProofOfPayment && d.StoragePath != null)) return Conflict(new { message = "A proof of payment is already on file for this payment — it can't be un-marked." });
+            it.PaidAt = null;
+            b.Events.Add(Ev("ItemUnpaid", null, null, Trunc($"{it.SupplierName} R{it.Amount:N2} un-marked as paid" + (string.IsNullOrWhiteSpace(dto.Comment) ? "" : $" — {dto.Comment}"), 1000)));
+        }
+
+        var approved = b.Items.Where(i => i.DecisionStatus == "Approved").ToList();
+        if (approved.Count > 0 && approved.All(i => i.PaidAt != null))
+        {
+            var from = b.Status;
+            b.Status = CreditorWorkflow.Paid; b.PaidAt = approved.Max(i => i.PaidAt)!.Value;
+            b.Events.Add(Ev("StatusChanged", from, b.Status, "All payments marked paid individually."));
+            await NotifyAsync(new[] { (int?)b.PreparedByUserId }, "Payments released — upload proof of payment", $"{b.BatchNumber} paid. Upload the POP for each payment to close the batch.", b.Id);
+        }
+        b.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return Ok(await DetailAsync(id));
+    }
+
     [HttpPost("batches/{id:int}/status")]
     public async Task<IActionResult> SetStatus(int id, [FromBody] DecisionDto dto)
     {
@@ -1846,10 +1966,9 @@ public class CreditorPacksController : ControllerBase
                 if (b.Status != CreditorWorkflow.Paid) return Conflict(new { message = "Only a paid batch can be closed." });
                 // The pay-run screen offers Close to Treasury as well as the preparer — honour that here.
                 if (!await CanPrepareAsync(b) && !await HasAsync(CreditorWorkflow.RoleBank)) return Forbid();
-                var approved = b.Items.Where(i => i.DecisionStatus == "Approved").ToList();
-                var missingPop = approved.Where(i => !b.Documents.Any(d => d.ItemId == i.Id && d.DocType == CreditorDocTypes.ProofOfPayment && d.StoragePath != null)).ToList();
+                var missingPop = MissingPop(b);
                 if (missingPop.Count > 0) return Conflict(new { message = "Proof of payment missing for: " + string.Join(", ", missingPop.Select(i => i.SupplierName)) });
-                var openPrepay = approved.Where(i => i.PrepaymentOpen).ToList();
+                var openPrepay = OpenPrepayments(b);
                 if (openPrepay.Count > 0) return Conflict(new { message = "Prepayments still open (tax invoice + GRV needed): " + string.Join(", ", openPrepay.Select(i => i.SupplierName)) });
                 b.Status = CreditorWorkflow.Closed; b.ClosedAt = DateTime.UtcNow; break;
             case "Draft":
@@ -1921,6 +2040,7 @@ public class CreditorPacksController : ControllerBase
                 scheduledPayDate = payDate, overdue = b.Status != CreditorWorkflow.Paid && payDate.Date < (DateTime.UtcNow + TimeSpan.FromHours(2)).Date,
                 b.DirectorName, b.DirectorSignedAt, b.AccountantName, b.PreparedByName, b.BankExportedAt, b.PaidAt,
                 approvedAmount = approved.Sum(i => i.Amount), approvedItems = approved.Count, popDone, popMissing = approved.Count - popDone,
+                paidItems = approved.Count(i => i.PaidAt != null), paidAmount = approved.Where(i => i.PaidAt != null).Sum(i => i.Amount),
                 openPrepayments = approved.Count(i => i.PrepaymentOpen),
                 items = approved.Select(i => new
                 {
@@ -1932,6 +2052,7 @@ public class CreditorPacksController : ControllerBase
                 can = new
                 {
                     bankFile = isBank, markLoaded = isBank && b.Status == CreditorWorkflow.Approved, markPaid = isBank && b.Status is CreditorWorkflow.Approved or CreditorWorkflow.LoadedOnBank,
+                    markItemPaid = isBank && b.Status is CreditorWorkflow.Approved or CreditorWorkflow.LoadedOnBank,
                     uploadPop = isBank || isClerk, close = b.Status == CreditorWorkflow.Paid && (isClerk || isBank), reschedule = (isBank || isClerk) && b.Status != CreditorWorkflow.Paid
                 }
             };
@@ -2194,9 +2315,12 @@ public class CreditorPacksController : ControllerBase
         var sigs = await _sign.GetForEntityAsync("PaymentBatch", b.Id);
         var closing = CreditorWorkflow.Locked.Contains(b.Status);
 
-        bool Filled(string dt, int? itemId) => b.Documents.Any(d => d.DocType == dt && d.ItemId == itemId && (d.IsNotApplicable || d.StoragePath != null));
+        // Creditors recon = supplier recon: one on the pack fills every payment's recon slot.
+        var packRecon = b.Documents.Any(d => d.ItemId == null && d.DocType == CreditorDocTypes.CreditorsRecon && d.StoragePath != null);
+        bool Filled(string dt, int? itemId) => (itemId != null && dt == CreditorDocTypes.SupplierRecon && packRecon)
+            || b.Documents.Any(d => d.DocType == dt && d.ItemId == itemId && (d.IsNotApplicable || d.StoragePath != null));
         var batchReq = CreditorDocRules.RequiredForBatch(b.PaymentType).Select(dt => new { docType = dt, title = CreditorChecksService.Label(dt), filled = Filled(dt, null) }).ToList();
-        bool HasRecon(int itemId) => b.Documents.Any(d => d.ItemId == itemId && d.DocType == CreditorDocTypes.SupplierRecon && d.StoragePath != null);
+        bool HasRecon(int itemId) => packRecon || b.Documents.Any(d => d.ItemId == itemId && d.DocType == CreditorDocTypes.SupplierRecon && d.StoragePath != null);
         var itemReq = b.Items.ToDictionary(i => i.Id, i => CreditorDocRules.RequiredForItem(b.PaymentType, i.StockReturned, closing, HasRecon(i.Id), b.CompanyCode).Select(dt => new { docType = dt, title = CreditorChecksService.Label(dt), filled = Filled(dt, i.Id) }).ToList());
         var itemRec = b.Items.ToDictionary(i => i.Id, i => CreditorDocRules.RecommendedForItem(b.PaymentType, i.StockReturned, closing, HasRecon(i.Id), i.PayoutMethod, b.CompanyCode).Select(dt => new { docType = dt, title = CreditorChecksService.Label(dt), filled = Filled(dt, i.Id) }).ToList());
         var allFilled = batchReq.All(r => r.filled) && itemReq.Values.All(l => l.All(r => r.filled)) && b.Items.Count > 0;
@@ -2270,7 +2394,7 @@ public class CreditorPacksController : ControllerBase
     private static object DocDto(PaymentBatchDocument d) => new
     {
         d.Id, d.ItemId, d.DocType, title = CreditorChecksService.Label(d.DocType), d.SuggestedDocType, d.IsNotApplicable, d.NaReason,
-        d.OriginalFileName, d.Size, d.PageCount, d.TextMethod, d.DocumentDate, d.ExtractedAccountNumber, d.ExtractedVatNumber, d.ExtractedInvoiceNumber, d.ExtractedAmount,
+        d.OriginalFileName, d.ContentType, d.Size, d.PageCount, d.TextMethod, d.DocumentDate, d.ExtractedAccountNumber, d.ExtractedVatNumber, d.ExtractedInvoiceNumber, d.ExtractedAmount,
         d.UploadedByName, d.UploadedAt, d.Version, d.SupersedesDocumentId, d.VersionReason, d.Sha256
     };
 

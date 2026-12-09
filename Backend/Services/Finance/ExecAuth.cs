@@ -73,6 +73,8 @@ namespace ProjectTracker.API.Services.Finance
             if (seg.Length == 3 && seg[2] is "review-pack.pdf" or "approval-sheet.pdf" or "signed-pack.pdf" or "schedule.pdf" or "documents.zip" or "bank-file") return get;
             // Treasury from off-site: loaded / paid / closed (SetStatus refuses anything else on an exec token) and proof-of-payment uploads (Upload refuses anything else).
             if (seg.Length == 3 && seg[2] is "status" or "documents") return post;
+            // Treasury fixing a wrong proof of payment off-site: DeleteDoc refuses anything but a POP on an exec token.
+            if (seg.Length == 4 && seg[2] == "documents" && int.TryParse(seg[3], out _)) return HttpMethods.IsDelete(method) || HttpMethods.IsOptions(method);
             if (seg.Length == 5 && seg[2] == "documents" && int.TryParse(seg[3], out _) && seg[4] == "file") return get;
             // /batches/{id}/items/{itemId}/review.pdf — one payment: approval sheet + its documents
             if (seg.Length == 5 && seg[2] == "items" && int.TryParse(seg[3], out _) && seg[4] == "review.pdf") return get;

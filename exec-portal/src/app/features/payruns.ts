@@ -112,7 +112,12 @@ type Filter = 'toLoad' | 'loaded' | 'pop' | 'overdue' | 'progress' | null;
                         <div><div class="sup">{{ i.supplierName }}</div><div class="muted sm">@if (i.bankName) { {{ i.bankName }} ···{{ (i.accountNumber || '').slice(-4) }} }@if (i.paymentReference) { · ref {{ i.paymentReference }} }</div></div>
                         <div class="r2"><b class="amt">{{ i.amount | currency:'ZAR':'R ':'1.2-2' }}</b>
                           <button type="button" class="link" (click)="openPdf(api.itemReviewUrl(b.id, i.id))">Preview</button>
-                          @if (i.popDocId) { <button type="button" class="link ok" (click)="openPdf(api.fileUrl(b.id, i.popDocId))">✓ Proof of payment</button> }
+                          @if (i.popDocId) {
+                            <button type="button" class="link ok" (click)="openPdf(api.fileUrl(b.id, i.popDocId))">✓ Proof of payment</button>
+                            @if (b.can?.uploadPop) {
+                              <span class="fix"><button type="button" class="link" (click)="pickPop(b, i, true)" [disabled]="busy()">{{ uploading() === i.id ? 'Uploading…' : 'Replace' }}</button> · <button type="button" class="link bad" (click)="removePop(b, i)" [disabled]="busy()">Remove</button></span>
+                            }
+                          }
                           @else if (b.status === 'Paid' && b.can?.uploadPop) { <button type="button" class="btn ghost sm" (click)="pickPop(b, i)" [disabled]="busy()">{{ uploading() === i.id ? 'Uploading…' : '⬆ Upload proof' }}</button> }
                           @else if (b.status === 'Paid') { <span class="muted sm">no proof yet</span> }</div>
                       </div>
@@ -147,7 +152,7 @@ type Filter = 'toLoad' | 'loaded' | 'pop' | 'overdue' | 'progress' | null;
     .lines { border-top: 1px solid var(--line); padding: 8px 16px 14px; }
     .ln { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); } .ln:last-of-type { border-bottom: 0; margin-bottom: 10px; }
     .sup { font-weight: 600; } .r2 { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: 0 0 auto; }
-    .link { background: none; border: 0; padding: 0; color: var(--brand); font-size: 13px; cursor: pointer; text-decoration: underline; } .link.ok { color: var(--ok); }
+    .link { background: none; border: 0; padding: 0; color: var(--brand); font-size: 13px; cursor: pointer; text-decoration: underline; } .link.ok { color: var(--ok); } .link.bad { color: var(--bad); } .fix { font-size: 12px; color: var(--muted); } .fix .link { font-size: 12px; }
     .sm { font-size: 12px; } .foot { text-align: center; margin-top: 18px; }
     .empty { margin-top: 14px; }
   `]
@@ -160,7 +165,7 @@ export class PayrunsPage implements OnInit {
   s = signal<PaySchedule | null>(null); loading = signal(true); error = signal(''); open = signal(0); busy = signal(false);
   filter = signal<Filter>(null); uploading = signal(0);
   msg = signal<{ text: string; bad?: boolean } | null>(null);
-  private pendingPop: { b: PayBatch; i: PayLine } | null = null;
+  private pendingPop: { b: PayBatch; i: PayLine; replaceDocId?: number; reason?: string } | null = null;
   readonly stepNames = ['Preparing', 'Accountant', 'Director', 'Signed'];
 
   filterTitle = computed(() => ({ toLoad: 'To load on the bank', loaded: 'Loaded, not yet paid', pop: 'Paid, awaiting proof', overdue: 'Overdue', progress: 'In progress, not signed' } as Record<string, string>)[this.filter() ?? ''] ?? '');
@@ -217,7 +222,16 @@ export class PayrunsPage implements OnInit {
     });
   }
 
-  pickPop(b: PayBatch, i: PayLine) { this.pendingPop = { b, i }; const el = this.popInput()?.nativeElement; if (el) { el.value = ''; el.click(); } }
+  pickPop(b: PayBatch, i: PayLine, replace = false) {
+    if (replace) {
+      if (!i.popDocId) return;
+      const reason = prompt(`Replace the proof of payment for ${i.supplierName}.\nWhy? (kept in the pack's history)`)?.trim();
+      if (!reason) return;
+      if (reason.length < 5) { this.msg.set({ text: 'Give a reason of at least a few words.', bad: true }); return; }
+      this.pendingPop = { b, i, replaceDocId: i.popDocId, reason };
+    } else this.pendingPop = { b, i };
+    const el = this.popInput()?.nativeElement; if (el) { el.value = ''; el.click(); }
+  }
   onPopFile(ev: Event) {
     const file = (ev.target as HTMLInputElement).files?.[0];
     const p = this.pendingPop; this.pendingPop = null;
@@ -225,9 +239,21 @@ export class PayrunsPage implements OnInit {
     if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') { this.msg.set({ text: 'Proof of payment must be a PDF.', bad: true }); return; }
     if (file.size > 20 * 1024 * 1024) { this.msg.set({ text: 'That file is larger than 20 MB.', bad: true }); return; }
     this.busy.set(true); this.uploading.set(p.i.id);
-    this.api.uploadPop(p.b.id, p.i.id, file).subscribe({
-      next: () => { this.busy.set(false); this.uploading.set(0); this.msg.set({ text: `Proof of payment uploaded for ${p.i.supplierName}.` }); this.refreshQuietly(p.b.id); },
+    this.api.uploadPop(p.b.id, p.i.id, file, p.replaceDocId, p.reason).subscribe({
+      next: () => { this.busy.set(false); this.uploading.set(0); this.msg.set({ text: `Proof of payment ${p.replaceDocId ? 'replaced' : 'uploaded'} for ${p.i.supplierName}.` }); this.refreshQuietly(p.b.id); },
       error: async e => { this.busy.set(false); this.uploading.set(0); this.msg.set({ text: await Api.errorText(e, "Couldn't upload the proof of payment."), bad: true }); }
+    });
+  }
+  /** Wrong file uploaded: take the POP off; the payment shows as awaiting proof again and the pack reopens if it had closed. */
+  removePop(b: PayBatch, i: PayLine) {
+    if (!i.popDocId) return;
+    const reason = prompt(`Remove the proof of payment for ${i.supplierName}?\nWhy? (kept in the pack's history)`)?.trim();
+    if (!reason) return;
+    if (reason.length < 5) { this.msg.set({ text: 'Give a reason of at least a few words.', bad: true }); return; }
+    this.busy.set(true);
+    this.api.removePop(b.id, i.popDocId, reason).subscribe({
+      next: () => { this.busy.set(false); this.msg.set({ text: `Proof of payment removed for ${i.supplierName} — upload the correct one when ready.` }); this.refreshQuietly(b.id); },
+      error: async e => { this.busy.set(false); this.msg.set({ text: await Api.errorText(e, "Couldn't remove the proof of payment."), bad: true }); }
     });
   }
 

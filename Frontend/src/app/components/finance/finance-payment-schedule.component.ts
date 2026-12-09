@@ -157,6 +157,7 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
               <div class="b-status">
                 <span class="pill" [class]="'pill s-' + b.status">{{ b.statusTitle }}</span>
                 @if (b.status === 'Paid') { <small [class.bad]="b.popMissing > 0">POP {{ b.popDone }}/{{ b.approvedItems }}</small> }
+                @else if (b.paidItems > 0) { <small class="part">Paid {{ b.paidItems }}/{{ b.approvedItems }} · {{ b.paidAmount | zar:2 }}</small> }
                 @if (b.overdue) { <small class="bad">Overdue — not paid on its run</small> }
               </div>
               <div class="b-actions" (click)="$event.stopPropagation()">
@@ -169,7 +170,7 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
                   <button mat-menu-item (click)="download(b, 'sheet')"><mat-icon>fact_check</mat-icon> Approval sheet (PDF)</button>
                 </mat-menu>
                 @if (b.can.markLoaded) { <button mat-flat-button color="primary" [disabled]="busy()" (click)="setStatus(b, 'LoadedOnBank')"><mat-icon>account_balance</mat-icon> Loaded on bank</button> }
-                @if (b.can.markPaid && b.status === 'LoadedOnBank') { <button mat-flat-button color="primary" [disabled]="busy()" (click)="setStatus(b, 'Paid')"><mat-icon>price_check</mat-icon> Mark paid</button> }
+                @if (b.can.markPaid && b.status === 'LoadedOnBank') { <button mat-flat-button color="primary" [disabled]="busy()" [matTooltip]="b.paidItems > 0 ? 'Mark the remaining ' + (b.approvedItems - b.paidItems) + ' payment(s) as paid' : 'Mark every payment on this pack as paid'" (click)="setStatus(b, 'Paid')"><mat-icon>price_check</mat-icon> {{ b.paidItems > 0 ? 'Mark rest paid' : 'Mark all paid' }}</button> }
                 @if (b.can.close) { <button mat-flat-button color="primary" [disabled]="busy() || b.popMissing > 0 || b.openPrepayments > 0" [matTooltip]="b.popMissing > 0 ? 'Upload proof of payment for every payment first' : (b.openPrepayments > 0 ? 'Prepayments still open (tax invoice + GRV)' : 'Close the batch')" (click)="setStatus(b, 'Closed')"><mat-icon>inventory</mat-icon> Close</button> }
                 <button mat-button class="lbl-btn" matTooltip="Preview the full pack: approval sheet and every document" (click)="previewPack(b)"><mat-icon>visibility</mat-icon> Preview</button>
                 <button mat-button class="lbl-btn" matTooltip="Open the pack" (click)="openPack(b)"><mat-icon>open_in_new</mat-icon> Open</button>
@@ -202,19 +203,31 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
                   @if (dlBusy() === b.id) { <mat-spinner diameter="18"></mat-spinner> }
                 </div>
                 <table class="items">
-                  <thead><tr><th>Beneficiary</th><th>Invoice(s) / reference</th><th>Bank</th><th class="r">Amount</th><th>Proof of payment</th><th class="eye"><span class="sr">Preview</span></th></tr></thead>
+                  <thead><tr><th>Beneficiary</th><th>Invoice(s) / reference</th><th>Bank</th><th class="r">Amount</th><th>Paid</th><th>Proof of payment</th><th class="eye"><span class="sr">Preview</span></th></tr></thead>
                   <tbody>
                     @for (i of b.items; track i.id) {
-                      <tr>
+                      <tr [class.paid-row]="!!i.paidAt">
                         <td><b>{{ i.supplierName }}</b>@if (i.complianceTitle) { <span class="cmp-tag">Compliance · {{ i.complianceTitle }}</span> }@if (i.description) { <small>{{ i.description }}</small> }</td>
                         <td>{{ i.invoiceNumbers || '—' }}@if (i.paymentReference) { <small>ref {{ i.paymentReference }}</small> }</td>
                         <td>{{ i.bankName || '—' }}@if (i.accountNumber) { <small>{{ i.accountNumber }}@if (i.branchCode) { · {{ i.branchCode }} }</small> }</td>
                         <td class="r"><b>{{ i.amount | zar:2 }}</b></td>
+                        <td class="paid">
+                          @if (i.paidAt) {
+                            <span class="ok"><mat-icon>price_check</mat-icon> {{ i.paidAt | date:'d MMM HH:mm' }}</span>
+                            @if (b.can.markItemPaid && !i.hasPop) { <button mat-icon-button aria-label="Undo paid" matTooltip="Undo — not paid yet" [disabled]="busy()" (click)="setItemPaid(b, i, false)"><mat-icon>undo</mat-icon></button> }
+                          } @else if (b.can.markItemPaid) {
+                            <button mat-stroked-button [disabled]="busy()" matTooltip="Mark only this payment as paid" (click)="setItemPaid(b, i, true)"><mat-icon>price_check</mat-icon> Mark paid</button>
+                          } @else { <span class="muted">—</span> }
+                        </td>
                         <td class="pop">
                           @if (i.hasPop) {
                             <span class="ok"><mat-icon>task_alt</mat-icon> Uploaded</span>
                             @if (i.popDocId) { <button aria-label="View POP" mat-icon-button matTooltip="View POP" (click)="viewPop(b, i)"><mat-icon>visibility</mat-icon></button> }
-                          } @else if (b.status === 'Paid' && b.can.uploadPop) {
+                            @if (i.popDocId && b.can.uploadPop) {
+                              <button aria-label="Replace POP" mat-icon-button matTooltip="Wrong file? Replace this POP (reason required)" [disabled]="busy()" (click)="pickPop(b, i, true)"><mat-icon>published_with_changes</mat-icon></button>
+                              <button aria-label="Remove POP" mat-icon-button matTooltip="Remove this POP (reason required)" [disabled]="busy()" (click)="removePop(b, i)"><mat-icon>delete_outline</mat-icon></button>
+                            }
+                          } @else if ((b.status === 'Paid' || i.paidAt) && b.can.uploadPop) {
                             <button mat-stroked-button [disabled]="busy()" (click)="pickPop(b, i)"><mat-icon>upload_file</mat-icon> Upload POP</button>
                           } @else if (b.status === 'Paid') { <span class="bad">Missing</span> }
                           @else { <span class="muted">after payment</span> }
@@ -292,7 +305,8 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
     .b-dl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); .lbl { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-sm); font-weight: 600; color: var(--color-text-2); mat-icon { font-size: 18px; width: 18px; height: 18px; } } }
     .b-meta { display:flex; flex-wrap:wrap; gap:16px; font-size:var(--text-sm); color: var(--color-text-2); margin-bottom:10px; span { display:inline-flex; align-items:center; gap:4px; } mat-icon { font-size:16px; width:16px; height:16px; }
       .resched select { font: inherit; font-size:var(--text-sm); padding:3px 6px; border:1px solid var(--color-line); border-radius:6px; background: var(--color-surface); color: var(--color-text); margin-left:4px; } }
-    .items { width:100%; border-collapse:collapse; font-size:var(--text-md); th { text-align:left; font-size:var(--text-xs); text-transform:uppercase; letter-spacing:.4px; color: var(--color-text-3); padding:6px 8px; border-bottom:1px solid var(--color-line); } td { padding:8px; border-bottom:1px solid var(--color-line); vertical-align:top; small { display:block; color: var(--color-text-2); font-size:var(--text-xs); } } .r { text-align:right; font-variant-numeric: tabular-nums; } .pop { white-space:nowrap; } tr:last-child td { border-bottom:0; } }
+    .items { width:100%; border-collapse:collapse; font-size:var(--text-md); th { text-align:left; font-size:var(--text-xs); text-transform:uppercase; letter-spacing:.4px; color: var(--color-text-3); padding:6px 8px; border-bottom:1px solid var(--color-line); } td { padding:8px; border-bottom:1px solid var(--color-line); vertical-align:top; small { display:block; color: var(--color-text-2); font-size:var(--text-xs); } } .r { text-align:right; font-variant-numeric: tabular-nums; } .pop, .paid { white-space:nowrap; } tr.paid-row td { background: color-mix(in srgb, var(--color-success) 6%, transparent); } tr:last-child td { border-bottom:0; } }
+    .b-status small.part { color: var(--color-warning); font-weight: 600; }
     @media (max-width: 1100px) { .ps-kpis { grid-template-columns: repeat(3, 1fr); } .b-row { grid-template-columns: 1fr 1fr; } .b-body { padding-left:16px; } }
   `]
 })
@@ -314,7 +328,7 @@ export class FinancePaymentScheduleComponent implements OnInit {
   inProgressAmount = computed(() => this.inProgress().reduce((s, b) => s + b.amount, 0));
   showInProgress = computed(() => this.filter() === '' || this.filter() === 'InProgress');
   company = signal('');
-  private pendingPop: { b: ScheduleBatch; i: ScheduleItem } | null = null;
+  private pendingPop: { b: ScheduleBatch; i: ScheduleItem; replaceDocId?: number; reason?: string } | null = null;
 
   companies = computed(() => {
     const seen = new Map<string, string>();
@@ -408,6 +422,20 @@ export class FinancePaymentScheduleComponent implements OnInit {
     });
   }
 
+  /** Mark a single payment paid (or undo). When the last one is marked, the pack moves to Paid by itself. */
+  setItemPaid(b: ScheduleBatch, i: ScheduleItem, paid: boolean): void {
+    this.busy.set(true);
+    this.api.setItemPaid(b.id, i.id, paid).subscribe({
+      next: r => {
+        this.busy.set(false);
+        const left = b.approvedItems - b.paidItems - (paid ? 1 : -1);
+        this.toast.done(paid ? (r.status === 'Paid' ? `${b.batchNumber} fully paid — upload the POPs to close it` : `${i.supplierName} marked paid · ${left} of ${b.approvedItems} still to pay`) : `${i.supplierName} un-marked`);
+        this.load();
+      },
+      error: e => { this.busy.set(false); this.toast.error(e?.error?.message || "Couldn't update that payment."); }
+    });
+  }
+
   reschedule(b: ScheduleBatch, date: string): void {
     if (!date || date === b.scheduledPayDate.slice(0, 10)) return;
     this.busy.set(true);
@@ -417,15 +445,37 @@ export class FinancePaymentScheduleComponent implements OnInit {
     });
   }
 
-  pickPop(b: ScheduleBatch, i: ScheduleItem): void { this.pendingPop = { b, i }; this.popInput?.nativeElement.click(); }
+  /** Upload a POP; with replace=true the wrong one currently on the payment is taken off and the new file goes in its place (reason kept in the history). */
+  pickPop(b: ScheduleBatch, i: ScheduleItem, replace = false): void {
+    if (replace) {
+      if (!i.popDocId) return;
+      const reason = prompt(`Replace the proof of payment for ${i.supplierName}.\nWhy is it being replaced? (kept in the pack's history)`)?.trim();
+      if (!reason) return;
+      if (reason.length < 5) { this.toast.error('Give a reason of at least a few words.'); return; }
+      this.pendingPop = { b, i, replaceDocId: i.popDocId, reason };
+    } else this.pendingPop = { b, i };
+    this.popInput?.nativeElement.click();
+  }
   onPopFile(ev: Event): void {
     const input = ev.target as HTMLInputElement; const file = input.files?.[0]; input.value = '';
     if (!file || !this.pendingPop) return;
-    const { b, i } = this.pendingPop; this.pendingPop = null;
+    const { b, i, replaceDocId, reason } = this.pendingPop; this.pendingPop = null;
     this.busy.set(true);
-    this.api.upload(b.id, file, 'ProofOfPayment', i.id).subscribe({
-      next: () => { this.busy.set(false); this.toast.done(`POP uploaded for ${i.supplierName}`); this.load(); },
+    this.api.upload(b.id, file, 'ProofOfPayment', i.id, replaceDocId, reason).subscribe({
+      next: () => { this.busy.set(false); this.toast.done(replaceDocId ? `POP replaced for ${i.supplierName}` : `POP uploaded for ${i.supplierName}`); this.load(); },
       error: e => { this.busy.set(false); this.toast.error(e?.error?.message || "Couldn't upload the proof of payment."); }
+    });
+  }
+  /** Take a wrong POP off a payment. The pack shows the payment as missing its POP again (and reopens if it had closed). */
+  removePop(b: ScheduleBatch, i: ScheduleItem): void {
+    if (!i.popDocId) return;
+    const reason = prompt(`Remove the proof of payment for ${i.supplierName}?\nWhy is it being removed? (kept in the pack's history)`)?.trim();
+    if (!reason) return;
+    if (reason.length < 5) { this.toast.error('Give a reason of at least a few words.'); return; }
+    this.busy.set(true);
+    this.api.deleteDoc(b.id, i.popDocId, reason).subscribe({
+      next: () => { this.busy.set(false); this.toast.done(`POP removed for ${i.supplierName} — upload the correct one when ready`); this.load(); },
+      error: e => { this.busy.set(false); this.toast.error(e?.error?.message || "Couldn't remove the proof of payment."); }
     });
   }
   viewPop(b: ScheduleBatch, i: ScheduleItem): void {

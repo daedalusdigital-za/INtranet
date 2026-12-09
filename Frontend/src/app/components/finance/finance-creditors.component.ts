@@ -16,6 +16,7 @@ import { CompanyBatchesDialogComponent } from './company-batches-dialog.componen
 import { PaymentHistoryComponent } from './payment-history.component';
 import { ExplainerDialogComponent } from './explainer-dialog.component';
 import { SchedulePreviewDialogComponent } from './schedule-preview-dialog.component';
+import { CreditorScanDialogComponent } from './creditor-scan-dialog.component';
 import { SecureSrcDirective } from '../../directives/secure-src.directive';
 import { environment } from '../../../environments/environment';
 import { companyWideLogo, companyMonogram, companyHue } from '../../core/company-logos';
@@ -344,14 +345,15 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
 
     <!-- Shared digital-signature block: saved signature from the profile, or draw one now -->
     @if (progress(); as p) {
-      <div class="up-strip" role="status" aria-live="polite">
+      <div class="up-strip" [class.err]="p.error" role="status" aria-live="polite">
         <div class="up-head">
-          <mat-icon>{{ p.pct < 100 ? 'cloud_upload' : 'document_scanner' }}</mat-icon>
-          <span class="up-label">{{ p.label }}</span>
-          <b class="up-pct">{{ p.pct < 100 ? p.pct + '%' : 'reading…' }}</b>
+          <mat-icon>{{ p.error ? 'error' : p.pct < 100 ? 'cloud_upload' : 'document_scanner' }}</mat-icon>
+          <span class="up-label">{{ p.error ? 'Upload failed' : p.label }}</span>
+          @if (p.error) { <button aria-label="Dismiss" mat-icon-button class="up-x" (click)="untrack()"><mat-icon>close</mat-icon></button> }
+          @else { <b class="up-pct">{{ p.pct < 100 ? p.pct + '%' : 'reading…' }}</b> }
         </div>
-        <mat-progress-bar [mode]="p.pct < 100 ? 'determinate' : 'indeterminate'" [value]="p.pct"></mat-progress-bar>
-        <small>{{ p.pct < 100 ? 'Uploading ' + p.file : 'Uploaded — reading the text off the pages (scans take longer)' }}@if (p.total > 1) { · file {{ p.index }} of {{ p.total }} }</small>
+        @if (!p.error) { <mat-progress-bar [mode]="p.pct < 100 ? 'determinate' : 'indeterminate'" [value]="p.pct"></mat-progress-bar> }
+        <small>@if (p.error) { {{ p.file }} — {{ p.error }} } @else { {{ p.pct < 100 ? 'Uploading ' + p.file : 'Uploaded — reading the text off the pages (scans take longer)' }}@if (p.total > 1) { · file {{ p.index }} of {{ p.total }} } }</small>
       </div>
     }
 
@@ -382,8 +384,9 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
           <header>
             <h3><mat-icon>list_alt</mat-icon> Payments <span class="cnt">{{ b.items.length }}</span></h3>
             <small>{{ docsFilledItems(b) }} of {{ docsRequiredItems(b) }} required documents attached</small>
-            @if (b.items.length) { <button mat-icon-button (click)="previewPack()" matTooltip="Preview all — approval sheet + every document in the pack, in one scroll"><mat-icon>visibility</mat-icon></button> }
-            @if (b.can.edit) { <button mat-flat-button color="primary" (click)="startItem()"><mat-icon>add</mat-icon> Add payment</button> }
+            @if (b.items.length) { <button aria-label="Preview all — approval sheet + every document in the pack, in one scroll" mat-icon-button (click)="previewPack()" matTooltip="Preview all — approval sheet + every document in the pack, in one scroll"><mat-icon>visibility</mat-icon></button> }
+            @if (batchScanOn(b)) { <button mat-stroked-button (click)="openScan(openItem() || null, '', true, 'pack')" matTooltip="One scanned PDF with everything — invoices, recons, statements, GRVs, delivery notes, bank letters. Tag each page; the payments are made from it."><mat-icon>document_scanner</mat-icon> Upload one scan</button> }
+            @if (b.can.edit) { <button mat-flat-button color="primary" (click)="addPayment()"><mat-icon>add</mat-icon> Add payment</button> }
           </header>
 
           @if (itemForm() && isStaff()) {
@@ -503,7 +506,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                 <div class="inv-src recon" [class.missing]="needsRecon() && !pendingReconFile">
                   @if (!pendingReconFile) {
                     <button mat-stroked-button (click)="reconFileInput.click()"><mat-icon>table_view</mat-icon> Upload supplier recon</button>
-                    <small>@if (needsRecon()) { <mat-icon>priority_high</mat-icon> Required — every invoice must come with its recon } @else { Expected with the invoice } (.xlsx, .xls, .csv or .pdf). We read it too and fill in what the invoice didn't.</small>
+                    <small>@if (needsRecon()) { <mat-icon>priority_high</mat-icon> Required — every invoice must come with its recon } @else if (reconRequired()) { Expected with the invoice } @else { Optional — the pack-level creditors recon covers this; attach the account's own recon if you have one } (.xlsx, .xls, .csv or .pdf). We read it too and fill in what the invoice didn't.</small>
                   } @else {
                     <span class="chip ok"><mat-icon>table_view</mat-icon> {{ pendingReconFile.name }} @if (reconInfo()) { · {{ reconInfo() }} }</span>
                     <button aria-label="Remove" mat-icon-button (click)="pendingReconFile = null; reconInfo.set('')" matTooltip="Remove"><mat-icon>close</mat-icon></button>
@@ -755,7 +758,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
           <ng-container *ngTemplateOutlet="checklist; context: { required: b.requiredBatchDocs, recommended: [], docs: b.batchDocuments, itemId: null }"></ng-container>
           @if (b.can.edit || b.can.uploadAfterLock) {
             <div class="drop" (dragover)="$event.preventDefault()" (drop)="drop($event, null)">
-              <mat-icon>upload_file</mat-icon> Drop batch PDFs here (creditors recon) or <button mat-button (click)="pickFor('', null)">choose files</button>
+              <mat-icon>upload_file</mat-icon> Drop the creditors recon here (PDF or Excel){{ b.paymentType === 'Utility' ? ' — this is where the utilities recon goes' : '' }} or <button mat-button (click)="pickFor('', null)">choose files</button>
             </div>
           }
         </section>
@@ -834,7 +837,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                 @for (d of ds; track d.id) {
                   <small class="file">
                     @if (d.isNotApplicable) { Not applicable — {{ d.naReason }} }
-                    @else { {{ d.originalFileName }} · {{ d.textMethod === 'sheet' ? (d.pageCount + ' sheet' + (d.pageCount === 1 ? '' : 's')) : (d.pageCount + ' page' + (d.pageCount === 1 ? '' : 's')) }}@if (d.documentDate) { · dated {{ d.documentDate | date:'dd MMM yyyy' }} }@if (d.extractedAmount) { · {{ d.extractedAmount | zar:2 }} }@if (d.version > 1) { · v{{ d.version }} } }
+                    @else { {{ d.originalFileName }} · {{ (d.contentType || '').startsWith('video/') ? 'video' : (d.contentType || '').startsWith('image/') ? 'photo' : d.textMethod === 'sheet' ? (d.pageCount + ' sheet' + (d.pageCount === 1 ? '' : 's')) : (d.pageCount + ' page' + (d.pageCount === 1 ? '' : 's')) }}@if (d.documentDate) { · dated {{ d.documentDate | date:'dd MMM yyyy' }} }@if (d.extractedAmount) { · {{ d.extractedAmount | zar:2 }} }@if (d.version > 1) { · v{{ d.version }} } }
                     @if (d.suggestedDocType && d.suggestedDocType !== d.docType && !d.isNotApplicable) { <span class="sugg">looked like {{ docTitle(d.suggestedDocType) }}</span> }
                     @if (d.versionReason) { <span class="sugg">replaced: {{ d.versionReason }}</span> }
                   </small>
@@ -844,7 +847,10 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                 @for (d of ds; track d.id) {
                   @if (!d.isNotApplicable) { <button aria-label="Preview" mat-icon-button matTooltip="Preview" (click)="openDoc(d)"><mat-icon>visibility</mat-icon></button> }
                   @if (b.can.edit) { <button aria-label="Remove" mat-icon-button matTooltip="Remove" (click)="removeDoc(d)"><mat-icon>close</mat-icon></button> }
-                  @else if (b.can.uploadAfterLock && !d.isNotApplicable) { <button aria-label="Replace (reason required)" mat-icon-button matTooltip="Replace (reason required)" (click)="replaceDoc(d)"><mat-icon>published_with_changes</mat-icon></button> }
+                  @else if (b.can.uploadAfterLock && !d.isNotApplicable) {
+                    <button aria-label="Replace (reason required)" mat-icon-button matTooltip="Replace (reason required)" (click)="replaceDoc(d)"><mat-icon>published_with_changes</mat-icon></button>
+                    @if (d.docType === 'ProofOfPayment' && d.itemId) { <button aria-label="Remove POP (reason required)" mat-icon-button matTooltip="Wrong file? Remove this proof of payment (reason required)" (click)="removePopAfterLock(d)"><mat-icon>delete_outline</mat-icon></button> }
+                  }
                 }
                 @if (!r.filled && (b.can.edit || b.can.uploadAfterLock)) {
                   <button mat-stroked-button class="sm" [disabled]="busy()" (click)="pickFor(r.docType, itemId)"><mat-icon>upload</mat-icon> Upload</button>
@@ -1078,8 +1084,9 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
       .hint.warn { color: var(--color-warn); mat-icon { color: inherit; } } }
     .sent-to { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: var(--text-sm); color: var(--color-primary); mat-icon { font-size: 18px; width: 18px; height: 18px; } }
     .up-strip { position: fixed; right: 20px; bottom: 20px; z-index: 1200; width: min(380px, calc(100vw - 40px)); background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-md, 10px); box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 10px 14px 12px; display: grid; gap: 6px;
-      .up-head { display: flex; align-items: center; gap: 8px; mat-icon { color: var(--color-primary); } .up-label { flex: 1; font-weight: 600; font-size: var(--text-sm); } .up-pct { font-variant-numeric: tabular-nums; color: var(--color-primary); } }
-      small { color: var(--color-text-2); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+      .up-head { display: flex; align-items: center; gap: 8px; mat-icon { color: var(--color-primary); } .up-label { flex: 1; font-weight: 600; font-size: var(--text-sm); } .up-pct { font-variant-numeric: tabular-nums; color: var(--color-primary); } .up-x { width: 28px; height: 28px; padding: 0; mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--color-text-2); } } }
+      small { color: var(--color-text-2); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      &.err { border-color: #dc2626; background: #fef2f2; .up-head mat-icon { color: #dc2626; } .up-label { color: #991b1b; } small { white-space: normal; color: #7f1d1d; } } }
     .sig-block { border: 1px solid var(--color-line); border-radius: var(--radius-sm); padding: 10px 12px; margin: 0 0 var(--space-3); background: var(--color-canvas);
       .sig-head { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); margin-bottom: 8px; mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--color-primary); } small { color: var(--color-text-3); } }
       .sig-modes { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -1497,11 +1504,18 @@ export class FinanceCreditorsComponent implements OnInit {
     });
   }
   reconSlot(): boolean { const pt = this.batch()?.paymentType ?? ''; return (this.meta()?.rules[pt] ?? []).some(r => r.docType === 'SupplierRecon' && !r.afterDelivery); }
-  needsRecon(): boolean { return this.reconSlot() && !!(this.pendingInvoiceFile || this.pendingLink); }
+  /** The recon is only a hard requirement where the matrix says so (daily / monthly / intercompany); utilities just offer the slot. */
+  reconRequired(): boolean { const pt = this.batch()?.paymentType ?? ''; return (this.meta()?.rules[pt] ?? []).some(r => r.docType === 'SupplierRecon' && !r.afterDelivery && r.required); }
+  needsRecon(): boolean { return this.reconRequired() && !!(this.pendingInvoiceFile || this.pendingLink); }
   sageSlot(): boolean { const pt = this.batch()?.paymentType ?? ''; return (this.meta()?.rules[pt] ?? []).some(r => r.docType === 'SageAgedPayables' && (r.withRecon || r.required)); }
   needsSage(): boolean { return this.sageSlot() && !!this.pendingReconFile && !this.pendingSageFile; }
   sageChosen(e: Event): void { const inp = e.target as HTMLInputElement; const f = inp.files?.[0]; inp.value = ''; if (!f) return; if (!/\.pdf$/i.test(f.name)) { this.toast.warn('Sage aged payables must be a PDF.'); return; } this.pendingSageFile = f; }
   isSheetSlot(t: string) { return ['SupplierRecon', 'CreditorsRecon', 'PaymentSchedule'].includes(t); }
+  /** Proof of work takes photos and short video clips as well as PDFs. */
+  isMediaSlot(t: string) { return t === 'ProofOfWork'; }
+  private readonly mediaRx = /\.(jpe?g|png|gif|webp|bmp|heic|heif|tiff?|mp4|mov|m4v|webm|avi|mkv|3gp)$/i;
+  /** No slot chosen ("choose files") also lets spreadsheets through — uploadAll routes them to the recon slot or explains why not. */
+  private acceptFor(t: string): string { return !t || this.isSheetSlot(t) ? '.xlsx,.xls,.csv,application/pdf' : this.isMediaSlot(t) ? 'application/pdf,image/*,video/*' : 'application/pdf'; }
   responsibleName(id?: number) { if (!id) return ''; for (const x of this.meta()?.companies ?? []) { const a = x.approvers; const hit = [...(a?.accountants ?? []), ...(a?.directors ?? []), ...(a?.treasurers ?? []), ...(a?.clerks ?? [])].find(p => p.userId === id); if (hit) return hit.name; } return ''; }
 
   waitingOn(r: BatchRow): string {
@@ -1618,7 +1632,11 @@ export class FinanceCreditorsComponent implements OnInit {
   // ── batch actions ──
   create(): void {
     this.busy.set(true);
-    this.api.create({ ...this.newBatch, notes: this.newBatch.notes || undefined }).subscribe({ next: b => { this.newOpen.set(false); this.apply(b, `${b.batchNumber} created — now add the payments`); this.view.set('batch'); }, error: e => this.fail(e, "Couldn't create the batch.") });
+    this.api.create({ ...this.newBatch, notes: this.newBatch.notes || undefined }).subscribe({ next: b => {
+      this.newOpen.set(false); this.apply(b, `${b.batchNumber} created — now add the payments`); this.view.set('batch');
+      // Monthly creditors: ask straight away whether the paperwork is split up or one scanned PDF.
+      if (this.batchScanOn(b)) setTimeout(() => this.openScan(null, '', false, 'pack', () => this.startItem()));
+    }, error: e => this.fail(e, "Couldn't create the batch.") });
   }
   /**
    * From the creditors aging: pay a vendor. Opens the company's newest editable draft (or creates one) and
@@ -1725,14 +1743,14 @@ export class FinanceCreditorsComponent implements OnInit {
         const attachSage = (afterMsg: string) => {
           if (!sage) { this.untrack(); this.toast.done(afterMsg); return; }
           this.busy.set(true);
-          this.api.upload(b.id, sage, 'SageAgedPayables', itemId, undefined, undefined, this.track('Attaching Sage aged payables', sage, ++n, total)).subscribe({ next: x => { this.untrack(); this.apply(x, afterMsg + ' + Sage aged payables'); }, error: e => { this.untrack(); this.fail(e, 'Saved, but the Sage aged payables PDF could not be attached — upload it under the payment.'); } });
+          this.api.upload(b.id, sage, 'SageAgedPayables', itemId, undefined, undefined, this.track('Attaching Sage aged payables', sage, ++n, total)).subscribe({ next: x => { this.untrack(); this.apply(x, afterMsg + ' + Sage aged payables'); }, error: e => this.uploadFailed(sage, e, 'Payment saved, but the Sage aged payables PDF was not attached — upload it under the payment. ') });
         };
         const attachRecon = (afterMsg: string) => {
           if (!recon) { attachSage(afterMsg); return; }
           this.busy.set(true);
-          this.api.upload(b.id, recon, 'SupplierRecon', itemId, undefined, undefined, this.track('Attaching the recon', recon, ++n, total)).subscribe({ next: x => { this.batch.set(x); this.busy.set(false); attachSage(afterMsg + ' + recon'); }, error: e => { this.untrack(); this.fail(e, 'Payment saved but the recon could not be attached — upload it under the payment.'); } });
+          this.api.upload(b.id, recon, 'SupplierRecon', itemId, undefined, undefined, this.track('Attaching the recon', recon, ++n, total)).subscribe({ next: x => { this.batch.set(x); this.busy.set(false); attachSage(afterMsg + ' + recon'); }, error: e => this.uploadFailed(recon, e, 'Payment saved, but the recon was not attached — upload it under the payment. ') });
         };
-        if (file) { this.busy.set(true); this.api.upload(b.id, file, this.primaryDocType(), itemId, undefined, undefined, this.track(`Attaching the ${this.primaryName()}`, file, ++n, total)).subscribe({ next: x => { this.batch.set(x); this.busy.set(false); attachRecon(this.isPrepayment() ? 'Payment added and request form attached — now add the quote, bank letter and purchase order below' : `Payment added and ${this.primaryName()} attached`); }, error: e => { this.untrack(); this.fail(e, `Payment saved but the ${this.primaryName()} could not be attached.`); } }); }
+        if (file) { this.busy.set(true); this.api.upload(b.id, file, this.primaryDocType(), itemId, undefined, undefined, this.track(`Attaching the ${this.primaryName()}`, file, ++n, total)).subscribe({ next: x => { this.batch.set(x); this.busy.set(false); attachRecon(this.isPrepayment() ? 'Payment added and request form attached — now add the quote, bank letter and purchase order below' : `Payment added and ${this.primaryName()} attached`); }, error: e => this.uploadFailed(file, e, `Payment saved, but the ${this.primaryName()} was not attached. `) }); }
         else if (link) { this.busy.set(true); this.api.linkInvoice(b.id, itemId, link.id).subscribe({ next: x => { this.batch.set(x); this.busy.set(false); attachRecon('Payment added and linked to the Books invoice'); }, error: e => this.fail(e, 'Payment saved but the Books invoice could not be linked.') }); }
       },
       error: e => this.fail(e, "Couldn't save the payment.")
@@ -1826,13 +1844,31 @@ export class FinanceCreditorsComponent implements OnInit {
     if (!h.hasPdf) this.toast.warn('That Books invoice has no PDF — the link will be recorded but you may still need to upload the invoice.');
   }
   clearInvoice(): void { this.hasReadBank.set(false); this.pendingStatementFile = null; this.statementInfo.set(''); this.pendingInvoiceFile = null; this.pendingReconFile = null; this.pendingSageFile = null; this.reconInfo.set(''); this.pendingLink = null; this.readInfo.set(''); this.picker.set(false); this.pickerHits.set([]); }
-  /** Upload progress strip (bottom-right): pct <100 = bytes going up, 100 = server is reading the document. */
-  progress = signal<{ label: string; file: string; pct: number; index: number; total: number } | null>(null);
+  /** Upload progress strip (bottom-right): pct <100 = bytes going up, 100 = server is reading the document; error = stays red until dismissed. */
+  progress = signal<{ label: string; file: string; pct: number; index: number; total: number; error?: string } | null>(null);
   private track(label: string, file: File, index = 1, total = 1): (pct: number) => void {
     this.progress.set({ label, file: file.name, pct: 0, index, total });
     return pct => this.progress.update(p => p ? { ...p, pct } : p);
   }
-  private untrack(): void { this.progress.set(null); }
+  untrack(): void { this.progress.set(null); }
+  /** Human-readable reason for a failed upload (server message, nginx 413, timeout, offline). */
+  private uploadReason(e: any): string {
+    const msg = e?.error?.message; if (typeof msg === 'string' && msg) return msg;
+    const s = e?.status;
+    if (s === 413) return 'file too large for the web server (50 MB limit)';
+    if (s === 401 || s === 403) return 'you are not allowed to attach documents to this pack';
+    if (s === 404) return 'the pack was not found — it may have been removed';
+    if (s === 0) return 'no response from the server — check your connection and try again';
+    if (s >= 500) return 'the server hit an error while reading the document';
+    return `upload failed (${s || 'unknown error'})`;
+  }
+  /** Keep the strip on screen in red with the reason, and toast it too. Never a silent failure. */
+  private uploadFailed(file: File, e: any, prefix = ''): void {
+    const reason = this.uploadReason(e);
+    this.progress.set({ label: 'Upload failed', file: file.name, pct: 0, index: 1, total: 1, error: reason });
+    this.busy.set(false);
+    this.toast.error(`${prefix}${file.name}: ${reason}`);
+  }
   reconChosen(e: Event): void {
     const inp = e.target as HTMLInputElement; const f = inp.files?.[0]; inp.value = ''; if (!f) return;
     if (!/\.(xlsx|xls|csv|pdf)$/i.test(f.name)) { this.toast.warn('The recon must be an Excel file (.xlsx/.xls), CSV or PDF.'); return; }
@@ -1850,29 +1886,93 @@ export class FinanceCreditorsComponent implements OnInit {
         else if ((r.bankName || r.accountNumber) && !d.bankName && !d.accountNumber) { d.bankName = r.bankName ?? ''; d.accountNumber = r.accountNumber ?? ''; d.branchCode = r.branchCode ?? ''; d.accountHolder = r.accountHolder ?? d.supplierName; filled.push('bank details on the recon — verify'); }
         this.reconInfo.set(!r.readable ? 'could not read' : filled.length ? 'filled: ' + filled.join(', ') : 'read');
       },
-      error: () => this.reconInfo.set('could not read — will still be attached')
+      error: () => { this.untrack(); this.reconInfo.set('could not read — will still be attached'); this.toast.info(`We couldn't read ${f.name} — it will still be attached when you add the payment.`); }
     });
   }
 
   // ── documents ──
-  pickFor(docType: string, itemId: number | null): void { if (this.busy()) { this.toast.info('Still attaching the previous file — one moment.'); return; } this.pendingType = docType; this.pendingItem = itemId; this.pendingReplace = null; this.pickAccept = this.isSheetSlot(docType) ? '.xlsx,.xls,.csv,application/pdf' : 'application/pdf'; setTimeout(() => this.fileInput?.nativeElement.click()); }
-  replaceDoc(d: BatchDoc): void { const reason = prompt('Why is this document being replaced? (kept in the history)'); if (!reason) return; this.pendingType = d.docType; this.pendingItem = d.itemId ?? null; this.pendingReplace = { ...d, versionReason: reason }; this.pickAccept = this.isSheetSlot(d.docType) ? '.xlsx,.xls,.csv,application/pdf' : 'application/pdf'; setTimeout(() => this.fileInput?.nativeElement.click()); }
+  /** Monthly creditors packs can take one scan of the whole pile and split it page by page (while the preparer can still edit). */
+  batchScanOn(b: BatchDetail): boolean { return b.paymentType === 'MonthlyCreditor' && !!b.can.edit; }
+  /** Ask single or batch (or go straight to the batch scan); 'single' carries on with the normal one-file picker. */
+  openScan(itemId: number | null, docType: string, batchOnly = false, context: 'pack' | 'slot' = 'slot', onSingle?: () => void): void {
+    const b = this.batch(); if (!b) return;
+    CreditorScanDialogComponent.open(this.dialog, { batchId: b.id, batchNumber: b.batchNumber, itemId, docType, batchOnly, context }).afterClosed().subscribe(r => {
+      if (r?.mode === 'single') (onSingle ?? (() => this.pickSingle(docType, itemId)))();
+      else if (r?.mode === 'batch') {
+        this.batch.set(r.batch); this.openItem.set(0);
+        // Categorised scan: "Save & submit" goes straight on to signing and sending the pack to the accountant.
+        if (r.submit) { if (r.batch.can.submit) this.openSend('submit'); else this.toast.warn("Saved — but this pack can't be submitted yet; see the checks on the pack."); }
+      }
+    });
+  }
+  /** Add payment: on a monthly creditors pack first ask whether the paperwork is split up or one scanned PDF. */
+  addPayment(): void {
+    const b = this.batch();
+    if (b && this.batchScanOn(b)) { this.openScan(null, '', false, 'pack', () => this.startItem()); return; }
+    this.startItem();
+  }
+  pickFor(docType: string, itemId: number | null): void {
+    if (this.busy()) { this.toast.info('Still attaching the previous file — one moment.'); return; }
+    const b = this.batch();
+    if (b && this.batchScanOn(b) && b.items.length) { this.openScan(itemId, docType); return; }
+    this.pickSingle(docType, itemId);
+  }
+  private pickSingle(docType: string, itemId: number | null): void { this.pendingType = docType; this.pendingItem = itemId; this.pendingReplace = null; this.pickAccept = this.acceptFor(docType); setTimeout(() => this.fileInput?.nativeElement.click()); }
+  replaceDoc(d: BatchDoc): void { const reason = prompt('Why is this document being replaced? (kept in the history)'); if (!reason) return; this.pendingType = d.docType; this.pendingItem = d.itemId ?? null; this.pendingReplace = { ...d, versionReason: reason }; this.pickAccept = this.acceptFor(d.docType); setTimeout(() => this.fileInput?.nativeElement.click()); }
   filesChosen(e: Event): void { const inp = e.target as HTMLInputElement; const files = Array.from(inp.files ?? []); inp.value = ''; this.uploadAll(files, this.pendingItem, this.pendingType); }
   drop(e: DragEvent, itemId: number | null): void { e.preventDefault(); if (this.busy()) { this.toast.info('Still attaching the previous file — one moment.'); return; } this.uploadAll(Array.from(e.dataTransfer?.files ?? []), itemId, ''); }
   private uploadAll(files: File[], itemId: number | null, docType: string): void {
     const b = this.batch()!;
+    const isSheet = (f: File) => /\.(xlsx|xls|csv)$/i.test(f.name);
     const sheetOk = this.isSheetSlot(docType);
-    const pdfs = files.filter(f => /\.pdf$/i.test(f.name) || (sheetOk && /\.(xlsx|xls|csv)$/i.test(f.name)));
-    if (!pdfs.length) { this.toast.warn(sheetOk ? 'PDF or Excel/CSV files only.' : 'PDF files only — one document per file. Excel recons go in the Supplier recon slot (use its Upload button).'); return; }
-    if (!sheetOk && files.some(f => /\.(xlsx|xls|csv)$/i.test(f.name))) { const items = this.batch()?.items ?? []; const it = items.find(i => i.id === itemId); const slot = (it?.required ?? []).find(r => r.docType === 'SupplierRecon'); if (slot && files.filter(f => /\.(xlsx|xls|csv)$/i.test(f.name)).length === 1 && pdfs.length === files.length - 1) { /* a spreadsheet dropped with PDFs — send it to the recon slot */ const sheet = files.find(f => /\.(xlsx|xls|csv)$/i.test(f.name))!; this.api.upload(b.id, sheet, 'SupplierRecon', itemId).subscribe({ next: r => { this.batch.set(r); this.toast.done('Spreadsheet attached as the supplier recon'); }, error: e => this.toast.error(`${sheet.name}: ${e?.error?.message || 'upload failed'}`) }); } else this.toast.warn('Spreadsheets are only accepted as the supplier recon — use that slot\'s Upload button.'); }
-    this.busy.set(true); let i = 0;
-    const next = () => { if (i >= pdfs.length) { this.untrack(); this.busy.set(false); this.toast.done(docType ? 'Attached' : `${pdfs.length} file(s) attached — check the document type we guessed`); return; }
-      const f = pdfs[i++]; const rep = this.pendingReplace;
-      this.api.upload(b.id, f, docType || undefined, itemId, rep?.id, rep?.versionReason, this.track(docType ? `Attaching ${this.docTitle(docType)}` : 'Attaching document', f, i, pdfs.length)).subscribe({ next: r => { this.batch.set(r); this.pendingReplace = null; next(); }, error: e => { this.toast.error(`${f.name}: ${e?.error?.message || 'upload failed'}`); next(); } }); };
+    const mediaOk = this.isMediaSlot(docType);
+    const pdfs = files.filter(f => /\.pdf$/i.test(f.name) || (sheetOk && isSheet(f)) || (mediaOk && this.mediaRx.test(f.name)));
+    const sheets = sheetOk ? [] : files.filter(isSheet);
+    // Spreadsheets dropped without a slot: send them to whichever recon slot this payment / pack has.
+    // Items: the supplier recon (required or optional); pack level: the creditors recon. Utilities only have the pack-level one.
+    let sheetSlot: string | null = null;
+    if (sheets.length) {
+      const it = b.items.find(i => i.id === itemId);
+      if (it && [...(it.required ?? []), ...(it.recommended ?? [])].some(r => r.docType === 'SupplierRecon')) sheetSlot = 'SupplierRecon';
+      else if (!it && (b.requiredBatchDocs ?? []).some(r => r.docType === 'CreditorsRecon')) sheetSlot = 'CreditorsRecon';
+    }
+    if (!pdfs.length && !(sheets.length && sheetSlot)) {
+      this.toast.warn(sheetOk ? 'PDF or Excel/CSV files only.' : mediaOk ? 'PDF, photo or video files only.'
+        : sheets.length ? (itemId ? 'This payment type has no recon slot for spreadsheets — the recon goes on the pack under "Documents for the whole batch" (Creditors recon), or save the recon as a PDF.' : 'This pack has no creditors-recon slot for spreadsheets — attach the Excel recon on the payment itself.')
+        : 'PDF files only — one document per file. Excel recons go in a recon slot; photos and videos go in the Proof of work slot (use its Upload button).');
+      return;
+    }
+    if (sheets.length && !sheetSlot) this.toast.warn(`${sheets.length} spreadsheet(s) skipped — ${itemId ? 'this payment type has no recon slot; use the pack-level Creditors recon.' : 'attach Excel recons on the payment itself.'}`);
+    const queue: { f: File; type: string | undefined }[] = [
+      ...pdfs.map(f => ({ f, type: docType || undefined })),
+      ...(sheetSlot ? sheets.map(f => ({ f, type: sheetSlot! })) : [])
+    ];
+    this.busy.set(true); let i = 0; let failed = 0;
+    const next = () => {
+      if (i >= queue.length) {
+        this.busy.set(false);
+        if (!failed) { this.untrack(); this.toast.done(docType || sheetSlot ? 'Attached' : `${queue.length} file(s) attached — check the document type we guessed`); }
+        else if (queue.length > 1) this.toast.warn(`${queue.length - failed} of ${queue.length} attached — ${failed} failed (see the red strip).`);
+        return;
+      }
+      const { f, type } = queue[i++]; const rep = this.pendingReplace;
+      this.api.upload(b.id, f, type, itemId, rep?.id, rep?.versionReason, this.track(type ? `Attaching ${this.docTitle(type)}` : 'Attaching document', f, i, queue.length)).subscribe({
+        next: r => { this.batch.set(r); this.pendingReplace = null; next(); },
+        error: e => { failed++; this.uploadFailed(f, e); next(); }
+      });
+    };
     next();
   }
   retype(d: BatchDoc, t: string): void { const b = this.batch()!; this.api.updateDoc(b.id, d.id, { docType: t }).subscribe({ next: r => this.batch.set(r), error: e => this.fail(e, "Couldn't change the type.") }); }
   removeDoc(d: BatchDoc): void { const b = this.batch()!; this.api.deleteDoc(b.id, d.id).subscribe({ next: r => this.batch.set(r), error: e => this.fail(e, "Couldn't remove the document.") }); }
+  /** Signed pack: take a wrong proof of payment off a payment (Treasury / preparer). Reason goes into the history; a closed pack reopens to Paid. */
+  removePopAfterLock(d: BatchDoc): void {
+    const b = this.batch()!;
+    const reason = prompt(`Remove this proof of payment (${d.originalFileName || 'file'})?\nWhy is it being removed? (kept in the pack's history)`)?.trim();
+    if (!reason) return;
+    if (reason.length < 5) { this.toast.error('Give a reason of at least a few words.'); return; }
+    this.api.deleteDoc(b.id, d.id, reason).subscribe({ next: r => { this.batch.set(r); this.toast.done('Proof of payment removed — upload the correct one when ready.'); }, error: e => this.fail(e, "Couldn't remove the proof of payment.") });
+  }
   markNa(r: RequiredDoc, itemId: number | null): void { const b = this.batch()!; const reason = prompt(`Why does "${r.title}" not apply to this payment? (the approvers will see this)`); if (!reason) return; this.api.markNa(b.id, r.docType, itemId, reason).subscribe({ next: x => this.batch.set(x), error: e => this.fail(e, "Couldn't mark N/A.") }); }
   openDoc(d: BatchDoc): void {
     const b = this.batch()!;
@@ -1889,11 +1989,13 @@ export class FinanceCreditorsComponent implements OnInit {
     // One scroll: the approval sheet, then every PDF on this payment (spreadsheet recons keep their own preview).
     const b = this.batch()!; const docs = this.previewableDocs(it); if (!docs.length) return;
     const sheets = docs.filter(d => d.textMethod === 'sheet').length;
+    const videos = docs.filter(d => (d.contentType || '').startsWith('video/')).length;
+    const merged = docs.length - sheets - videos;
     this.openItem.set(it.id);
     PackPreviewDialogComponent.open(this.dialog, {
       url: this.api.itemReviewUrl(b.id, it.id),
-      title: `${it.supplierName} — approval sheet + ${docs.length - sheets} document${docs.length - sheets === 1 ? '' : 's'}`,
-      subtitle: `${b.batchNumber} · R ${it.amount.toLocaleString('en-ZA', { minimumFractionDigits: 2 })}${sheets ? ` · ${sheets} Excel recon${sheets === 1 ? '' : 's'} open from their own preview below` : ''}`,
+      title: `${it.supplierName} — approval sheet + ${merged} document${merged === 1 ? '' : 's'}`,
+      subtitle: `${b.batchNumber} · R ${it.amount.toLocaleString('en-ZA', { minimumFractionDigits: 2 })}${sheets ? ` · ${sheets} Excel recon${sheets === 1 ? '' : 's'} open from their own preview below` : ''}${videos ? ` · ${videos} video${videos === 1 ? '' : 's'} open from their own preview below` : ''}`,
       fileName: `${b.batchNumber}-${it.supplierName}.pdf`
     });
   }
