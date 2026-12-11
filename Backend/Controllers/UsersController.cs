@@ -364,7 +364,7 @@ namespace ProjectTracker.API.Controllers
                 new ModulePermissionDto { Key = "stock_management", Name = "Stock Management", Icon = "inventory", Description = "Access to inventory, stock levels, and warehouse management" },
                 new ModulePermissionDto { Key = "company_projects", Name = "Company Projects", Icon = "workspaces", Description = "Access to School Delivery and company project dashboards" },
                 new ModulePermissionDto { Key = "finance", Name = "Finance", Icon = "account_balance", Description = "Access to requisitions, payments, invoices, and financial reports" },
-                new ModulePermissionDto { Key = "management", Name = "Management", Icon = "insights", Description = "Executive oversight across sales, tenders, logistics, finance, and approvals" },
+                new ModulePermissionDto { Key = "call_centre", Name = "Call Centre", Icon = "support_agent", Description = "Private-sales call centre: clients and leads, calls, emails, WhatsApp, catalogue, attendance, training" },
                 new ModulePermissionDto { Key = "documents", Name = "Documents", Icon = "folder", Description = "Access to document management and file storage" },
                 new ModulePermissionDto { Key = "support_tickets", Name = "Support Tickets", Icon = "support_agent", Description = "Access to support ticket system" },
                 new ModulePermissionDto { Key = "messaging", Name = "Messaging", Icon = "mail", Description = "Access to internal messaging system" },
