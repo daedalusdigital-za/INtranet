@@ -129,8 +129,8 @@ namespace ProjectTracker.API.Controllers.CallCentre
             var now = CallCentreAccess.NowSast; var monthStart = new DateTime(now.Year, now.Month, 1);
             var ids = rows.Select(r => r.Id).ToList();
             var sales = ids.Count == 0 ? new Dictionary<int, decimal>() : await _sales.NetSalesByClientAsync(monthStart, monthStart.AddMonths(1), ids);
-            var open = await _db.CallCentreFollowUps.AsNoTracking().Where(f => !f.Done && f.ClientId != null && ids.Contains(f.ClientId.Value))
-                .GroupBy(f => f.ClientId!.Value).Select(g => new { g.Key, n = g.Count(), next = g.Min(f => f.DueAt) }).ToDictionaryAsync(x => x.Key);
+            var open = (await Batching.InChunksAsync(ids, chunk => _db.CallCentreFollowUps.AsNoTracking().Where(f => !f.Done && f.ClientId != null && chunk.Contains(f.ClientId.Value))
+                .GroupBy(f => f.ClientId!.Value).Select(g => new { g.Key, n = g.Count(), next = g.Min(f => f.DueAt) }).ToListAsync())).ToDictionary(x => x.Key);
             var names = await _access.UserNamesAsync(rows.Select(r => r.OwnerUserId));
             return Ok(rows.Select(r => new
             {

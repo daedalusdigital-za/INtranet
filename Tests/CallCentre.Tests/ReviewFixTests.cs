@@ -58,3 +58,25 @@ public class LateRuleTests
     public void Late_rule_matches_HR_attendance_page_0730()
         => Assert.Equal(new TimeOnly(7, 30), CallCentrePeopleService.WorkStart);
 }
+
+public class ChunkingTests
+{
+    [Fact]
+    public async Task InChunks_splits_large_lists_and_merges_results()
+    {
+        var sizes = new List<int>();
+        var keys = Enumerable.Range(1, 2500).ToList();
+        var result = await Batching.InChunksAsync(keys, chunk => { sizes.Add(chunk.Length); return Task.FromResult(chunk.Select(k => k * 2).ToList()); }, 1000);
+        Assert.Equal(new[] { 1000, 1000, 500 }, sizes);
+        Assert.Equal(2500, result.Count);
+        Assert.Equal(5000, result[^1]);
+    }
+
+    [Fact]
+    public async Task InChunks_with_no_keys_runs_no_query()
+    {
+        var calls = 0;
+        var r = await Batching.InChunksAsync(new List<int>(), c => { calls++; return Task.FromResult(new List<int>()); });
+        Assert.Empty(r); Assert.Equal(0, calls);
+    }
+}

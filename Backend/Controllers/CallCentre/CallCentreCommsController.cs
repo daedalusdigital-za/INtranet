@@ -43,9 +43,11 @@ namespace ProjectTracker.API.Controllers.CallCentre
             if (missedOnly) calls = calls.Where(c => c.Missed).ToList();
 
             var keys = calls.Select(c => CallCentreRules.NormalisePhone(c.Outside)).Where(k => k != null).Select(k => k!).Distinct().ToList();
-            var clients = await _db.CallCentreClients.AsNoTracking()
-                .Where(c => (c.PhoneKey != null && keys.Contains(c.PhoneKey)) || (c.MobileKey != null && keys.Contains(c.MobileKey)) || (c.WhatsAppKey != null && keys.Contains(c.WhatsAppKey)))
-                .Select(c => new { c.Id, c.Name, c.OwnerUserId, c.Company, c.PhoneKey, c.MobileKey, c.WhatsAppKey }).ToListAsync();
+            // Each key appears three times in the SQL, so batches stay well under SQL Server's parameter limit.
+            var clients = (await Batching.InChunksAsync(keys, chunk => _db.CallCentreClients.AsNoTracking()
+                .Where(c => (c.PhoneKey != null && chunk.Contains(c.PhoneKey)) || (c.MobileKey != null && chunk.Contains(c.MobileKey)) || (c.WhatsAppKey != null && chunk.Contains(c.WhatsAppKey)))
+                .Select(c => new { c.Id, c.Name, c.OwnerUserId, c.Company, c.PhoneKey, c.MobileKey, c.WhatsAppKey }).ToListAsync(), 500))
+                .DistinctBy(c => c.Id).ToList();
             var byKey = new Dictionary<string, (int Id, string Name)>();
             foreach (var c in clients.Where(c => ClientAccess.CanSee(v, c.OwnerUserId, c.Company)))
                 foreach (var k in new[] { c.PhoneKey, c.MobileKey, c.WhatsAppKey }) if (k != null) byKey.TryAdd(k, (c.Id, c.Name));

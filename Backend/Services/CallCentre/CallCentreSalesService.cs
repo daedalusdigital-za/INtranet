@@ -40,10 +40,11 @@ namespace ProjectTracker.API.Services.CallCentre
         public async Task<List<InvoiceLine>> LinesAsync(DateTime from, DateTime to, ICollection<string>? onlyCodes = null)
         {
             var q = _db.ImportedInvoices.AsNoTracking().Where(i => i.TransactionDate >= from && i.TransactionDate < to);
-            if (onlyCodes != null) q = q.Where(i => onlyCodes.Contains(i.CustomerNumber));
-            return await q.Select(i => new InvoiceLine(i.SourceCompany, i.CustomerNumber, i.CustomerName, i.TransactionDate,
-                                                       i.SalesAmount - i.SalesReturns, i.DeliveryProvince, i.ContactPhone, i.ContactEmail))
-                          .ToListAsync();
+            IQueryable<InvoiceLine> Project(IQueryable<Models.Logistics.ImportedInvoice> src) =>
+                src.Select(i => new InvoiceLine(i.SourceCompany, i.CustomerNumber, i.CustomerName, i.TransactionDate,
+                                                i.SalesAmount - i.SalesReturns, i.DeliveryProvince, i.ContactPhone, i.ContactEmail));
+            if (onlyCodes == null) return await Project(q).ToListAsync();
+            return await Batching.InChunksAsync(onlyCodes, chunk => Project(q.Where(i => chunk.Contains(i.CustomerNumber))).ToListAsync());
         }
 
         public async Task<List<SaleRow>> ToSaleRowsAsync(IEnumerable<InvoiceLine> lines)
@@ -65,10 +66,10 @@ namespace ProjectTracker.API.Services.CallCentre
         public async Task<Dictionary<string, CodeLink>> LinksAsync(ICollection<int>? clientIds = null)
         {
             var codesQ = _db.CallCentreClientCodes.AsNoTracking().Where(c => c.Status == CodeStatuses.Linked);
-            if (clientIds != null) codesQ = codesQ.Where(c => clientIds.Contains(c.ClientId));
-            var codes = await codesQ.ToListAsync();
+            var codes = clientIds == null ? await codesQ.ToListAsync()
+                : await Batching.InChunksAsync(clientIds, chunk => codesQ.Where(c => chunk.Contains(c.ClientId)).ToListAsync());
             var ids = codes.Select(c => c.ClientId).Distinct().ToList();
-            var owners = await _db.CallCentreClientOwnerships.AsNoTracking().Where(o => ids.Contains(o.ClientId)).ToListAsync();
+            var owners = await Batching.InChunksAsync(ids, chunk => _db.CallCentreClientOwnerships.AsNoTracking().Where(o => chunk.Contains(o.ClientId)).ToListAsync());
             var byClient = owners.GroupBy(o => o.ClientId)
                 .ToDictionary(g => g.Key, g => (IReadOnlyList<OwnershipPeriod>)g.OrderBy(o => o.From).Select(o => new OwnershipPeriod(o.AgentUserId, o.From, o.To)).ToList());
             var links = new Dictionary<string, CodeLink>();
