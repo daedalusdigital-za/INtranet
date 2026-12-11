@@ -160,7 +160,8 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
               <div class="b-amt"><b>{{ b.approvedAmount | zar:2 }}</b><small>{{ b.approvedItems }} payment{{ b.approvedItems === 1 ? '' : 's' }}</small></div>
               <div class="b-sign"><mat-icon>verified</mat-icon><div><b>{{ b.directorName || '—' }}</b><small>signed {{ b.directorSignedAt | date:'d MMM HH:mm' }}</small></div></div>
               <div class="b-status">
-                <span class="pill" [class]="'pill s-' + b.status">{{ b.statusTitle }}</span>
+                @if (b.can.reopenClosed) { <button type="button" [class]="'pill reopenable s-' + b.status" [disabled]="busy()" (click)="$event.stopPropagation(); reopenClosed(b)" matTooltip="Wrong proof of payment? Click to reopen this pack and replace it">{{ b.statusTitle }} <mat-icon>lock_open</mat-icon></button> }
+                @else { <span class="pill" [class]="'pill s-' + b.status">{{ b.statusTitle }}</span> }
                 @if (b.status === 'Paid') { <small [class.bad]="b.popMissing > 0">POP {{ b.popDone }}/{{ b.approvedItems }}</small> }
                 @else if (b.paidItems > 0) { <small class="part">Paid {{ b.paidItems }}/{{ b.approvedItems }} · {{ b.paidAmount | zar:2 }}</small> }
                 @if (b.overdue) { <small class="bad">Overdue — not paid on its run</small> }
@@ -176,6 +177,7 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
                 </mat-menu>
                 @if (b.can.markLoaded) { <button mat-flat-button color="primary" [disabled]="busy()" (click)="setStatus(b, 'LoadedOnBank')"><mat-icon>account_balance</mat-icon> Loaded on bank</button> }
                 @if (b.can.markPaid && b.status === 'LoadedOnBank') { <button mat-flat-button color="primary" [disabled]="busy()" [matTooltip]="b.paidItems > 0 ? 'Mark the remaining ' + (b.approvedItems - b.paidItems) + ' payment(s) as paid' : 'Mark every payment on this pack as paid'" (click)="setStatus(b, 'Paid')"><mat-icon>price_check</mat-icon> {{ b.paidItems > 0 ? 'Mark rest paid' : 'Mark all paid' }}</button> }
+                @if (b.can.reopenClosed) { <button mat-stroked-button [disabled]="busy()" matTooltip="Moves the pack back to Paid so a wrong POP can be replaced or removed. It closes again by itself once every payment has a POP." (click)="reopenClosed(b)"><mat-icon>lock_open</mat-icon> Reopen to fix a POP</button> }
                 @if (b.can.close) { <button mat-flat-button color="primary" [disabled]="busy() || b.popMissing > 0 || b.openPrepayments > 0" [matTooltip]="b.popMissing > 0 ? 'Upload proof of payment for every payment first' : (b.openPrepayments > 0 ? 'Prepayments still open (tax invoice + GRV)' : 'Close the batch')" (click)="setStatus(b, 'Closed')"><mat-icon>inventory</mat-icon> Close</button> }
                 <button mat-button class="lbl-btn" matTooltip="Preview the full pack: approval sheet and every document" (click)="previewPack(b)"><mat-icon>visibility</mat-icon> Preview</button>
                 <button mat-button class="lbl-btn" matTooltip="Open the pack" (click)="openPack(b)"><mat-icon>open_in_new</mat-icon> Open</button>
@@ -303,6 +305,8 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
     .b-amt { display:flex; flex-direction:column; font-variant-numeric: tabular-nums; small { color: var(--color-text-2); font-size:var(--text-xs); } }
     .b-sign { display:flex; align-items:center; gap:6px; mat-icon { color: var(--color-ok); } div { display:flex; flex-direction:column; } small { color: var(--color-text-2); font-size:var(--text-xs); } }
     .b-status { display:flex; flex-direction:column; gap:3px; small { font-size:var(--text-xs); } }
+    button.pill.reopenable { border: 0; cursor: pointer; font: inherit; font-size: var(--text-xs); font-weight: 700; display: inline-flex; align-items: center; gap: 4px; mat-icon { font-size: 14px; width: 14px; height: 14px; } }
+    button.pill.reopenable:hover:not(:disabled) { text-decoration: underline; }
     .pill { display:inline-block; padding:3px 10px; border-radius:12px; font-size:var(--text-xs); font-weight:700; width:max-content; background: var(--color-surface-3); color: var(--color-text-2);
       &.s-Approved { background: var(--color-primary-soft); color: var(--color-primary); } &.s-LoadedOnBank { background: var(--color-warn-soft); color: var(--color-warn); } &.s-Paid { background: var(--color-ok-soft); color: var(--color-ok); } }
     .b-actions { display:flex; align-items:center; gap:4px; .chev { color: var(--color-text-3); } }
@@ -425,6 +429,18 @@ export class FinancePaymentScheduleComponent implements OnInit {
     this.api.setStatus(b.id, s).subscribe({
       next: () => { this.busy.set(false); this.toast.done(s === 'LoadedOnBank' ? `${b.batchNumber} loaded on the bank` : s === 'Paid' ? `${b.batchNumber} marked paid — upload the POPs to close it` : `${b.batchNumber} closed`); this.load(); },
       error: e => { this.busy.set(false); this.toast.error(e?.error?.message || "Couldn't change the status."); }
+    });
+  }
+
+  /** Closed pack → back to Paid so a wrong POP can be replaced or removed; it closes itself again once every payment has a POP. */
+  reopenClosed(b: ScheduleBatch): void {
+    const reason = prompt(`Reopen ${b.batchNumber} to fix a proof of payment?\nWhy? (kept in the pack's history, e.g. "POP uploaded to the wrong payment")`)?.trim();
+    if (!reason) return;
+    if (reason.length < 5) { this.toast.error('Give a reason of at least a few words.'); return; }
+    this.busy.set(true);
+    this.api.setStatus(b.id, 'ReopenPaid', reason).subscribe({
+      next: () => { this.busy.set(false); this.toast.done(`${b.batchNumber} reopened — replace or remove the wrong POP; it closes again by itself.`); if (this.filter() === 'Closed') this.filter.set('Paid'); this.open.set(b.id); this.load(); },
+      error: e => { this.busy.set(false); this.toast.error(e?.error?.message || "Couldn't reopen the pack."); }
     });
   }
 

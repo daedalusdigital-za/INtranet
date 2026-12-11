@@ -220,7 +220,8 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
       <button mat-icon-button (click)="back()" aria-label="Back to all batches" matTooltip="All batches"><mat-icon>arrow_back</mat-icon></button>
       <ng-container *ngTemplateOutlet="coMark; context: { $implicit: b.companyCode, size: 'lg' }"></ng-container>
       <div class="ttl">
-        <h2>{{ b.batchNumber }} <span [class]="'badge lg ' + badge(b.status)">{{ b.statusTitle }}</span>
+        <h2>{{ b.batchNumber }} @if (b.can.reopenClosed) { <button type="button" [class]="'badge lg reopenable ' + badge(b.status)" (click)="reopenClosed()" [disabled]="busy()" matTooltip="Wrong proof of payment? Click to reopen this pack and replace it">{{ b.statusTitle }} <mat-icon>lock_open</mat-icon></button> }
+          @else { <span [class]="'badge lg ' + badge(b.status)">{{ b.statusTitle }}</span> }
           @if (b.lockedAt) { <mat-icon class="lock" matTooltip="Signed and locked — nothing can be changed">lock</mat-icon> }
         </h2>
         <p><strong>{{ b.companyName }}</strong> is paying · {{ b.paymentTypeTitle }} · dated {{ b.batchDate | date:'dd MMM yyyy' }} · prepared by {{ b.preparedByName }}@if (b.notes) { · “{{ b.notes }}” }</p>
@@ -258,7 +259,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
           }
           @if (b.can.direct) {
             <button mat-flat-button color="primary" [disabled]="!b.can.sign || busy()" (click)="openSign()" [matTooltip]="pendingCount(b) > 0 ? 'Decide on every payment first' : ''"><mat-icon>draw</mat-icon> Sign batch</button>
-            @if (pendingCount(b) > 0) { <button mat-stroked-button (click)="decideAll('Approved')" [disabled]="busy()"><mat-icon>done_all</mat-icon> Approve all {{ pendingCount(b) }} pending</button> }
+            @if (pendingCount(b) > 0) { <button mat-flat-button class="navy-btn" (click)="decideAll('Approved')" [disabled]="busy()"><mat-icon>done_all</mat-icon> Approve all {{ pendingCount(b) }} pending</button> }
             @else { <button mat-stroked-button (click)="previewPack()"><mat-icon>menu_book</mat-icon> Review the pack</button> }
           }
           @if (!b.can.accountant && !b.can.direct && b.can.recall) { <button mat-stroked-button (click)="recall()" [disabled]="busy()" matTooltip="Pull the pack back to draft to make changes, then submit it again"><mat-icon>undo</mat-icon> Recall to draft</button> }
@@ -267,6 +268,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
             @if (b.can.bankFile) { <button mat-stroked-button (click)="bankFile()"><mat-icon>download</mat-icon> Download bank file</button> }
           }
           @if (b.can.markPaid) { <button mat-flat-button color="primary" (click)="setStatus('Paid')"><mat-icon>price_check</mat-icon> Mark as paid</button> }
+          @if (b.can.reopenClosed) { <button mat-stroked-button (click)="reopenClosed()" [disabled]="busy()" matTooltip="Moves the pack back to Paid so a wrong proof of payment can be replaced or removed. It closes again by itself once every payment has a POP."><mat-icon>lock_open</mat-icon> Reopen to fix a POP</button> }
           @if (b.can.close) { <button mat-flat-button color="primary" (click)="setStatus('Closed')" [disabled]="missingPop(b) > 0 || openPrepayCount(b) > 0"><mat-icon>inventory</mat-icon> Close batch</button> }
           <button mat-stroked-button [matMenuTriggerFor]="packMore" aria-label="More actions for this pack"><mat-icon>more_horiz</mat-icon> More</button>
           <mat-menu #packMore="matMenu" xPosition="before">
@@ -652,7 +654,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
               @if (b.can.accountant && it.decisionStatus !== 'SentBack') {
                 <div class="decide">
                   <span>Accountant:</span>
-                  <button mat-icon-button class="dbtn" [class.sel-ok]="it.accountantDecision === 'Approved'" [attr.aria-pressed]="it.accountantDecision === 'Approved'" (click)="accDecide(it, it.accountantDecision === 'Approved' ? 'Pending' : 'Approved')" matTooltip="Approve — send this payment forward to the director" aria-label="Approve this payment"><mat-icon>thumb_up</mat-icon></button>
+                  <button mat-icon-button class="dbtn approve" [class.sel-ok]="it.accountantDecision === 'Approved'" [attr.aria-pressed]="it.accountantDecision === 'Approved'" (click)="accDecide(it, it.accountantDecision === 'Approved' ? 'Pending' : 'Approved')" matTooltip="Approve — send this payment forward to the director" aria-label="Approve this payment"><mat-icon>thumb_up</mat-icon></button>
                   <button mat-icon-button class="dbtn" [class.sel-bad]="it.accountantDecision === 'SentBack'" [attr.aria-pressed]="it.accountantDecision === 'SentBack'" (click)="accDecide(it, it.accountantDecision === 'SentBack' ? 'Pending' : 'SentBack')" matTooltip="Send back — return this one payment to the preparer; the rest can still go to the director" aria-label="Send this payment back"><mat-icon>reply</mat-icon></button>
                   <span class="dstate">{{ it.accountantDecision === 'Approved' ? 'Approved' : it.accountantDecision === 'SentBack' ? 'Sending back' : 'Not decided' }}</span>
                   @if (it.accountantDecisionComment) { <em>“{{ it.accountantDecisionComment }}”</em> }
@@ -661,7 +663,7 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
               @if (b.can.direct && it.decisionStatus !== 'SentBack') {
                 <div class="decide">
                   <span>Your decision:</span>
-                  <button mat-icon-button class="dbtn" [class.sel-ok]="it.decisionStatus === 'Approved'" [attr.aria-pressed]="it.decisionStatus === 'Approved'" (click)="decide(it, 'Approved')" matTooltip="Approve" aria-label="Approve this payment"><mat-icon>thumb_up</mat-icon></button>
+                  <button mat-icon-button class="dbtn approve" [class.sel-ok]="it.decisionStatus === 'Approved'" [attr.aria-pressed]="it.decisionStatus === 'Approved'" (click)="decide(it, 'Approved')" matTooltip="Approve" aria-label="Approve this payment"><mat-icon>thumb_up</mat-icon></button>
                   <button mat-icon-button class="dbtn" [class.sel-warn]="it.decisionStatus === 'Queried'" [attr.aria-pressed]="it.decisionStatus === 'Queried'" (click)="decide(it, 'Queried')" matTooltip="Query — ask the preparer a question" aria-label="Query this payment"><mat-icon>help</mat-icon></button>
                   <button mat-icon-button class="dbtn" [class.sel-bad]="it.decisionStatus === 'Rejected'" [attr.aria-pressed]="it.decisionStatus === 'Rejected'" (click)="decide(it, 'Rejected')" matTooltip="Reject" aria-label="Reject this payment"><mat-icon>thumb_down</mat-icon></button>
                   <span class="dstate">{{ it.decisionStatus === 'Pending' ? 'Not decided' : it.decisionStatus }}</span>
@@ -1042,6 +1044,9 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
       .reason { font-size: var(--text-xs); color: var(--color-danger); max-width: 320px; margin-top: 2px; &.warn { color: var(--color-warn); } }
       .actions { text-align: right; color: var(--color-text-3); } .ctr { text-align: center; }
       &.admin { tbody tr { cursor: default; } td { vertical-align: middle; } input, select { height: 34px; width: 100%; min-width: 140px; font-size: var(--text-sm); } input.code { width: 70px; min-width: 0; font-family: var(--font-mono); } input.act { margin-top: 4px; font-size: var(--text-xs); } } }
+    .navy-btn:not(:disabled) { background: var(--color-brand) !important; color: #fff !important; }
+    button.badge.reopenable { border: 0; cursor: pointer; font: inherit; font-size: var(--text-xs); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; mat-icon { font-size: 14px; width: 14px; height: 14px; } }
+    button.badge.reopenable:hover:not(:disabled) { filter: brightness(.95); text-decoration: underline; }
     .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: var(--text-xs); font-weight: 600; background: var(--color-surface-3); color: var(--color-text-2); vertical-align: middle;
       &.ok { background: var(--color-ok-soft); color: var(--color-ok); } &.warn { background: var(--color-warn-soft); color: var(--color-warn); } &.bad { background: var(--color-danger-soft); color: var(--color-danger); } &.info { background: var(--color-primary-soft); color: var(--color-primary); } &.lg { font-size: var(--text-sm); padding: 4px 12px; } }
 
@@ -1137,6 +1142,8 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
       .decide { display: flex; align-items: center; gap: 2px; padding: 2px 12px 6px 40px; font-size: var(--text-sm); color: var(--color-text-2); flex-wrap: wrap;
         > span:first-child { margin-right: 6px; color: var(--color-text-3); } .dstate { margin-left: 8px; color: var(--color-text-3); }
         .dbtn { width: 34px; height: 34px; padding: 5px; border: 1px solid var(--color-line); border-radius: 8px; margin-right: 4px; --mdc-icon-button-state-layer-size: 34px; }
+        /* Approve stands out in navy until it is chosen (then it turns green like the others). */
+        .dbtn.approve:not(.sel-ok) { background: var(--color-brand); border-color: var(--color-brand); color: #fff; }
         button mat-icon { font-size: 16px; width: 16px; height: 16px; } .sel-ok { background: var(--color-ok-soft); border-color: var(--color-ok); color: var(--color-ok); } .sel-warn { background: var(--color-warn-soft); border-color: var(--color-warn); color: var(--color-warn); } .sel-bad { background: var(--color-danger-soft); border-color: var(--color-danger); color: var(--color-danger); } em { color: var(--color-text-3); } }
       .deccomment { display: flex; align-items: center; gap: 6px; padding: 4px 12px 8px 40px; font-size: var(--text-xs); color: var(--color-text-2); mat-icon { font-size: 14px; width: 14px; height: 14px; } }
       .body { padding: 4px 12px 12px 40px; border-top: 1px solid var(--color-line); background: var(--color-surface); }
@@ -1570,7 +1577,7 @@ export class FinanceCreditorsComponent implements OnInit {
       case 'LoadedOnBank': return { icon: 'price_check', tone: 'ok', title: 'Loaded on the bank', body: 'Once the payments have been released, mark the batch as paid.' };
       case 'Paid': { const pop = this.missingPop(b), pre = this.openPrepayCount(b);
         return { icon: 'receipt_long', tone: 'info', title: pop || pre ? 'Paid — a few things before it can close' : 'Paid — ready to close', body: [pop ? `Proof of payment still needed for ${pop} payment${pop === 1 ? '' : 's'}` : '', pre ? `${pre} prepayment${pre === 1 ? '' : 's'} still waiting for the tax invoice + GRV after delivery` : ''].filter(Boolean).join(' · ') || 'Everything is attached.' }; }
-      case 'Closed': return { icon: 'inventory', tone: 'muted', title: 'Closed', body: `Completed on ${b.closedAt ? new Date(b.closedAt).toLocaleDateString() : '—'}. Everything here is read-only.` };
+      case 'Closed': return { icon: 'inventory', tone: 'muted', title: 'Closed', body: `Completed on ${b.closedAt ? new Date(b.closedAt).toLocaleDateString() : '—'}. Everything here is read-only.${b.can.reopenClosed ? ' A proof of payment on the wrong payment? Click Closed (or “Reopen to fix a POP”) to reopen the pack, then replace or remove it.' : ''}` };
       case 'Rejected': return { icon: 'block', tone: 'bad', title: 'Rejected by the director', body: b.returnReason || 'You can reopen it as a draft if it should be reworked.' };
       default: return { icon: 'info', tone: 'muted', title: b.statusTitle, body: '' };
     }
@@ -1965,6 +1972,15 @@ export class FinanceCreditorsComponent implements OnInit {
   }
   retype(d: BatchDoc, t: string): void { const b = this.batch()!; this.api.updateDoc(b.id, d.id, { docType: t }).subscribe({ next: r => this.batch.set(r), error: e => this.fail(e, "Couldn't change the type.") }); }
   removeDoc(d: BatchDoc): void { const b = this.batch()!; this.api.deleteDoc(b.id, d.id).subscribe({ next: r => this.batch.set(r), error: e => this.fail(e, "Couldn't remove the document.") }); }
+  /** Closed pack → back to Paid so a wrong proof of payment can be replaced or removed. It closes itself again once every payment has a POP. */
+  reopenClosed(): void {
+    const b = this.batch()!;
+    const reason = prompt(`Reopen ${b.batchNumber} to fix a proof of payment?\nWhy? (kept in the pack's history, e.g. "POP uploaded to the wrong payment")`)?.trim();
+    if (!reason) return;
+    if (reason.length < 5) { this.toast.error('Give a reason of at least a few words.'); return; }
+    this.busy.set(true);
+    this.api.setStatus(b.id, 'ReopenPaid', reason).subscribe({ next: r => this.apply(r, `${b.batchNumber} reopened — replace or remove the wrong POP; it closes again by itself once every payment has one.`), error: e => this.fail(e, "Couldn't reopen the pack.") });
+  }
   /** Signed pack: take a wrong proof of payment off a payment (Treasury / preparer). Reason goes into the history; a closed pack reopens to Paid. */
   removePopAfterLock(d: BatchDoc): void {
     const b = this.batch()!;

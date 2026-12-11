@@ -1971,6 +1971,17 @@ public partial class CreditorPacksController : ControllerBase
                 var openPrepay = OpenPrepayments(b);
                 if (openPrepay.Count > 0) return Conflict(new { message = "Prepayments still open (tax invoice + GRV needed): " + string.Join(", ", openPrepay.Select(i => i.SupplierName)) });
                 b.Status = CreditorWorkflow.Closed; b.ClosedAt = DateTime.UtcNow; break;
+            case "ReopenPaid":
+                // A closed pack goes back to Paid so a wrong proof of payment can be replaced or removed. It closes itself
+                // again as soon as every approved payment has a POP. The reason is kept in the history.
+                if (b.Status != CreditorWorkflow.Closed) return Conflict(new { message = "Only a closed pack can be reopened to fix a proof of payment." });
+                if (!await CanPrepareAsync(b) && !await HasAsync(CreditorWorkflow.RoleBank) && !await HasAsync(CreditorWorkflow.RoleClerk)) return Forbid();
+                if (string.IsNullOrWhiteSpace(dto.Comment) || dto.Comment.Trim().Length < 5) return BadRequest(new { message = "Give a reason (a few words) for reopening the pack — it is kept in the history." });
+                b.Status = CreditorWorkflow.Paid; b.ClosedAt = null;
+                b.Events.Add(Ev("StatusChanged", from, b.Status, Trunc($"Reopened to fix a proof of payment — {dto.Comment.Trim()}", 1000)));
+                b.UpdatedAt = DateTime.UtcNow;
+                await _db.SaveChangesAsync();
+                return Ok(await DetailAsync(id));
             case "Draft":
                 // Preparer takes a sent-back / rejected batch back into editing
                 if (b.Status is not (CreditorWorkflow.ChecksFailed or CreditorWorkflow.QueriedByAccountant or CreditorWorkflow.QueriedByDirector or CreditorWorkflow.Rejected)) return Conflict(new { message = "This batch can't be reopened." });
@@ -2056,7 +2067,7 @@ public partial class CreditorPacksController : ControllerBase
                 {
                     bankFile = isBank, markLoaded = isBank && b.Status == CreditorWorkflow.Approved, markPaid = isBank && b.Status is CreditorWorkflow.Approved or CreditorWorkflow.LoadedOnBank,
                     markItemPaid = isBank && b.Status is CreditorWorkflow.Approved or CreditorWorkflow.LoadedOnBank,
-                    uploadPop = isBank || isClerk, close = b.Status == CreditorWorkflow.Paid && (isClerk || isBank), reschedule = (isBank || isClerk) && b.Status is CreditorWorkflow.Approved or CreditorWorkflow.LoadedOnBank
+                    uploadPop = isBank || isClerk, close = b.Status == CreditorWorkflow.Paid && (isClerk || isBank), reopenClosed = b.Status == CreditorWorkflow.Closed && (isClerk || isBank), reschedule = (isBank || isClerk) && b.Status is CreditorWorkflow.Approved or CreditorWorkflow.LoadedOnBank
                 }
             };
         }).ToList();
@@ -2389,6 +2400,7 @@ public partial class CreditorPacksController : ControllerBase
                 markLoaded = b.Status == CreditorWorkflow.Approved && isBank,
                 markPaid = b.Status is CreditorWorkflow.Approved or CreditorWorkflow.LoadedOnBank && isBank,
                 close = b.Status == CreditorWorkflow.Paid && canPrepare,
+                reopenClosed = b.Status == CreditorWorkflow.Closed && (canPrepare || isBank),
                 uploadAfterLock = CreditorWorkflow.Locked.Contains(b.Status) && (canPrepare || isBank),
                 rerunChecks = canPrepare || isAcc || isDir
             }

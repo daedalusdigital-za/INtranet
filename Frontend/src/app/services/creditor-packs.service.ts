@@ -109,7 +109,7 @@ export interface BatchDetail {
   items: BatchItem[]; batchDocuments: BatchDoc[]; requiredBatchDocs: RequiredDoc[]; readyToSubmit: boolean;
   events: { id: number; at: string; userName?: string; action: string; fromStatus?: string; toStatus?: string; comment?: string }[];
   signatures: { id: number; context: string; signerName: string; signerRole?: string; action: string; comment?: string; method: string; signedAtUtc: string; payloadHash?: string; hasImage: boolean }[];
-  can: { edit: boolean; delete: boolean; submit: boolean; reopen: boolean; accountant: boolean; reassign?: boolean; recall?: boolean; direct: boolean; sign: boolean; bankFile: boolean; markLoaded: boolean; markPaid: boolean; close: boolean; uploadAfterLock: boolean; rerunChecks: boolean; directorConflict?: string | null };
+  can: { edit: boolean; delete: boolean; submit: boolean; reopen: boolean; accountant: boolean; reassign?: boolean; recall?: boolean; direct: boolean; sign: boolean; bankFile: boolean; markLoaded: boolean; markPaid: boolean; close: boolean; reopenClosed?: boolean; uploadAfterLock: boolean; rerunChecks: boolean; directorConflict?: string | null };
 }
 export interface InboxRow {
   id: number; batchNumber: string; companyCode: string; companyName: string; paymentType: string; paymentTypeTitle: string; batchDate: string; status: string; statusTitle: string;
@@ -268,7 +268,7 @@ export class CreditorPacksService {
   sign(id: number, typedName: string, comment?: string, signatureImageBase64?: string, useSavedSignature = true) { return this.http.post<BatchDetail>(`${this.base}/batches/${id}/sign`, { typedName, comment, signatureImageBase64, useSavedSignature }); }
   bankFile(id: number) { return this.http.get(`${this.base}/batches/${id}/bank-file`, { responseType: 'blob' }); }
   documentsZip(id: number) { return this.http.get(`${this.base}/batches/${id}/documents.zip`, { responseType: 'blob' }); }
-  setStatus(id: number, decision: 'LoadedOnBank' | 'Paid' | 'Closed' | 'Draft', comment?: string) { return this.http.post<BatchDetail>(`${this.base}/batches/${id}/status`, { decision, comment }); }
+  setStatus(id: number, decision: 'LoadedOnBank' | 'Paid' | 'Closed' | 'Draft' | 'ReopenPaid', comment?: string) { return this.http.post<BatchDetail>(`${this.base}/batches/${id}/status`, { decision, comment }); }
   /** Treasury: mark one approved payment paid (or un-mark it) when a pack is not released in one go. */
   setItemPaid(id: number, itemId: number, paid = true, comment?: string) { return this.http.post<BatchDetail>(`${this.base}/batches/${id}/items/${itemId}/paid`, { paid, comment }); }
 
@@ -354,7 +354,7 @@ export interface ScheduleBatch {
   id: number; batchNumber: string; companyCode: string; companyName: string; paymentType: string; paymentTypeTitle: string; status: string; statusTitle: string;
   scheduledPayDate: string; overdue: boolean; directorName?: string; directorSignedAt?: string; accountantName?: string; preparedByName?: string; bankExportedAt?: string; paidAt?: string;
   approvedAmount: number; approvedItems: number; popDone: number; popMissing: number; paidItems: number; paidAmount: number; openPrepayments: number; items: ScheduleItem[];
-  can: { bankFile: boolean; markLoaded: boolean; markPaid: boolean; markItemPaid: boolean; uploadPop: boolean; close: boolean; reschedule: boolean };
+  can: { bankFile: boolean; markLoaded: boolean; markPaid: boolean; markItemPaid: boolean; uploadPop: boolean; close: boolean; reopenClosed?: boolean; reschedule: boolean };
 }
 export interface GeneratedScheduleLine { no: number; itemId: number; supplier: string; invoiceDate?: string | null; documentNumber: string; description?: string | null; payableBy: string; amount: number; payable: number; bank?: string | null; accountNumber?: string | null; branchCode?: string | null; reference?: string | null; decision: string; hasInvoice: boolean; }
 export interface GeneratedSchedule {
