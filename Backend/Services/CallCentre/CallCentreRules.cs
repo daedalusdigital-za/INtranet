@@ -114,6 +114,18 @@ namespace ProjectTracker.API.Services.CallCentre
             return n;
         }
 
+        /// <summary>Call-centre companies named in a warehouse/building name ("KZN 3 (Promed + Sebenzani)" → PMT, SBT), in name order.</summary>
+        public static List<string> CompaniesInName(string? name)
+        {
+            var n = new string((name ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+            var found = new List<(int At, string Code)>();
+            void Find(string token, string code) { var i = n.IndexOf(token, StringComparison.Ordinal); if (i >= 0 && found.All(f => f.Code != code)) found.Add((i, code)); }
+            if (n.Contains("PHARMATECH")) { Find("PHARMATECH", "PHT"); n = n.Replace("PROMEDPHARMATECH", "PHARMATECH"); }
+            else Find("PROMED", "PMT");
+            Find("ACCESS", "ACM"); Find("SEBENZANI", "SBT"); Find("LIAMED", "LIA");
+            return found.OrderBy(f => f.At).Select(f => f.Code).ToList();
+        }
+
         public static string LinkKey(string? company, string? erpCode) => CanonicalCompany(company) + "|" + (erpCode ?? "").Trim().ToUpperInvariant();
 
         /// <summary>Credits each private sale whose (company, customer code) is linked to the agent who owned the client that day.</summary>

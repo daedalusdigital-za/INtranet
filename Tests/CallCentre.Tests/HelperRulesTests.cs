@@ -41,3 +41,11 @@ public class ProvinceNameTests
     public void NormaliseProvince_known(string raw, string expected) => Assert.Equal(expected, CallCentreRules.NormaliseProvince(raw));
     [Fact] public void NormaliseProvince_unknown_is_null() => Assert.Null(CallCentreRules.NormaliseProvince("Atlantis"));
 }
+
+public class CompaniesInNameTests
+{
+    [Fact] public void Single_company() => Assert.Equal(new[] { "ACM" }, CallCentreRules.CompaniesInName("KZN 1 (Access Medical)"));
+    [Fact] public void Two_companies() => Assert.Equal(new[] { "PMT", "SBT" }, CallCentreRules.CompaniesInName("KZN 3 (Promed + Sebenzani)"));
+    [Fact] public void Kog_only_is_empty() => Assert.Empty(CallCentreRules.CompaniesInName("KZN 2 (KOG Trading)"));
+    [Fact] public void Pharmatech_is_pht_not_pmt() => Assert.Equal(new[] { "PHT" }, CallCentreRules.CompaniesInName("Promed Pharmatech"));
+}
