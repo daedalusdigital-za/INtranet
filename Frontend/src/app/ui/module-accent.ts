@@ -15,7 +15,7 @@ const PREFIXES: Array<[string, ModuleKey]> = [
   ['/people', 'people'],
   ['/finance', 'finance'], ['/directors', 'finance'], ['/treasury', 'finance'], ['/executive', 'finance'],
   ['/cortex', 'cortex'],
-  ['/settings', 'admin'], ['/user-management', 'admin'], ['/management', 'admin'], ['/flows', 'admin'], ['/support-ticket', 'admin'],
+  ['/settings', 'admin'], ['/user-management', 'admin'], ['/call-centre', 'sales'], ['/flows', 'admin'], ['/support-ticket', 'admin'],
 ];
 
 export function moduleForUrl(url: string | null | undefined): ModuleKey {

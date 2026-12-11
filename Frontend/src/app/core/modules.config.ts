@@ -36,7 +36,7 @@ export const MODULE_KEYS = {
   AI: 'ai',
   CALENDAR: 'calendar',
   FINANCE: 'finance',
-  MANAGEMENT: 'management',
+  CALL_CENTRE: 'call_centre',
   FLOWS: 'flows',
   SETTINGS: 'settings'
 } as const;
@@ -221,12 +221,12 @@ export const MODULES: ModuleConfig[] = [
     showInDashboard: false
   },
   {
-    key: 'management',
-    name: 'Management',
-    description: 'Executive oversight: sales, tenders, logistics, finance, paperless approvals and payments',
-    icon: 'insights',
-    route: '/management',
-    color: '#2563eb',
+    key: 'call_centre',
+    name: 'Call Centre',
+    description: 'Private sales of slow-moving stock: clients, calls, WhatsApp, catalogue, targets and attendance',
+    icon: 'support_agent',
+    route: '/call-centre',
+    color: '#059669',
     requiresPermission: true,
     showInNavbar: true,
     showInDashboard: true
@@ -638,14 +638,15 @@ export function getModuleRoutes(): Routes {
       canActivate: [authGuard, cortexGuard]
     },
 
-    // Management / Executive Oversight Module
+    // Call Centre — private sales of slow-moving stock (replaced the old read-only Management page)
     {
-      path: 'management',
-      title: 'Management',
-      loadComponent: () => import('../components/management/management.component').then(m => m.ManagementComponent),
+      path: 'call-centre',
+      title: 'Call Centre',
+      loadComponent: () => import('../components/call-centre/call-centre.component').then(m => m.CallCentreComponent),
       canActivate: [authGuard, moduleGuard],
-      data: { module: 'management' }
+      data: { module: 'call_centre' }
     },
+    { path: 'management', redirectTo: 'call-centre', pathMatch: 'full' },
 
     // Flows — automated business processes. Open to staff (to see/complete tasks assigned to them)
     // except accountants and clerks; designing flows is gated server-side by the 'flows' permission.

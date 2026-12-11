@@ -912,7 +912,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
       { label: 'Creditors', route: '/finance', query: { side: 'creditors' }, perm: 'finance', sub: true },
     ]},
     { label: 'Oversight', items: [
-      { label: 'Management', icon: 'insights', route: '/management', perm: 'management' },
+      { label: 'Call Centre', icon: 'support_agent', route: '/call-centre', perm: 'call_centre' },
       { label: 'Support', icon: 'support_agent', route: '/support-ticket', perm: 'support_tickets' },
     ]},
     { label: 'Executive', items: [

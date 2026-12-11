@@ -51,7 +51,7 @@ const MOD_R = 230;
 const SRC_R = 392;
 const DEPT_Y: Record<LiveDept, number> = { ops: -42, money: 0, people: 42 };
 const DEPT_ORDER: LiveDept[] = ['ops', 'money', 'people'];
-const MOD_ORDER = ['tenders', 'sales', 'logistics', 'stock', 'projects', 'finance', 'books', 'assets', 'mgmt', 'hr', 'paperless', 'tickets', 'flows'];
+const MOD_ORDER = ['tenders', 'sales', 'logistics', 'stock', 'projects', 'finance', 'books', 'assets', 'callcentre', 'hr', 'paperless', 'tickets', 'flows'];
 
 interface V3 { x: number; y: number; z: number; }
 interface P2 { x: number; y: number; s: number; d: number; }

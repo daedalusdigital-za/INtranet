@@ -15,7 +15,7 @@ const PAGE_ICONS: Record<string, string> = {
   '/messages': 'forum', '/calendar': 'calendar_month', '/emails': 'mail', '/profile': 'person',
   '/paperless': 'draw', '/departments': 'view_kanban', '/board': 'view_kanban', '/company-projects': 'workspaces',
   '/customers': 'storefront', '/warehouse-3d': 'warehouse', '/asset-register': 'inventory', '/directors': 'workspace_premium',
-  '/treasury': 'savings', '/management': 'insights', '/flows': 'account_tree', '/support-ticket': 'support_agent',
+  '/treasury': 'savings', '/call-centre': 'support_agent', '/flows': 'account_tree', '/support-ticket': 'support_agent',
   '/user-management': 'manage_accounts', '/documents': 'folder_open', '/docs': 'description', '/archives': 'archive',
 };
 
@@ -23,7 +23,7 @@ const PAGE_ICONS: Record<string, string> = {
 const CORTEX_NODE_FOR: Array<[string, string]> = [
   ['/sales', 'sales'], ['/logistics', 'logistics'], ['/stock-management', 'stock'], ['/finance', 'finance'], ['/books', 'books'],
   ['/tenders', 'tenders'], ['/people', 'hr'], ['/company-projects', 'projects'], ['/asset-register', 'assets'],
-  ['/support-ticket', 'tickets'], ['/flows', 'flows'], ['/management', 'mgmt'],
+  ['/support-ticket', 'tickets'], ['/flows', 'flows'], ['/call-centre', 'callcentre'],
 ];
 
 /**

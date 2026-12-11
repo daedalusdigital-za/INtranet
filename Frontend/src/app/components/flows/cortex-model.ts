@@ -120,9 +120,9 @@ export const CORTEX_NODES: CortexNode[] = [
   { key: 'welly', label: 'Welly', layer: 'module', icon: 'smart_toy', color: '#e879f9', x: 970, y: Y.rowB, perm: 'ai',
     blurb: 'The AI assistant. It answers questions and can act: create trip sheets, tickets, to-dos and meetings, and edit customers and employees.',
     records: ['Knowledge base', 'Actions taken'] },
-  { key: 'mgmt', label: 'Management', layer: 'module', icon: 'insights', color: '#f5b942', x: 1110, y: Y.rowB, perm: 'management', route: '/management',
-    blurb: 'Read-only oversight across sales, tenders, logistics, stock, finance, paperless and HR.',
-    records: ['Dashboards (read-only)'] },
+  { key: 'callcentre', label: 'Call Centre', layer: 'module', icon: 'support_agent', color: '#059669', x: 1110, y: Y.rowB, perm: 'call_centre', route: '/call-centre',
+    blurb: 'Agents cold-call private buyers to sell slow-moving stock; sales come back through the invoice uploads once a client is linked to its ERP code.',
+    records: ['Clients and follow-ups', 'Calls and recordings', 'WhatsApp chats', 'Training and knowledge base'] },
 ];
 
 /** Real hand-offs, as the code performs them. */
@@ -152,7 +152,9 @@ export const CORTEX_EDGES: CortexEdge[] = [
   { from: 'welly', to: 'tickets', label: 'Raises support tickets', how: 'code', ref: 'AIActionService.cs:224' },
   { from: 'flows', to: 'hr', label: 'Tasks → people\'s to-do lists', how: 'code', ref: 'FlowEngine.cs:590' },
   { from: 'tenders', to: 'sales', label: 'Award → nothing downstream; tender pricing is a fixed file', how: 'gap', ref: 'TendersController.cs:317' },
-  ...['sales', 'tenders', 'logistics', 'stock', 'finance', 'paperless', 'hr'].map(k => ({ from: k, to: 'mgmt', label: 'Rolled up on the Management dashboard', how: 'read' as const, ref: 'ManagementController.cs:184' })),
+  { from: 'sales', to: 'callcentre', label: 'Invoice uploads credit agents\' linked clients', how: 'read' as const, ref: 'CallCentreSalesService.cs' },
+  { from: 'stock', to: 'callcentre', label: 'Stock on hand becomes the catalogue', how: 'read' as const, ref: 'CallCentreCatalogueController.cs' },
+  { from: 'hr', to: 'callcentre', label: 'Clock-ins and leave', how: 'read' as const, ref: 'CallCentrePeopleService.cs' },
 ];
 
 /** End-to-end chains that cross modules, step by step, as the code runs them today. */
