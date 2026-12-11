@@ -80,3 +80,22 @@ public class ChunkingTests
         Assert.Empty(r); Assert.Equal(0, calls);
     }
 }
+
+public class SuggestionMatcherTests
+{
+    [Fact]
+    public void Matches_on_phone_email_and_similar_name_only()
+    {
+        var clients = new[]
+        {
+            new SuggestClient(1, "Sunrise Pharmacy", "27821234567", null, null),
+            new SuggestClient(2, "Dr Patel Practice", null, null, "patel@doc.co.za"),
+            new SuggestClient(3, "Moyo Medical Centre", null, null, null),
+        };
+        var m = new SuggestionMatcher(clients);
+        Assert.Equal(new[] { (1, "same phone") }, m.Match("SOMETHING ELSE", "082 123 4567", null));
+        Assert.Equal(new[] { (2, "same email") }, m.Match("X", null, " PATEL@doc.co.za "));
+        Assert.Equal(new[] { (3, "similar name") }, m.Match("MOYO MEDICAL CENTRE (PTY) LTD", null, null));
+        Assert.Empty(m.Match("UNRELATED TRADERS", "0110000000", "a@b.c"));
+    }
+}

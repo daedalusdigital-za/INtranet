@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using ProjectTracker.API.Authorization;
 using ProjectTracker.API.Data;
 using ProjectTracker.API.Models.CallCentre;
@@ -23,19 +24,22 @@ namespace ProjectTracker.API.Controllers.CallCentre
         private readonly ApplicationDbContext _db;
         private readonly CallCentreAccess _access;
         private readonly CallCentreSalesService _sales;
+        private readonly Microsoft.Extensions.Caching.Memory.IMemoryCache _cache;
 
-        public CallCentreCatalogueController(ApplicationDbContext db, CallCentreAccess access, CallCentreSalesService sales)
-        { _db = db; _access = access; _sales = sales; }
+        public CallCentreCatalogueController(ApplicationDbContext db, CallCentreAccess access, CallCentreSalesService sales, Microsoft.Extensions.Caching.Memory.IMemoryCache cache)
+        { _db = db; _access = access; _sales = sales; _cache = cache; }
 
         private record Item(string Company, string ItemCode, string Description, string Uom, decimal Qty, decimal CostValue, DateTime UpdatedAt);
 
-        [HttpGet]
-        public async Task<ActionResult> List([FromQuery] string? company, [FromQuery] string? q, [FromQuery] bool slowOnly = false,
-                                             [FromQuery] int page = 1, [FromQuery] int pageSize = 60)
+        /// <summary>One stock item with its sales picture; the slow part of building the catalogue, cached briefly.</summary>
+        private record Computed(string Company, string ItemCode, string Description, string Uom, decimal Qty, decimal CostValue, DateTime UpdatedAt,
+                                decimal? TypicalPrice, bool IsSlow, decimal? CoverMonths, decimal SoldWindow, decimal GovSoldWindow, decimal PrivateSoldWindow, DateTime? LastSold);
+
+        private async Task<List<Computed>> BuildAsync(CallCentreSettingsDto settings)
         {
-            var v = await _access.ForAsync(User);
-            var settings = await _access.SettingsAsync();
-            var co = string.IsNullOrWhiteSpace(company) ? null : CallCentreRules.CanonicalCompany(company);
+            var stockAsAt = await _db.BuildingInventory.AsNoTracking().MaxAsync(b => (DateTime?)b.UpdatedAt);
+            var key = $"cc-catalogue:{settings.SlowWindowDays}:{settings.SlowCoverMonths}:{stockAsAt?.Ticks}";
+            if (_cache.TryGetValue(key, out List<Computed>? hit) && hit != null) return hit;
 
             var stock = await _db.BuildingInventory.AsNoTracking().Where(b => b.QuantityOnHand > 0)
                 .Select(b => new { b.ItemCode, b.ItemDescription, b.Uom, b.QuantityOnHand, b.QuantityReserved, b.UnitCost, b.UpdatedAt, BuildingName = b.Building!.Name, BuildingCode = b.Building.Code })
@@ -70,9 +74,35 @@ namespace ProjectTracker.API.Controllers.CallCentre
                 items.Add(new Item(pick, s.ItemCode, s.ItemDescription ?? s.ItemCode, s.Uom, Math.Max(0, s.QuantityOnHand - s.QuantityReserved),
                                    s.QuantityOnHand * (s.UnitCost ?? 0), s.UpdatedAt));
             }
-            var merged = items.GroupBy(i => (i.Company, i.ItemCode))
+            var result = items.GroupBy(i => (i.Company, i.ItemCode))
                 .Select(g => new Item(g.Key.Company, g.Key.ItemCode, g.First().Description, g.First().Uom, g.Sum(i => i.Qty), g.Sum(i => i.CostValue), g.Max(i => i.UpdatedAt)))
-                .Where(i => i.Qty > 0 && v.Scope.Allows(i.Company) && (co == null || i.Company == co));
+                .Where(i => i.Qty > 0)
+                .Select(i =>
+                {
+                    var lines = soldByCode.GetValueOrDefault(i.ItemCode)?.Where(x => x.Company == i.Company).ToList() ?? new();
+                    var window = lines.Where(x => x.Date >= since).ToList();
+                    var gov = window.Where(x => KindOf(x) == CustomerKind.Government).Sum(x => x.Qty);
+                    var slow = CallCentreRules.ClassifySlowMover(i.Qty, window.Sum(x => x.Qty), gov, settings.SlowWindowDays, settings.SlowCoverMonths);
+                    var priced = lines.Where(x => x.Qty > 0 && x.Amount > 0).ToList();
+                    var privatePrices = priced.Where(x => KindOf(x) == CustomerKind.Private).Select(x => x.Amount / x.Qty).ToList();
+                    var price = CallCentreRules.Median(privatePrices.Count >= 3 ? privatePrices : priced.Select(x => x.Amount / x.Qty));
+                    return new Computed(i.Company, i.ItemCode, i.Description, i.Uom, i.Qty, i.CostValue, i.UpdatedAt,
+                        price.HasValue ? Math.Round(price.Value, 2) : null, slow.IsSlow, slow.CoverMonths, window.Sum(x => x.Qty), gov,
+                        window.Where(x => KindOf(x) == CustomerKind.Private).Sum(x => x.Qty), lines.Count == 0 ? null : lines.Max(x => x.Date));
+                }).ToList();
+            _cache.Set(key, result, TimeSpan.FromMinutes(10));
+            return result;
+        }
+
+        [HttpGet]
+        public async Task<ActionResult> List([FromQuery] string? company, [FromQuery] string? q, [FromQuery] bool slowOnly = false,
+                                             [FromQuery] int page = 1, [FromQuery] int pageSize = 60)
+        {
+            var v = await _access.ForAsync(User);
+            var settings = await _access.SettingsAsync();
+            var co = string.IsNullOrWhiteSpace(company) ? null : CallCentreRules.CanonicalCompany(company);
+
+            var merged = (await BuildAsync(settings)).Where(i => v.Scope.Allows(i.Company) && (co == null || i.Company == co));
             if (!string.IsNullOrWhiteSpace(q))
             {
                 var t = q.Trim();
@@ -85,23 +115,13 @@ namespace ProjectTracker.API.Controllers.CallCentre
 
             var rows = merged.Select(i =>
             {
-                var lines = soldByCode.GetValueOrDefault(i.ItemCode)?.Where(x => x.Company == i.Company).ToList() ?? new();
-                var window = lines.Where(x => x.Date >= since).ToList();
-                var slow = CallCentreRules.ClassifySlowMover(i.Qty, window.Sum(x => x.Qty), window.Where(x => KindOf(x) == CustomerKind.Government).Sum(x => x.Qty),
-                                                             settings.SlowWindowDays, settings.SlowCoverMonths);
-                var priced = lines.Where(x => x.Qty > 0 && x.Amount > 0).ToList();
-                var privatePrices = priced.Where(x => KindOf(x) == CustomerKind.Private).Select(x => x.Amount / x.Qty).ToList();
-                var price = CallCentreRules.Median(privatePrices.Count >= 3 ? privatePrices : priced.Select(x => x.Amount / x.Qty));
                 var imgs = images.GetValueOrDefault(i.ItemCode.ToUpperInvariant())?.Where(x => x.Company == null || x.Company == i.Company).ToList();
                 var main = imgs?.OrderByDescending(x => x.IsMain).ThenBy(x => x.Id).FirstOrDefault();
                 return new
                 {
                     i.Company, i.ItemCode, i.Description, i.Uom, qtyAvailable = i.Qty,
-                    typicalPrice = price.HasValue ? Math.Round(price.Value, 2) : (decimal?)null,
-                    isSlow = slow.IsSlow, coverMonths = slow.CoverMonths,
-                    soldWindow = window.Sum(x => x.Qty), govSoldWindow = window.Where(x => KindOf(x) == CustomerKind.Government).Sum(x => x.Qty),
-                    privateSoldWindow = window.Where(x => KindOf(x) == CustomerKind.Private).Sum(x => x.Qty),
-                    lastSold = lines.Count == 0 ? (DateTime?)null : lines.Max(x => x.Date),
+                    typicalPrice = i.TypicalPrice, isSlow = i.IsSlow, coverMonths = i.CoverMonths,
+                    soldWindow = i.SoldWindow, govSoldWindow = i.GovSoldWindow, privateSoldWindow = i.PrivateSoldWindow, lastSold = i.LastSold,
                     imageId = main?.Id, imageCount = imgs?.Count ?? 0,
                     note = notes.GetValueOrDefault(i.ItemCode.ToUpperInvariant()),
                     stockValueAtCost = v.IsSupervisor ? Math.Round(i.CostValue, 2) : (decimal?)null,

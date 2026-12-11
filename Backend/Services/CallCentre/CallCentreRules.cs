@@ -199,6 +199,9 @@ namespace ProjectTracker.API.Services.CallCentre
             System.Text.RegularExpressions.Regex.Split(s.ToUpperInvariant(), "[^A-Z0-9]+")
              .Where(t => t.Length > 0).Where(t => !dropNoise || !NameNoise.Contains(t)).Distinct().ToList();
 
+        /// <summary>The words NameSimilarity compares (noise words dropped unless that leaves nothing).</summary>
+        public static List<string> NameTokens(string s) { var t = Tokens(s ?? "", true); return t.Count > 0 ? t : Tokens(s ?? "", false); }
+
         /// <summary>0..1 similarity of two business names (Dice coefficient on words, ignoring Pty/Ltd/CC/The/Pharmacy).</summary>
         public static double NameSimilarity(string a, string b)
         {

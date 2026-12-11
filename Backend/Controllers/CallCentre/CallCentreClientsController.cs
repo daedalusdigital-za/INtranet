@@ -431,21 +431,17 @@ namespace ProjectTracker.API.Controllers.CallCentre
                 .ToListAsync();
             var linked = (await _db.CallCentreClientCodes.AsNoTracking().Where(x => x.Status != CodeStatuses.Rejected).Select(x => new { x.Company, x.ErpCode }).ToListAsync())
                 .Select(x => CallCentreRules.LinkKey(x.Company, x.ErpCode)).ToHashSet();
+            var matcher = new SuggestionMatcher(clients.Select(c => new SuggestClient(c.Id, c.Name, c.PhoneKey, c.MobileKey, c.Email)));
+            var names = clients.ToDictionary(c => c.Id, c => c.Name);
             var results = new List<object>();
             foreach (var l in lines)
             {
                 if (linked.Contains(CallCentreRules.LinkKey(l.SourceCompany, l.CustomerNumber))) continue;
+                var hits = matcher.Match(l.Name, l.Phone, l.Email);
+                if (hits.Count == 0) continue;
                 if (await _sales.ClassifyAsync(l.SourceCompany, l.CustomerNumber, l.Name) != CustomerKind.Private) continue;
-                var phone = CallCentreRules.NormalisePhone(l.Phone);
-                foreach (var c in clients)
-                {
-                    string? why = null;
-                    if (phone != null && (phone == c.PhoneKey || phone == c.MobileKey)) why = "same phone";
-                    else if (!string.IsNullOrWhiteSpace(l.Email) && string.Equals(l.Email.Trim(), c.Email?.Trim(), StringComparison.OrdinalIgnoreCase)) why = "same email";
-                    else if (CallCentreRules.NameSimilarity(l.Name ?? "", c.Name) >= 0.8) why = "similar name";
-                    if (why == null) continue;
-                    results.Add(new { clientId = c.Id, clientName = c.Name, company = CallCentreRules.CanonicalCompany(l.SourceCompany), erpCode = l.CustomerNumber, erpName = l.Name, net90 = l.Net, why });
-                }
+                foreach (var (id, why) in hits)
+                    results.Add(new { clientId = id, clientName = names[id], company = CallCentreRules.CanonicalCompany(l.SourceCompany), erpCode = l.CustomerNumber, erpName = l.Name, net90 = l.Net, why });
                 if (results.Count >= 100) break;
             }
             return Ok(results);
