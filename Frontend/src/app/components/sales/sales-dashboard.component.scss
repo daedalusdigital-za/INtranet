@@ -885,8 +885,9 @@
 
     .company-cards-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 16px;
+      /* One row for all five companies; minmax(0,…) lets a card shrink instead of pushing the row wider */
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
     }
 
     .modern-company-card {
@@ -1020,7 +1021,8 @@
       flex-direction: column;
       align-items: center;
       flex: 1;
-      padding: 12px;
+      min-width: 0;
+      padding: 12px 8px;
       border-radius: 10px;
     }
 
@@ -1040,7 +1042,9 @@
     }
 
     .period-value {
-      font-size: 18px;
+      /* Five cards a row: shrink a little on narrower screens so seven-figure amounts still fit */
+      font-size: clamp(14px, 1.1vw, 18px);
+      white-space: nowrap;
       font-weight: 700;
       color: var(--color-brand);
       margin: 4px 0;
