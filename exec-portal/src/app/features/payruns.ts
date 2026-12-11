@@ -82,7 +82,7 @@ type Filter = 'toLoad' | 'loaded' | 'pop' | 'overdue' | 'progress' | 'closed' | 
               <div class="card pb" [class.overdue]="b.overdue">
                 <button type="button" class="pbh" (click)="toggle(b.id)">
                   <div class="l">
-                    <div class="co">{{ sup(b.items) || b.companyName }} <span [class]="pill(b.status)">{{ b.statusTitle }}</span> @if (b.overdue) { <span class="pill bad">Overdue</span> }</div>
+                    <div class="co">{{ sup(b.items) || b.companyName }} @if (b.can?.reopenClosed) { <span [class]="pill(b.status) + ' reopen'" role="button" tabindex="0" title="Wrong proof of payment? Tap to reopen this pack and replace it" (click)="$event.stopPropagation(); reopen(b)" (keydown.enter)="$event.stopPropagation(); reopen(b)">{{ b.statusTitle }} 🔓</span> } @else { <span [class]="pill(b.status)">{{ b.statusTitle }}</span> } @if (b.overdue) { <span class="pill bad">Overdue</span> }</div>
                     <div class="muted sm">{{ b.companyName }} · {{ b.batchNumber }} · {{ b.paymentTypeTitle }} · {{ b.approvedItems }} payment{{ b.approvedItems === 1 ? '' : 's' }}@if (b.directorName) { · signed by {{ b.directorName }} }</div>
                     @if (b.status === 'Paid') { <div class="sm" [class.badtxt]="b.popMissing > 0">Proof of payment {{ b.popDone }}/{{ b.approvedItems }}</div> }
                     @if (b.bankExportedAt && b.status === 'Approved') { <div class="muted sm">Bank file downloaded {{ b.bankExportedAt | date:'d MMM HH:mm' }}</div> }
@@ -91,11 +91,12 @@ type Filter = 'toLoad' | 'loaded' | 'pop' | 'overdue' | 'progress' | 'closed' | 
                 </button>
                 @if (open() === b.id) {
                   <div class="lines">
-                    @if (b.can?.bankFile || b.can?.markLoaded || b.can?.markPaid || b.can?.close) {
+                    @if (b.can?.bankFile || b.can?.markLoaded || b.can?.markPaid || b.can?.close || b.can?.reopenClosed) {
                       <div class="acts">
                         @if (b.can?.bankFile && b.status !== 'Paid') { <button type="button" class="btn sm" (click)="save(api.bankFileUrl(b.id), b.batchNumber + '-bank.csv', true)" [disabled]="busy()">⬇ Bank file (CSV)</button> }
                         @if (b.can?.markLoaded) { <button type="button" class="btn sm" (click)="act(b, 'LoadedOnBank')" [disabled]="busy()">🏦 Loaded on bank</button> }
                         @if (b.can?.markPaid && b.status === 'LoadedOnBank') { <button type="button" class="btn ok sm" (click)="act(b, 'Paid')" [disabled]="busy()">✓ Mark paid</button> }
+                        @if (b.can?.reopenClosed) { <button type="button" class="btn navy sm" (click)="reopen(b)" [disabled]="busy()">🔓 Reopen to fix a POP</button> }
                         @if (b.can?.close) { <button type="button" class="btn ok sm" (click)="act(b, 'Closed')" [disabled]="busy() || b.popMissing > 0 || (b.openPrepayments || 0) > 0">Close the pack</button> }
                       </div>
                       @if (b.can?.close && b.popMissing > 0) { <p class="muted sm">Upload proof of payment for every payment below to close the pack.</p> }
@@ -137,6 +138,7 @@ type Filter = 'toLoad' | 'loaded' | 'pop' | 'overdue' | 'progress' | 'closed' | 
   styles: [`
     .kpi.on { border-color: #a5b4fc; background: linear-gradient(135deg, #eef2ff, #fff 75%); box-shadow: 0 0 0 1px #a5b4fc, var(--shadow); } .kpi.ip { border-style: dashed; }
     .filt { margin: 12px 0 0; font-size: 14px; } .how { margin: 10px 0 0; }
+    .pill.reopen { cursor: pointer; text-decoration: underline dotted; }
     .toast { position: sticky; top: 56px; z-index: 4; background: var(--ok-bg); color: var(--ok); border: 1px solid #a7f3d0; padding: 11px 14px; border-radius: 12px; font-size: 14px; font-weight: 500; cursor: pointer; box-shadow: var(--shadow); } .toast.bad { background: var(--bad-bg); color: var(--bad); border-color: #fecaca; }
     @media (max-width: 759px) { .toast { top: 8px; } }
     .ipb { border-style: dashed; } .ipb.back { border-color: var(--bad); }
@@ -205,6 +207,24 @@ export class PayrunsPage implements OnInit {
   save(url: string, name: string, reload = false) {
     this.busy.set(true);
     this.api.download(url, name, ok => { this.busy.set(false); if (ok && reload) this.refreshQuietly(); });
+  }
+
+  /** Closed pack → back to Paid so a wrong proof of payment can be replaced. It closes again by itself once every payment has one. */
+  reopen(b: PayBatch) {
+    const reason = prompt(`Reopen ${b.batchNumber} to fix a proof of payment?\nWhy? (kept in the pack's history, e.g. "POP uploaded to the wrong payment")`)?.trim();
+    if (!reason) return;
+    if (reason.length < 5) { this.msg.set({ text: 'Give a reason of at least a few words.', bad: true }); return; }
+    this.busy.set(true);
+    this.api.setStatus(b.id, 'ReopenPaid', reason).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.msg.set({ text: `${b.batchNumber} reopened — replace the wrong proof of payment; the pack closes again by itself once every payment has one.` });
+        if (this.filter() === 'closed') this.filter.set('pop');
+        this.open.set(b.id);
+        this.refreshQuietly(b.id);
+      },
+      error: async e => { this.busy.set(false); this.msg.set({ text: await Api.errorText(e, "Couldn't reopen the pack."), bad: true }); }
+    });
   }
 
   act(b: PayBatch, to: 'LoadedOnBank' | 'Paid' | 'Closed') {

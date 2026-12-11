@@ -1965,8 +1965,8 @@ public partial class CreditorPacksController : ControllerBase
     public async Task<IActionResult> SetStatus(int id, [FromBody] DecisionDto dto)
     {
         var b = await Load(id); if (b == null) return NotFound();
-        if (IsExecToken && dto.Decision is not ("LoadedOnBank" or "Paid" or "Closed"))
-            return StatusCode(403, new { message = "Only Treasury steps (loaded, paid, closed) can be done from the off-site portal." });
+        if (IsExecToken && dto.Decision is not ("LoadedOnBank" or "Paid" or "Closed" or "ReopenPaid"))
+            return StatusCode(403, new { message = "Only Treasury steps (loaded, paid, closed, reopen to fix a POP) can be done from the off-site portal." });
         var from = b.Status;
         switch (dto.Decision)
         {
@@ -1994,7 +1994,9 @@ public partial class CreditorPacksController : ControllerBase
                 // A closed pack goes back to Paid so a wrong proof of payment can be replaced or removed. It closes itself
                 // again as soon as every approved payment has a POP. The reason is kept in the history.
                 if (b.Status != CreditorWorkflow.Closed) return Conflict(new { message = "Only a closed pack can be reopened to fix a proof of payment." });
-                if (!await CanPrepareAsync(b) && !await HasAsync(CreditorWorkflow.RoleBank) && !await HasAsync(CreditorWorkflow.RoleClerk)) return Forbid();
+                // Treasury and directors only (intranet and the off-site portal) — not the preparer or clerks.
+                if (!await HasAsync(CreditorWorkflow.RoleBank) && !await HasAsync(CreditorWorkflow.RoleDirector))
+                    return StatusCode(403, new { message = "Only Treasury or a director can reopen a closed pack." });
                 if (string.IsNullOrWhiteSpace(dto.Comment) || dto.Comment.Trim().Length < 5) return BadRequest(new { message = "Give a reason (a few words) for reopening the pack — it is kept in the history." });
                 b.Status = CreditorWorkflow.Paid; b.ClosedAt = null;
                 b.Events.Add(Ev("StatusChanged", from, b.Status, Trunc($"Reopened to fix a proof of payment — {dto.Comment.Trim()}", 1000)));
@@ -2048,6 +2050,7 @@ public partial class CreditorPacksController : ControllerBase
     {
         var isBank = await HasAsync(CreditorWorkflow.RoleBank);
         var isClerk = await HasAsync(CreditorWorkflow.RoleClerk);
+        var isDirector = await HasAsync(CreditorWorkflow.RoleDirector);
         var companies = await _db.CreditorCompanies.AsNoTracking().ToDictionaryAsync(c => c.Code, c => c.Name);
         var scope = await ScopeAsync();
         // Recently closed packs stay listed (under "Recently closed") so Treasury can still replace or remove a wrong proof of payment:
@@ -2085,7 +2088,7 @@ public partial class CreditorPacksController : ControllerBase
                 {
                     bankFile = isBank, markLoaded = isBank && b.Status == CreditorWorkflow.Approved, markPaid = isBank && b.Status is CreditorWorkflow.Approved or CreditorWorkflow.LoadedOnBank,
                     markItemPaid = isBank && b.Status is CreditorWorkflow.Approved or CreditorWorkflow.LoadedOnBank,
-                    uploadPop = isBank || isClerk, close = b.Status == CreditorWorkflow.Paid && (isClerk || isBank), reopenClosed = b.Status == CreditorWorkflow.Closed && (isClerk || isBank), reschedule = (isBank || isClerk) && b.Status is CreditorWorkflow.Approved or CreditorWorkflow.LoadedOnBank
+                    uploadPop = isBank || isClerk, close = b.Status == CreditorWorkflow.Paid && (isClerk || isBank), reopenClosed = b.Status == CreditorWorkflow.Closed && (isBank || isDirector), reschedule = (isBank || isClerk) && b.Status is CreditorWorkflow.Approved or CreditorWorkflow.LoadedOnBank
                 }
             };
         }).ToList();
@@ -2362,6 +2365,7 @@ public partial class CreditorPacksController : ControllerBase
         var isAcc = await IsAccountantForAsync(b, c);
         var isDir = await IsDirectorForAsync(b, c);
         var isBank = await HasAsync(CreditorWorkflow.RoleBank);
+        var hasDirectorRole = await HasAsync(CreditorWorkflow.RoleDirector);
         var editable = CreditorWorkflow.PreparerEditable.Contains(b.Status);
         var ap = await ApproversForAsync(b.CompanyCode);
 
@@ -2418,7 +2422,7 @@ public partial class CreditorPacksController : ControllerBase
                 markLoaded = b.Status == CreditorWorkflow.Approved && isBank,
                 markPaid = b.Status is CreditorWorkflow.Approved or CreditorWorkflow.LoadedOnBank && isBank,
                 close = b.Status == CreditorWorkflow.Paid && canPrepare,
-                reopenClosed = b.Status == CreditorWorkflow.Closed && (canPrepare || isBank),
+                reopenClosed = b.Status == CreditorWorkflow.Closed && (isBank || hasDirectorRole),
                 uploadAfterLock = CreditorWorkflow.Locked.Contains(b.Status) && (canPrepare || isBank),
                 rerunChecks = canPrepare || isAcc || isDir
             }

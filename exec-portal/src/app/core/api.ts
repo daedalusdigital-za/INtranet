@@ -54,7 +54,7 @@ export interface PayBatch {
   id: number; batchNumber: string; companyName: string; paymentTypeTitle: string; status: string; statusTitle: string; scheduledPayDate: string; overdue: boolean;
   directorName?: string; directorSignedAt?: string; paidAt?: string; bankExportedAt?: string | null; approvedAmount: number; approvedItems: number; popDone: number; popMissing: number; openPrepayments?: number; items: PayLine[];
   /** What this user may do on the pack (the server checks every action again). */
-  can?: { bankFile: boolean; markLoaded: boolean; markPaid: boolean; uploadPop: boolean; close: boolean; reschedule: boolean };
+  can?: { bankFile: boolean; markLoaded: boolean; markPaid: boolean; uploadPop: boolean; close: boolean; reopenClosed?: boolean; reschedule: boolean };
 }
 export interface IpDoc { id: number; docType: string; title: string; originalFileName?: string; uploadedAt: string; uploadedByName?: string; }
 /** A pack still being prepared or approved — read-only for Treasury. stage: 0 preparing, 1 accountant, 2 director. */
@@ -103,7 +103,7 @@ export class Api {
   executive() { return this.http.get<Executive>(`${this.cr}/executive`); }
   schedule() { return this.http.get<PaySchedule>(`${this.cr}/schedule`); }
   // Treasury
-  setStatus(id: number, decision: 'LoadedOnBank' | 'Paid' | 'Closed', comment?: string) { return this.http.post<unknown>(`${this.cr}/batches/${id}/status`, { decision, comment }); }
+  setStatus(id: number, decision: 'LoadedOnBank' | 'Paid' | 'Closed' | 'ReopenPaid', comment?: string) { return this.http.post<unknown>(`${this.cr}/batches/${id}/status`, { decision, comment }); }
   uploadPop(id: number, itemId: number, file: File, replaceDocId?: number, reason?: string) {
     const fd = new FormData(); fd.append('file', file, file.name); fd.append('docType', 'ProofOfPayment'); fd.append('itemId', String(itemId));
     if (replaceDocId) { fd.append('supersedesDocumentId', String(replaceDocId)); fd.append('versionReason', reason || ''); }
