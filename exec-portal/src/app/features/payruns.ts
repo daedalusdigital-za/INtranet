@@ -3,7 +3,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Api, IpBatch, IpDoc, PayBatch, PayLine, PaySchedule, linesSuppliersLabel } from '../core/api';
 
-type Filter = 'toLoad' | 'loaded' | 'pop' | 'overdue' | 'progress' | null;
+type Filter = 'toLoad' | 'loaded' | 'pop' | 'overdue' | 'progress' | 'closed' | null;
 
 /**
  * Pay-runs (Mondays and Wednesdays). The summary cards filter the list. Treasury works the signed packs here:
@@ -29,6 +29,7 @@ type Filter = 'toLoad' | 'loaded' | 'pop' | 'overdue' | 'progress' | null;
         <button type="button" class="card kpi" [class.on]="filter() === 'pop'" (click)="setFilter('pop')"><span class="k">Paid, awaiting proof</span><b class="amt">{{ s.totals.awaitingPop | currency:'ZAR':'R ':'1.0-0' }}</b><span class="muted sm">{{ s.totals.awaitingPopCount }} pack{{ s.totals.awaitingPopCount === 1 ? '' : 's' }}</span></button>
         <button type="button" class="card kpi" [class.bad]="s.totals.overdue > 0" [class.on]="filter() === 'overdue'" (click)="setFilter('overdue')"><span class="k">Overdue</span><b>{{ s.totals.overdue }}</b><span class="muted sm">past their pay-run date</span></button>
         @if (s.inProgress?.length) { <button type="button" class="card kpi ip" [class.on]="filter() === 'progress'" (click)="setFilter('progress')"><span class="k">In progress, not signed</span><b class="amt">{{ (s.totals.inProgress || 0) | currency:'ZAR':'R ':'1.0-0' }}</b><span class="muted sm">{{ s.totals.inProgressCount || 0 }} pack{{ s.totals.inProgressCount === 1 ? '' : 's' }}</span></button> }
+        @if (s.totals.closedCount) { <button type="button" class="card kpi" [class.on]="filter() === 'closed'" (click)="setFilter('closed')" title="Closed in the last 60 days: open one to replace or remove a wrong proof of payment"><span class="k">Recently closed</span><b class="amt">{{ (s.totals.closed || 0) | currency:'ZAR':'R ':'1.0-0' }}</b><span class="muted sm">{{ s.totals.closedCount }} pack{{ s.totals.closedCount === 1 ? '' : 's' }} · fix a POP</span></button> }
       </div>
       @if (filter()) { <p class="filt" #listTop>Showing <b>{{ filterTitle() }}</b> · <button type="button" class="link" (click)="setFilter(null)">Show everything</button></p> }
       @else { <span #listTop></span> }
@@ -168,10 +169,10 @@ export class PayrunsPage implements OnInit {
   private pendingPop: { b: PayBatch; i: PayLine; replaceDocId?: number; reason?: string } | null = null;
   readonly stepNames = ['Preparing', 'Accountant', 'Director', 'Signed'];
 
-  filterTitle = computed(() => ({ toLoad: 'To load on the bank', loaded: 'Loaded, not yet paid', pop: 'Paid, awaiting proof', overdue: 'Overdue', progress: 'In progress, not signed' } as Record<string, string>)[this.filter() ?? ''] ?? '');
+  filterTitle = computed(() => ({ toLoad: 'To load on the bank', loaded: 'Loaded, not yet paid', pop: 'Paid, awaiting proof', overdue: 'Overdue', progress: 'In progress, not signed', closed: 'Recently closed' } as Record<string, string>)[this.filter() ?? ''] ?? '');
   groups = computed(() => {
     const f = this.filter();
-    const keep = (b: PayBatch) => f === 'toLoad' ? b.status === 'Approved' : f === 'loaded' ? b.status === 'LoadedOnBank' : f === 'pop' ? b.status === 'Paid' : f === 'overdue' ? b.overdue : true;
+    const keep = (b: PayBatch) => f === 'toLoad' ? b.status === 'Approved' : f === 'loaded' ? b.status === 'LoadedOnBank' : f === 'pop' ? b.status === 'Paid' : f === 'overdue' ? b.overdue : f === 'closed' ? b.status === 'Closed' : b.status !== 'Closed';
     const m = new Map<string, PayBatch[]>();
     for (const b of (this.s()?.batches ?? []).filter(keep)) { const k = (b.scheduledPayDate || '').slice(0, 10); m.set(k, [...(m.get(k) ?? []), b]); }
     return [...m.entries()].sort(([a], [c]) => a.localeCompare(c)).map(([date, batches]) => ({ date, batches, total: batches.reduce((n, b) => n + b.approvedAmount, 0) }));
@@ -193,7 +194,7 @@ export class PayrunsPage implements OnInit {
     if (next) setTimeout(() => this.listTop()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
   }
   toggle(id: number) { this.open.set(this.open() === id ? 0 : id); }
-  pill(status: string) { return 'pill ' + (status === 'Paid' ? 'ok' : status === 'LoadedOnBank' ? 'neutral' : 'warn'); }
+  pill(status: string) { return 'pill ' + (status === 'Paid' || status === 'Closed' ? 'ok' : status === 'LoadedOnBank' ? 'neutral' : 'warn'); }
   openPdf(url: string) { this.busy.set(true); this.api.openPdf(url, () => this.busy.set(false)); }
   /** Spreadsheets (recons) can't be shown on a phone — they download; everything else opens. */
   openDoc(batchId: number, d: IpDoc) {

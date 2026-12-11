@@ -54,6 +54,11 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
         <div class="k-val">{{ data()!.totals.awaitingPop | zar }}</div>
         <div class="k-sub">{{ data()!.totals.awaitingPopCount }} batch{{ data()!.totals.awaitingPopCount === 1 ? '' : 'es' }} to close</div>
       </button>
+      <button class="ps-kpi" [class.on]="filter() === 'Closed'" (click)="toggleFilter('Closed')" matTooltip="Packs closed in the last 60 days. A pack closes by itself once every payment has a POP; open one here to replace or remove a wrong POP.">
+        <div class="k-head"><mat-icon>inventory</mat-icon> Recently closed</div>
+        <div class="k-val">{{ (data()!.totals.closed ?? 0) | zar }}</div>
+        <div class="k-sub">{{ data()!.totals.closedCount ?? 0 }} pack{{ data()!.totals.closedCount === 1 ? '' : 's' }} · last 60 days</div>
+      </button>
       <div class="ps-kpi next">
         <div class="k-head"><mat-icon>event</mat-icon> Next pay-run</div>
         <div class="k-val">{{ data()!.nextPayDay | date:'EEE d MMM' }}</div>
@@ -252,7 +257,7 @@ interface PayRun { date: string; label: string; isNext: boolean; isPast: boolean
     .cmp-tag { display:inline-block; margin-left: var(--space-2); padding: 1px var(--space-2); border-radius: 999px; font-size: var(--text-xs); font-weight: 600; background: var(--color-cat-purple-soft); color: var(--color-cat-purple); white-space: nowrap; }
     .ps { display:flex; flex-direction:column; gap: var(--space-4); }
     .ps-loading, .ps-empty { display:flex; flex-direction:column; align-items:center; gap:10px; padding:48px 16px; color: var(--color-text-2); text-align:center; mat-icon { font-size:40px; width:40px; height:40px; } p { margin:0; } }
-    .ps-kpis { display:grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: var(--space-3); }
+    .ps-kpis { display:grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: var(--space-3); }
     .ps-kpi.ip .k-head mat-icon { color: var(--color-info); }
     .items td.eye, .items th.eye { width:1%; padding:2px 0; text-align:right; }
     .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
@@ -322,7 +327,7 @@ export class FinancePaymentScheduleComponent implements OnInit {
   loading = signal(true);
   busy = signal(false);
   open = signal<number | null>(null);
-  filter = signal<'' | 'InProgress' | 'Approved' | 'LoadedOnBank' | 'Paid'>('');
+  filter = signal<'' | 'InProgress' | 'Approved' | 'LoadedOnBank' | 'Paid' | 'Closed'>('');
   readonly ipSteps = ['Preparing', 'Accountant', 'Director', 'Signed'];
   inProgress = computed(() => { const co = this.company(); return (this.data()?.inProgress ?? []).filter(b => !co || b.companyCode === co); });
   inProgressAmount = computed(() => this.inProgress().reduce((s, b) => s + b.amount, 0));
@@ -344,6 +349,7 @@ export class FinancePaymentScheduleComponent implements OnInit {
     const groups = new Map<string, ScheduleBatch[]>();
     for (const b of d.batches) {
       if (f && b.status !== f) continue;
+      if (!f && b.status === 'Closed') continue; // closed packs show only under Recently closed
       if (co && b.companyCode !== co) continue;
       const k = b.scheduledPayDate.slice(0, 10);
       (groups.get(k) ?? groups.set(k, []).get(k)!).push(b);
@@ -367,7 +373,7 @@ export class FinancePaymentScheduleComponent implements OnInit {
   }
 
   toggle(id: number): void { this.open.set(this.open() === id ? null : id); }
-  toggleFilter(f: 'InProgress' | 'Approved' | 'LoadedOnBank' | 'Paid'): void { this.filter.set(this.filter() === f ? '' : f); }
+  toggleFilter(f: 'InProgress' | 'Approved' | 'LoadedOnBank' | 'Paid' | 'Closed'): void { this.filter.set(this.filter() === f ? '' : f); }
 
   /** Who the in-progress pack is waiting on, in plain words. */
   whereNow(b: InProgressBatch): string {

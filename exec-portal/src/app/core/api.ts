@@ -65,7 +65,7 @@ export interface IpBatch {
   items: { id: number; supplierName: string; amount: number; invoiceNumbers?: string | null; documents: IpDoc[] }[];
 }
 export interface PaySchedule {
-  nextPayDay: string; totals: { toLoad: number; toLoadCount: number; loaded: number; loadedCount: number; awaitingPop: number; awaitingPopCount: number; overdue: number; inProgress?: number; inProgressCount?: number };
+  nextPayDay: string; totals: { toLoad: number; toLoadCount: number; loaded: number; loadedCount: number; awaitingPop: number; awaitingPopCount: number; overdue: number; inProgress?: number; inProgressCount?: number; closed?: number; closedCount?: number };
   batches: PayBatch[]; inProgress?: IpBatch[]; me?: { bank: boolean; clerk: boolean };
 }
 /** A payment the director queried: Open = needs an answer; WithDirector = answered and back with the director. */

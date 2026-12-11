@@ -375,7 +375,7 @@ export interface InProgressBatch {
 }
 export interface PaymentSchedule {
   payDays: string[]; nextPayDay: string; me: { bank: boolean; clerk: boolean };
-  totals: { toLoad: number; toLoadCount: number; loaded: number; loadedCount: number; awaitingPop: number; awaitingPopCount: number; overdue: number; inProgress?: number; inProgressCount?: number };
+  totals: { toLoad: number; toLoadCount: number; loaded: number; loadedCount: number; awaitingPop: number; awaitingPopCount: number; overdue: number; inProgress?: number; inProgressCount?: number; closed?: number; closedCount?: number };
   batches: ScheduleBatch[];
   /** Older backends don't send it. */
   inProgress?: InProgressBatch[];

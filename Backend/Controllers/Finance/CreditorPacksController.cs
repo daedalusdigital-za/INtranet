@@ -781,7 +781,7 @@ public partial class CreditorPacksController : ControllerBase
             return BadRequest(new { message = "Photos and videos are only accepted as proof of work. Use that slot's Upload button." });
         if (itemId != null && b.Items.All(i => i.Id != itemId)) return BadRequest(new { message = "That payment is not on this batch." });
         if (IsExecToken && (docType != CreditorDocTypes.ProofOfPayment || itemId == null || !isPdf || !await HasAsync(CreditorWorkflow.RoleBank)
-            || !(b.Status == CreditorWorkflow.Paid || b.Items.Any(i => i.Id == itemId && i.PaidAt != null))))
+            || !(b.Status == CreditorWorkflow.Paid || b.Status == CreditorWorkflow.Closed || b.Items.Any(i => i.Id == itemId && i.PaidAt != null))))
             return StatusCode(403, new { message = "From the off-site portal you can only upload a proof of payment (PDF) on a paid payment." });
 
         var locked = CreditorWorkflow.Locked.Contains(b.Status);
@@ -2021,8 +2021,11 @@ public partial class CreditorPacksController : ControllerBase
         var isClerk = await HasAsync(CreditorWorkflow.RoleClerk);
         var companies = await _db.CreditorCompanies.AsNoTracking().ToDictionaryAsync(c => c.Code, c => c.Name);
         var scope = await ScopeAsync();
+        // Recently closed packs stay listed (under "Recently closed") so Treasury can still replace or remove a wrong proof of payment:
+        // the last POP closes a pack by itself, which used to take it off the schedule with no way back to fix it.
+        var closedSince = DateTime.UtcNow.AddDays(-60);
         var batches = (await _db.PaymentBatches.AsNoTracking().Include(b => b.Items)
-            .Where(b => CreditorWorkflow.OnSchedule.Contains(b.Status))
+            .Where(b => CreditorWorkflow.OnSchedule.Contains(b.Status) || (b.Status == CreditorWorkflow.Closed && (b.ClosedAt ?? b.UpdatedAt) >= closedSince))
             .OrderBy(b => b.ScheduledPayDate).ThenBy(b => b.Id).AsSplitQuery().ToListAsync())
             .Where(b => scope.Allows(b.CompanyCode)).ToList();
         await AttachLiteDocsAsync(batches);
@@ -2037,8 +2040,8 @@ public partial class CreditorPacksController : ControllerBase
             {
                 b.Id, b.BatchNumber, b.CompanyCode, companyName = companies.TryGetValue(b.CompanyCode, out var n) ? n : b.CompanyCode,
                 b.PaymentType, paymentTypeTitle = CreditorChecksService.Label(b.PaymentType), b.Status, statusTitle = CreditorWorkflow.Title(b.Status),
-                scheduledPayDate = payDate, overdue = b.Status != CreditorWorkflow.Paid && payDate.Date < (DateTime.UtcNow + TimeSpan.FromHours(2)).Date,
-                b.DirectorName, b.DirectorSignedAt, b.AccountantName, b.PreparedByName, b.BankExportedAt, b.PaidAt,
+                scheduledPayDate = payDate, overdue = b.Status is CreditorWorkflow.Approved or CreditorWorkflow.LoadedOnBank && payDate.Date < (DateTime.UtcNow + TimeSpan.FromHours(2)).Date,
+                b.DirectorName, b.DirectorSignedAt, b.AccountantName, b.PreparedByName, b.BankExportedAt, b.PaidAt, b.ClosedAt,
                 approvedAmount = approved.Sum(i => i.Amount), approvedItems = approved.Count, popDone, popMissing = approved.Count - popDone,
                 paidItems = approved.Count(i => i.PaidAt != null), paidAmount = approved.Where(i => i.PaidAt != null).Sum(i => i.Amount),
                 openPrepayments = approved.Count(i => i.PrepaymentOpen),
@@ -2053,7 +2056,7 @@ public partial class CreditorPacksController : ControllerBase
                 {
                     bankFile = isBank, markLoaded = isBank && b.Status == CreditorWorkflow.Approved, markPaid = isBank && b.Status is CreditorWorkflow.Approved or CreditorWorkflow.LoadedOnBank,
                     markItemPaid = isBank && b.Status is CreditorWorkflow.Approved or CreditorWorkflow.LoadedOnBank,
-                    uploadPop = isBank || isClerk, close = b.Status == CreditorWorkflow.Paid && (isClerk || isBank), reschedule = (isBank || isClerk) && b.Status != CreditorWorkflow.Paid
+                    uploadPop = isBank || isClerk, close = b.Status == CreditorWorkflow.Paid && (isClerk || isBank), reschedule = (isBank || isClerk) && b.Status is CreditorWorkflow.Approved or CreditorWorkflow.LoadedOnBank
                 }
             };
         }).ToList();
@@ -2099,7 +2102,8 @@ public partial class CreditorPacksController : ControllerBase
                 loaded = rows.Where(r => r.Status == CreditorWorkflow.LoadedOnBank).Sum(r => r.approvedAmount), loadedCount = rows.Count(r => r.Status == CreditorWorkflow.LoadedOnBank),
                 awaitingPop = rows.Where(r => r.Status == CreditorWorkflow.Paid).Sum(r => r.approvedAmount), awaitingPopCount = rows.Count(r => r.Status == CreditorWorkflow.Paid),
                 overdue = rows.Count(r => r.overdue),
-                inProgress = inProgress.Sum(r => r.amount), inProgressCount = inProgress.Count
+                inProgress = inProgress.Sum(r => r.amount), inProgressCount = inProgress.Count,
+                closed = rows.Where(r => r.Status == CreditorWorkflow.Closed).Sum(r => r.approvedAmount), closedCount = rows.Count(r => r.Status == CreditorWorkflow.Closed)
             },
             batches = rows
         });
