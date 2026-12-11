@@ -15,6 +15,9 @@ import { environment } from '../../../environments/environment';
 
 type Mode = 'home' | 'split' | 'merge' | 'compress' | 'stamp' | 'delete' | 'number' | 'extract' | 'rotate';
 
+/** Asset key for the signed-in user's saved signature (Profile › My signature), placed like a stamp. */
+const SIG_KEY = '__my_signature';
+
 /** A company stamp available to apply. PNGs live in /public/stamps. */
 interface StampAsset {
   key: string;
@@ -160,6 +163,15 @@ export class IHatePdfDialogComponent {
   private dragOrig: PlacedStamp | null = null;
   private dragPageEl: HTMLElement | null = null;
 
+  // ── My signature (placed like a stamp) ─────────────────────
+  readonly sigKey = SIG_KEY;
+  /** unknown → not asked yet; none → no signature saved on the profile. */
+  readonly signatureState = signal<'unknown' | 'loading' | 'ready' | 'none' | 'error'>('unknown');
+  readonly signatureUrl = signal<string | null>(null);
+  /** The company stamp to go back to after placing a signature. */
+  private lastStamp: string | null = null;
+  readonly signatureCount = computed(() => this.placedStamps().filter(p => p.assetKey === SIG_KEY).length);
+
   @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
   @ViewChild('mergeInput') mergeInput?: ElementRef<HTMLInputElement>;
 
@@ -181,12 +193,16 @@ export class IHatePdfDialogComponent {
   choose(mode: Mode): void {
     this.reset();
     this.mode.set(mode);
+    if (mode === 'stamp') this.loadMySignature();
   }
   back(): void {
     this.reset();
     this.mode.set('home');
   }
-  close(): void { this.dialogRef.close(); }
+  close(): void {
+    const u = this.signatureUrl(); if (u) URL.revokeObjectURL(u);
+    this.dialogRef.close();
+  }
 
   private reset(): void {
     this.error.set('');
@@ -836,11 +852,55 @@ export class IHatePdfDialogComponent {
   }
 
   stampUrl(key: string): string {
+    if (key === SIG_KEY) return this.signatureUrl() ?? '';
     return this.stampAssets.find(s => s.key === key)?.url ?? '';
   }
   stampName(key: string): string {
+    if (key === SIG_KEY) return 'My signature';
     return this.stampAssets.find(s => s.key === key)?.name ?? key;
   }
+
+  /** Fetch the signed-in user's saved signature once (it needs the sign-in token, so it is held as a blob URL). */
+  private loadMySignature(): void {
+    const st = this.signatureState();
+    if (st === 'ready' || st === 'loading' || st === 'none') return;
+    this.signatureState.set('loading');
+    this.http.get(`${this.apiUrl}/users/me/signature`, { responseType: 'blob' }).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => { if (img.naturalWidth > 0) this.stampAspect.set(SIG_KEY, img.naturalHeight / img.naturalWidth); };
+        img.src = url;
+        this.signatureUrl.set(url);
+        this.signatureState.set('ready');
+      },
+      error: e => this.signatureState.set(e?.status === 404 ? 'none' : 'error')
+    });
+  }
+
+  /** "Add my signature": arm the saved signature so the next click on a page drops it there. */
+  addSignature(): void {
+    const st = this.signatureState();
+    if (st === 'none') { this.error.set('You have not saved a signature yet. Add one on your profile under My signature, then try again.'); return; }
+    if (st !== 'ready') {
+      this.loadMySignature();
+      this.error.set(st === 'error' ? 'Could not load your signature. Try again in a moment.' : 'Loading your signature… try again in a second.');
+      return;
+    }
+    this.error.set('');
+    const cur = this.selectedStamp();
+    if (cur && cur !== SIG_KEY) this.lastStamp = cur;
+    this.selectedStamp.set(SIG_KEY);
+    this.stampSaved.set(false);
+  }
+
+  /** Back from placing the signature to the company stamp that was in use (or the stamp chooser). */
+  backToStamp(): void {
+    this.selectedStamp.set(this.lastStamp);
+  }
+
+  /** Default width as a fraction of the page: a signature sits a little smaller than a company stamp. */
+  private defaultWidth(key: string): number { return key === SIG_KEY ? 0.18 : 0.22; }
 
   /** Capture the natural aspect ratio of a stamp thumbnail once it loads. */
   onStampImgLoad(key: string, evt: Event): void {
@@ -861,7 +921,7 @@ export class IHatePdfDialogComponent {
     const imgEl = el.querySelector('.ihp-stamp-page__img') as HTMLElement | null;
     const rect = (imgEl ?? el).getBoundingClientRect();
     const aspect = this.stampAspect.get(key) || 0.4;
-    const wPct = 0.22; // default stamp is 22% of page width
+    const wPct = this.defaultWidth(key); // stamp 22% / signature 18% of page width
     const hPct = (wPct * rect.width * aspect) / rect.height;
     let xPct = (evt.clientX - rect.left) / rect.width - wPct / 2;
     let yPct = (evt.clientY - rect.top) / rect.height - hPct / 2;
@@ -889,7 +949,7 @@ export class IHatePdfDialogComponent {
     const rect = (imgEl ?? pageEl)?.getBoundingClientRect();
     if (!rect) return;
     const aspect = this.stampAspect.get(key) || 0.4;
-    const wPct = 0.22, margin = 0.03;
+    const wPct = this.defaultWidth(key), margin = 0.03;
     const hPct = (wPct * rect.width * aspect) / rect.height;
     const xPct = where === 'bl' ? margin : where === 'br' ? 1 - wPct - margin : 0.5 - wPct / 2;
     const yPct = Math.max(0, 1 - hPct - margin);
@@ -982,7 +1042,9 @@ export class IHatePdfDialogComponent {
       if (!img) {
         const url = this.stampUrl(placed.assetKey);
         const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
-        img = await pdf.embedPng(bytes);
+        // Stamps are PNG; a saved signature may be PNG or JPEG.
+        const isPng = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+        img = isPng ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes);
         embedded.set(placed.assetKey, img);
       }
       const { width, height } = page.getSize();
@@ -1004,7 +1066,8 @@ export class IHatePdfDialogComponent {
     this.error.set('');
     try {
       const bytes = await this.buildStampedPdf();
-      const stampedName = this.suffixedName('stamped');
+      const hasSig = this.signatureCount() > 0, hasStamp = this.placedStamps().some(p => p.assetKey !== SIG_KEY);
+      const stampedName = this.suffixedName(hasSig && hasStamp ? 'stamped-signed' : hasSig ? 'signed' : 'stamped');
       this.downloadBytes(bytes, stampedName, 'application/pdf');
 
       // Save a copy + record the activity in the IT portal / admin log.

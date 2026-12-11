@@ -297,14 +297,14 @@
         <div class="ihp-drop" (click)="triggerPicker()" (drop)="onDrop($event)" (dragover)="onDragOver($event)">
           <span class="material-icons">approval</span>
           <div class="ihp-drop__title">Drop a PDF here or click to browse</div>
-          <div class="ihp-drop__hint">Then pick a company stamp and click anywhere on the page to place it.</div>
+          <div class="ihp-drop__hint">Then pick a company stamp and click anywhere on the page to place it. You can add your saved signature too.</div>
         </div>
       } @else {
         <div class="ihp-file">
           <span class="material-icons">description</span>
           <div class="ihp-file__meta">
             <div class="ihp-file__name" [title]="fileName()">{{ fileName() }}</div>
-            <div class="ihp-file__size">{{ humanSize(fileSize()) }} · {{ stampPages().length }} pages · {{ stampCount() }} stamp{{ stampCount() === 1 ? '' : 's' }} placed</div>
+            <div class="ihp-file__size">{{ humanSize(fileSize()) }} · {{ stampPages().length }} pages · {{ stampCount() - signatureCount() }} stamp{{ stampCount() - signatureCount() === 1 ? '' : 's' }}{{ signatureCount() ? ' · ' + signatureCount() + ' signature' + (signatureCount() === 1 ? '' : 's') : '' }} placed</div>
           </div>
           <button class="ihp-btn ihp-btn--ghost" (click)="triggerPicker()">
             <span class="material-icons">swap_horiz</span> Change
@@ -325,7 +325,16 @@
                   <span class="ihp-stamp-card__name">{{ s.name }}</span>
                 </button>
               }
+              @if (signatureState() === 'ready') {
+                <button class="ihp-stamp-card ihp-stamp-card--sig" (click)="addSignature()">
+                  <div class="ihp-stamp-card__thumb"><img [src]="signatureUrl()" alt="My signature" /></div>
+                  <span class="ihp-stamp-card__name">My signature</span>
+                </button>
+              }
             </div>
+            @if (signatureState() === 'none') {
+              <div class="ihp-stamp-chooser__sub">To sign as well, save your signature on your profile under <b>My signature</b>.</div>
+            }
           </div>
         } @else {
           <!-- Step 2 — chosen stamp bar + placement preview -->
@@ -335,11 +344,24 @@
             </div>
             <div class="ihp-stamp-selected__meta">
               <div class="ihp-stamp-selected__name">{{ stampName(selectedStamp()!) }}</div>
-              <div class="ihp-stamp-selected__hint">Click on the page to drop the stamp, drag to move, use the pink handle to resize.</div>
+              @if (selectedStamp() === sigKey) {
+                <div class="ihp-stamp-selected__hint">Click where you want to sign, drag to move, use the pink handle to resize.</div>
+              } @else {
+                <div class="ihp-stamp-selected__hint">Click on the page to drop the stamp, drag to move, use the pink handle to resize.</div>
+              }
             </div>
-            <button class="ihp-btn ihp-btn--ghost" (click)="changeStamp()">
-              <span class="material-icons">swap_horiz</span> Change stamp
-            </button>
+            @if (selectedStamp() === sigKey) {
+              <button class="ihp-btn ihp-btn--ghost" (click)="backToStamp()">
+                <span class="material-icons">approval</span> Back to stamp
+              </button>
+            } @else {
+              <button class="ihp-btn ihp-btn--ghost" (click)="addSignature()" [disabled]="signatureState() === 'none'" [title]="signatureState() === 'none' ? 'Save a signature on your profile first' : 'Place your saved signature on the page'">
+                <span class="material-icons">draw</span> Add my signature
+              </button>
+              <button class="ihp-btn ihp-btn--ghost" (click)="changeStamp()">
+                <span class="material-icons">swap_horiz</span> Change stamp
+              </button>
+            }
           </div>
 
           <!-- Pages with placed stamps -->
@@ -582,8 +604,13 @@
         </div>
       }
       @if (mode() === 'stamp') {
-        <span class="ihp__footinfo">{{ stampCount() }} stamp{{ stampCount() === 1 ? '' : 's' }} placed</span>
+        <span class="ihp__footinfo">{{ stampCount() - signatureCount() }} stamp{{ stampCount() - signatureCount() === 1 ? '' : 's' }}{{ signatureCount() ? ' · ' + signatureCount() + ' signature' + (signatureCount() === 1 ? '' : 's') : '' }} placed</span>
         <div class="ihp__footbtns">
+          @if (stampPages().length && selectedStamp() !== sigKey) {
+            <button class="ihp-btn ihp-btn--ghost" (click)="addSignature()" [disabled]="busy() || signatureState() === 'none'" [title]="signatureState() === 'none' ? 'Save a signature on your profile (My signature) first' : 'Click, then click on the page where you want to sign'">
+              <span class="material-icons">draw</span> Add signature
+            </button>
+          }
           <button class="ihp-btn ihp-btn--primary" (click)="applyAndDownloadStamp()" [disabled]="busy() || stampCount() === 0">
             <span class="material-icons">approval</span> {{ stampSaving() ? 'Saving…' : 'Apply, download & archive' }}
           </button>
