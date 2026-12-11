@@ -1,3 +1,4 @@
+import { companyLogo } from '../../core/company-logos';
 import { Component, EventEmitter, Input, OnChanges, Output, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute } from '@angular/router';
@@ -114,7 +115,7 @@ import {
                   @if (p.imageId) { <img [src]="api.imageUrl(p.imageId)" alt="" loading="lazy" /> }
                   @else { <div class="ph"><mat-icon>inventory_2</mat-icon></div> }
                   <div class="pc-body">
-                    <div class="cc-muted">{{ p.company }} · {{ p.itemCode }}</div>
+                    <div class="cc-muted cc-co"><img [src]="logo(p.company)" class="cc-logo" [alt]="p.company" />{{ p.company }} · {{ p.itemCode }}</div>
                     <div class="pc-name">{{ p.description }}</div>
                     <div class="cc-row"><strong>{{ p.typicalPrice ? rands(p.typicalPrice) : 'No recent price' }}</strong>
                       <span class="cc-spacer"></span><span class="cc-muted">{{ p.qtyAvailable | number:'1.0-0' }} {{ p.uom }}</span></div>
@@ -164,6 +165,7 @@ import {
   `],
 })
 export class MyDayComponent implements OnChanges {
+  logo(c: string): string { return companyLogo(c); }
   @Input({ required: true }) me!: CcMe;
   @Input() filters: CallCentreFilters = {};
   @Output() goTab = new EventEmitter<string>();

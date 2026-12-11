@@ -114,7 +114,7 @@ type SortKey = keyof Pick<CcTeamRow, 'name' | 'sales' | 'calls' | 'talkSeconds' 
   styles: [`
     .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .chart-box { position: relative; height: 280px; }
-    .mini { width: 16px; height: 16px; margin-right: 2px; }
+    .mini { width: 22px; height: 22px; margin-right: 3px; }
     .heat td { transition: background .2s; }
     @media (max-width: 1100px) { .two { grid-template-columns: 1fr; } }
   `],

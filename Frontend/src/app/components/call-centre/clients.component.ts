@@ -1,3 +1,4 @@
+import { companyLogo } from '../../core/company-logos';
 import { Component, EventEmitter, Input, OnChanges, OnInit, Output, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -83,7 +84,7 @@ import { ClientPanelComponent } from './client-panel.component';
                     <td><strong>{{ c.name }}</strong><small>{{ c.contactPerson }} {{ c.mobile || c.phone }}
                       @for (k of c.codes; track k.id) { <span class="cc-pill" [class.warn]="k.status === 'Pending'">{{ k.erpCode }}</span> }</small></td>
                     <td><span class="cc-pill st-{{ c.status }}">{{ label[c.status] || c.status }}</span></td>
-                    <td>{{ c.town }}<small>{{ c.province }} @if (c.company) { · {{ c.company }} }</small></td>
+                    <td>{{ c.town }}<small>{{ c.province }} @if (c.company) { · <span class="cc-co"><img [src]="logo(c.company)" class="cc-logo" [alt]="c.company" />{{ c.company }}</span> }</small></td>
                     @if (me.isSupervisor) { <td>{{ c.ownerName }}</td> }
                     <td class="num">{{ c.salesThisMonth ? rands(c.salesThisMonth) : '' }}</td>
                     <td>@if (c.nextFollowUp) { <span [class.overdue]="isPast(c.nextFollowUp)">{{ c.nextFollowUp | date:'d MMM HH:mm' }}</span> }</td>
@@ -138,6 +139,7 @@ import { ClientPanelComponent } from './client-panel.component';
   `],
 })
 export class ClientsComponent implements OnInit, OnChanges {
+  logo(c: string): string { return companyLogo(c); }
   @Input({ required: true }) me!: CcMe;
   @Input() filters: CallCentreFilters = {};
   @Input() agents: CcAgent[] = [];

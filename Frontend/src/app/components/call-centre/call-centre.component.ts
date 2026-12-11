@@ -57,7 +57,7 @@ export const CALL_CENTRE_SECTIONS: readonly CcPage[] = [
         @if (me(); as m) {
           <div class="cc-filters" role="group" aria-label="Filters">
             <div class="co-seg" role="group" aria-label="Company">
-              <button type="button" class="co" [class.on]="!filters().company" (click)="set({ company: null })">All</button>
+              <button type="button" class="co all" [class.on]="!filters().company" (click)="set({ company: null })">All</button>
               @for (c of companies(); track c) {
                 <button type="button" class="co" [class.on]="filters().company === c" (click)="set({ company: c })"
                         [matTooltip]="companyName(c)" [attr.aria-pressed]="filters().company === c">
@@ -117,12 +117,13 @@ export const CALL_CENTRE_SECTIONS: readonly CcPage[] = [
     .cc-filters { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
     .co-seg { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--radius-control);
               background: var(--color-surface); box-shadow: var(--shadow-card); }
-    .co { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 0; background: none;
+    .co { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px 0 6px; border: 0; background: none;
           border-radius: calc(var(--radius-control) - 2px); cursor: pointer; font: 600 var(--text-sm) var(--font-body); color: var(--color-text-2); }
     .co:hover { background: var(--color-surface-2); color: var(--color-text); }
     .co.on { background: var(--accent-soft, var(--color-primary-soft)); color: var(--accent, var(--color-primary)); }
     .co:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
-    .co .cc-logo { width: 20px; height: 20px; }
+    .co .cc-logo { width: 34px; height: 34px; }
+    .co.all { padding: 0 14px; }
     .cc-filters .cc-select { height: 36px; padding-block: 0; }
     .cc-note { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4);
                border-radius: var(--radius-card); background: var(--color-primary-soft); color: var(--color-text-2); font-size: var(--text-sm); }

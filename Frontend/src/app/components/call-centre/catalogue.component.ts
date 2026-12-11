@@ -1,3 +1,4 @@
+import { companyLogo } from '../../core/company-logos';
 import { Component, Input, OnChanges, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -45,7 +46,7 @@ import { CallCentreService, CallCentreFilters, CcCatalogue, CcCatalogueItem, CcM
               }
             </div>
             <div class="body">
-              <div class="cc-muted">{{ i.company }} · <strong>{{ i.itemCode }}</strong></div>
+              <div class="cc-muted cc-co"><img [src]="logo(i.company)" class="cc-logo" [alt]="i.company" />{{ i.company }} · <strong>{{ i.itemCode }}</strong></div>
               <div class="name">{{ i.description }}</div>
               <div class="cc-row">
                 <span class="price">{{ i.typicalPrice ? rands(i.typicalPrice) : '—' }}</span>
@@ -101,6 +102,7 @@ import { CallCentreService, CallCentreFilters, CcCatalogue, CcCatalogueItem, CcM
   `],
 })
 export class CatalogueComponent implements OnInit, OnChanges {
+  logo(c: string): string { return companyLogo(c); }
   @Input({ required: true }) me!: CcMe;
   @Input() filters: CallCentreFilters = {};
 
