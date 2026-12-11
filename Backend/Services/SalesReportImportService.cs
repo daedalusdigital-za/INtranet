@@ -1158,6 +1158,7 @@ public class SalesReportImportService
                     Quantity = staging.Quantity ?? 0,
                     Category = staging.Category,
                     Location = staging.Location,
+                    SalesRepCode = staging.Salesperson?.ToString(),
                     ImportedAt = DateTime.UtcNow,
                     ImportBatchId = importId.ToString()
                 };

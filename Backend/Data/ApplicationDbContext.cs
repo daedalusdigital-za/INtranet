@@ -315,6 +315,22 @@ namespace ProjectTracker.API.Data
         public DbSet<Models.Pbx.PbxCoachingSession> PbxCoachingSessions { get; set; }
         public DbSet<Models.Pbx.PbxRecordingPlay> PbxRecordingPlays { get; set; }
         public DbSet<Models.Pbx.CallTranscript> CallTranscripts { get; set; }
+        // Call Centre module
+        public DbSet<Models.CallCentre.CallCentreAgent> CallCentreAgents { get; set; }
+        public DbSet<Models.CallCentre.CallCentreClient> CallCentreClients { get; set; }
+        public DbSet<Models.CallCentre.CallCentreClientCode> CallCentreClientCodes { get; set; }
+        public DbSet<Models.CallCentre.CallCentreClientOwnership> CallCentreClientOwnerships { get; set; }
+        public DbSet<Models.CallCentre.CallCentreFollowUp> CallCentreFollowUps { get; set; }
+        public DbSet<Models.CallCentre.CallCentreActivity> CallCentreActivities { get; set; }
+        public DbSet<Models.CallCentre.CatalogueItemImage> CatalogueItemImages { get; set; }
+        public DbSet<Models.CallCentre.CatalogueItemNote> CatalogueItemNotes { get; set; }
+        public DbSet<Models.CallCentre.TrainingItem> TrainingItems { get; set; }
+        public DbSet<Models.CallCentre.TrainingCompletion> TrainingCompletions { get; set; }
+        public DbSet<Models.CallCentre.KbArticle> KbArticles { get; set; }
+        public DbSet<Models.CallCentre.EmailSentDaily> EmailSentDailies { get; set; }
+        public DbSet<Models.CallCentre.CallCentreSetting> CallCentreSettings { get; set; }
+        public DbSet<Models.WhatsApp.WhatsAppConversation> WhatsAppConversations { get; set; }
+        public DbSet<Models.WhatsApp.WhatsAppMessage> WhatsAppMessages { get; set; }
         public DbSet<Models.Network.NetworkSighting> NetworkSightings { get; set; }
         public DbSet<Models.Archives.EmailArchiveLink> EmailArchiveLinks { get; set; }
         public DbSet<Models.Archives.EmailArchiveLinkEvent> EmailArchiveLinkEvents { get; set; }

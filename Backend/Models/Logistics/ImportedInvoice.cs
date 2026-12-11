@@ -154,6 +154,10 @@ namespace ProjectTracker.API.Models.Logistics
         [MaxLength(10)]
         public string? SourceCompany { get; set; } // PMT, ACM, PHT, SBT
 
+        /// <summary>Salesperson number from the ERP sales export (kept for Call Centre cross-checks).</summary>
+        [MaxLength(50)]
+        public string? SalesRepCode { get; set; }
+
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public DateTime? UpdatedAt { get; set; }
 
