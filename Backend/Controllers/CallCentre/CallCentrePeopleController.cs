@@ -26,8 +26,7 @@ namespace ProjectTracker.API.Controllers.CallCentre
             var now = CallCentreAccess.NowSast; var today = now.Date;
             var start = DateTime.TryParseExact(month + "-01", "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out var m) ? m : new DateTime(now.Year, now.Month, 1);
             var end = start.AddMonths(1).AddDays(-1);
-            var settings = await _access.SettingsAsync();
-            var lateAfter = CallCentrePeopleService.ParseLateAfter(settings.LateAfter);
+            var lateAfter = CallCentrePeopleService.WorkStart;
 
             var days = await _people.AttendanceAsync(ids, start, end > today ? today : end, lateAfter);
             var todays = await _people.AttendanceAsync(ids, today, today, lateAfter);

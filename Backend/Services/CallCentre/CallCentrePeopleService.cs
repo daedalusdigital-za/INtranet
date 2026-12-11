@@ -58,6 +58,7 @@ namespace ProjectTracker.API.Services.CallCentre
             return rows.Where(r => r.UserId is int u && ids.Contains(u)).OrderBy(r => r.StartDate).ToList();
         }
 
-        public static TimeOnly ParseLateAfter(string? s) => TimeOnly.TryParse(s, out var t) ? t : new TimeOnly(8, 0);
+        /// <summary>Work starts 07:30; clocking in after that is late — the same rule as the HR attendance page (AttendanceController).</summary>
+        public static readonly TimeOnly WorkStart = new(7, 30);
     }
 }

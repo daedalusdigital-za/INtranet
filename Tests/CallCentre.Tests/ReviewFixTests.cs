@@ -51,3 +51,10 @@ public class ApprovalRuleTests
         Assert.True(ClientAccess.CanApprove(5, true, 5, 5));
     }
 }
+
+public class LateRuleTests
+{
+    [Fact]
+    public void Late_rule_matches_HR_attendance_page_0730()
+        => Assert.Equal(new TimeOnly(7, 30), CallCentrePeopleService.WorkStart);
+}

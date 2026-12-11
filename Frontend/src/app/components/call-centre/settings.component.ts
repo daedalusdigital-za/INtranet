@@ -74,7 +74,7 @@ interface AgentForm { userId: number; name: string; companies: string[]; provinc
             <div class="cc-grid">
               <label class="cc-field">Slow mover: government hasn't ordered it in (days)<input class="cc-input" type="number" min="7" max="730" [(ngModel)]="s.slowWindowDays" [disabled]="!me.isAdmin" /></label>
               <label class="cc-field">…or stock covers more than (months of sales)<input class="cc-input" type="number" min="1" max="120" [(ngModel)]="s.slowCoverMonths" [disabled]="!me.isAdmin" /></label>
-              <label class="cc-field">Late if clocked in after<input class="cc-input" type="time" [(ngModel)]="s.lateAfter" [disabled]="!me.isAdmin" /></label>
+              <div class="cc-muted">Late = clocked in after 07:30, the same rule as the HR attendance page.</div>
               @if (me.isAdmin) { <div class="cc-row"><span class="cc-spacer"></span><button mat-flat-button color="primary" (click)="saveSettings()" [disabled]="busy()">Save rules</button></div> }
               @else { <div class="cc-muted">Only the admin can change these.</div> }
             </div>
@@ -126,7 +126,7 @@ export class SettingsComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
-    this.api.settings().subscribe({ next: s => this.settings.set({ ...s, lateAfter: (s.lateAfter ?? '08:00').slice(0, 5) }), error: () => {} });
+    this.api.settings().subscribe({ next: s => this.settings.set(s), error: () => {} });
     this.api.waStatus().subscribe({ next: w => this.wa.set(w), error: () => {} });
   }
   private fail = (e: any) => { this.busy.set(false); this.snack.open(errText(e), 'OK', { duration: 5000 }); };

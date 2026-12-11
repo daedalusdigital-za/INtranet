@@ -25,7 +25,7 @@ namespace ProjectTracker.API.Services.CallCentre
             isAdmin || (requestedBy != viewerId && ownerUserId != viewerId);
     }
 
-    public record CallCentreSettingsDto(int SlowWindowDays, int SlowCoverMonths, string? LateAfter);
+    public record CallCentreSettingsDto(int SlowWindowDays, int SlowCoverMonths);
 
     /// <summary>Resolves the viewer and the agents they may see; small shared lookups for the Call Centre controllers.</summary>
     public class CallCentreAccess
@@ -86,8 +86,7 @@ namespace ProjectTracker.API.Services.CallCentre
         {
             var all = await _db.CallCentreSettings.AsNoTracking().ToDictionaryAsync(s => s.Key, s => s.Value);
             int Get(string k, int d) => all.TryGetValue(k, out var v) && int.TryParse(v, out var n) && n > 0 ? n : d;
-            return new CallCentreSettingsDto(Get("slowWindowDays", 90), Get("slowCoverMonths", 6),
-                CallCentrePeopleService.ParseLateAfter(all.GetValueOrDefault("lateAfter")).ToString("HH:mm"));
+            return new CallCentreSettingsDto(Get("slowWindowDays", 90), Get("slowCoverMonths", 6));
         }
 
         public async Task<string?> GetSettingAsync(string key) =>

@@ -132,7 +132,6 @@ namespace ProjectTracker.API.Controllers.CallCentre
                 ? m : new DateTime(now.Year, now.Month, 1);
             var monthEnd = monthStart.AddMonths(1);
             var co = string.IsNullOrWhiteSpace(company) ? null : CallCentreRules.CanonicalCompany(company);
-            var settings = await _access.SettingsAsync();
 
             var ids = await _access.VisibleAgentIdsAsync(v, null);
             var agents = await _db.CallCentreAgents.AsNoTracking().Where(a => ids.Contains(a.UserId)).ToListAsync();
@@ -158,7 +157,7 @@ namespace ProjectTracker.API.Controllers.CallCentre
                 .Where(o => agentIds.Contains(o)).GroupBy(o => o).Select(g => new { g.Key, n = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.n);
 
             var today = now.Date;
-            var att = await _people.AttendanceAsync(agentIds, today, today, CallCentrePeopleService.ParseLateAfter(settings.LateAfter));
+            var att = await _people.AttendanceAsync(agentIds, today, today, CallCentrePeopleService.WorkStart);
             var emp = await _people.EmpIdsAsync(agentIds);
             var leave = await _people.LeaveAsync(agentIds, today, today);
 

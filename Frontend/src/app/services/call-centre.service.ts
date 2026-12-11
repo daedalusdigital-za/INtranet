@@ -23,7 +23,7 @@ export interface CcAgent {
   target: number; isSupervisor: boolean; isActive: boolean; erpRepCode?: string | null; extensions: string[];
 }
 export interface CcCandidate { userId: number; name: string; email?: string; department?: string | null; }
-export interface CcSettings { slowWindowDays: number; slowCoverMonths: number; lateAfter?: string | null; }
+export interface CcSettings { slowWindowDays: number; slowCoverMonths: number; }
 
 export interface CcFollowUp {
   id: number; clientId?: number | null; clientName?: string | null; phone?: string | null; agentUserId?: number; agentName?: string;
