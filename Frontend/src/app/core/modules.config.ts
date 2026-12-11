@@ -644,7 +644,9 @@ export function getModuleRoutes(): Routes {
       title: 'Call Centre',
       loadComponent: () => import('../components/call-centre/call-centre.component').then(m => m.CallCentreComponent),
       canActivate: [authGuard, moduleGuard],
-      data: { module: 'call_centre' }
+      data: { module: 'call_centre' },
+      // /call-centre/<tab>; the page picks each person's default tab, so the bare address has no redirect.
+      children: [{ path: '', pathMatch: 'full', children: [] }, { path: ':section', title: 'Call Centre', children: [] }]
     },
     { path: 'management', redirectTo: 'call-centre', pathMatch: 'full' },
 

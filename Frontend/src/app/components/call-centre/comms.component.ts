@@ -195,8 +195,7 @@ export class CommsComponent implements OnInit, OnChanges, OnDestroy {
     });
   }
   newLead(n: string): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: { newPhone: n, client: null }, queryParamsHandling: 'merge', replaceUrl: true })
-      .then(() => this.goTab.emit('clients'));
+    this.router.navigate(['/call-centre', 'clients'], { queryParams: { newPhone: n, client: null }, queryParamsHandling: 'merge' });
   }
   call(n: string): void { this.dialer.dial(n).subscribe({ next: m => this.snack.open(m, '', { duration: 4000 }), error: e => this.snack.open(errText(e), 'OK', { duration: 5000 }) }); }
 }

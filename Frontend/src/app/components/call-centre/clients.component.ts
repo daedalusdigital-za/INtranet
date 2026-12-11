@@ -131,7 +131,7 @@ import { ClientPanelComponent } from './client-panel.component';
     .board { display: grid; grid-template-columns: repeat(6, minmax(170px, 1fr)); gap: 10px; overflow-x: auto; }
     .col { background: var(--color-surface-2); border-radius: var(--radius-md); padding: 8px; display: grid; gap: 6px; align-content: start; min-height: 200px; }
     .col-h { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 6px; }
-    .card { display: grid; gap: 3px; text-align: left; background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-sm);
+    .card { display: grid; gap: 3px; text-align: left; background: var(--color-surface); border: 0; box-shadow: var(--shadow-card); border-radius: var(--radius-md);
             padding: 8px 10px; cursor: pointer; font: inherit; color: var(--color-text); }
     .card:hover, .card.sel { border-color: var(--color-primary); }
     @media (max-width: 1100px) { .wrap.with-panel { grid-template-columns: 1fr; } .side { position: static; max-height: none; } }
@@ -193,7 +193,7 @@ export class ClientsComponent implements OnInit, OnChanges {
   openNew(): void { this.selectedId.set(null); this.panelOpen.set(true); this.setUrl(null); }
   close(): void { this.panelOpen.set(false); this.selectedId.set(null); this.prefillPhone = null; this.setUrl(null); }
   private setUrl(id: number | null): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: { client: id, newPhone: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.router.navigate([], { relativeTo: this.route.firstChild ?? this.route, queryParams: { client: id, newPhone: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   onChanged(id: number): void {
@@ -203,8 +203,7 @@ export class ClientsComponent implements OnInit, OnChanges {
   }
 
   openWhatsApp(number: string): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: { sub: 'whatsapp', waq: number.replace(/\D/g, '').replace(/^0/, '27') }, queryParamsHandling: 'merge', replaceUrl: true })
-      .then(() => this.goTab.emit('comms'));
+    this.router.navigate(['/call-centre', 'comms'], { queryParams: { sub: 'whatsapp', waq: number.replace(/\D/g, '').replace(/^0/, '27'), client: null }, queryParamsHandling: 'merge' });
   }
 
   decide(p: CcPendingCode, approve: boolean): void {

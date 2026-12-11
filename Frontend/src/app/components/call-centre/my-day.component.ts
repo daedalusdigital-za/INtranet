@@ -154,7 +154,7 @@ import {
     .of { font-size: var(--text-lg); font-weight: 600; color: var(--color-text-3); }
     .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .push { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
-    .push-card { border: 1px solid var(--color-line); border-radius: var(--radius-md); overflow: hidden; display: grid; grid-template-rows: 120px auto; }
+    .push-card { background: var(--color-surface); box-shadow: var(--shadow-card); border-radius: var(--radius-card); overflow: hidden; display: grid; grid-template-rows: 120px auto; }
     .push-card img { width: 100%; height: 120px; object-fit: contain; background: #fff; }
     .ph { display: grid; place-items: center; background: var(--color-surface-2); color: var(--color-text-3); }
     .ph mat-icon { font-size: 40px; width: 40px; height: 40px; }
@@ -214,12 +214,10 @@ export class MyDayComponent implements OnChanges {
   }
 
   newLead(n: string): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: { newPhone: n, client: null }, queryParamsHandling: 'merge', replaceUrl: true })
-      .then(() => this.goTab.emit('clients'));
+    this.router.navigate(['/call-centre', 'clients'], { queryParams: { newPhone: n, client: null }, queryParamsHandling: 'merge' });
   }
 
   openClient(id: number): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: { client: id }, queryParamsHandling: 'merge', replaceUrl: true })
-      .then(() => this.goTab.emit('clients'));
+    this.router.navigate(['/call-centre', 'clients'], { queryParams: { client: id }, queryParamsHandling: 'merge' });
   }
 }

@@ -5,24 +5,29 @@
 .cc-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .cc-spacer { flex: 1; }
 
+// Cards and number tiles look like the rest of the intranet (styles/_refresh.scss, ui/kpi-strip): soft shadow, no hard border.
 .cc-card {
-  background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-lg);
-  padding: 16px; min-width: 0;
+  background: var(--color-surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card);
+  padding: var(--space-5); min-width: 0;
 }
-.cc-card h3 { margin: 0 0 12px; font-size: var(--text-md); font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.cc-card h3 { margin: 0 0 var(--space-4); font-size: var(--text-lg); font-weight: 700; display: flex; align-items: center; gap: 8px; color: var(--color-text); }
 .cc-card h3 mat-icon { font-size: 20px; width: 20px; height: 20px; color: var(--color-text-3); }
 .cc-card h3 .cc-count { margin-left: auto; font-size: var(--text-xs); color: var(--color-text-3); font-weight: 600; }
 
-.cc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.cc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .cc-tile {
-  background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-md);
-  padding: 12px 14px; display: grid; gap: 2px;
+  position: relative; padding: 14px 16px 13px; display: grid; gap: 4px; align-content: start; min-width: 0;
+  background: linear-gradient(180deg, var(--color-surface) 55%, color-mix(in srgb, var(--accent-soft) 70%, var(--color-surface)));
+  border-top: 3px solid var(--accent); border-radius: var(--radius-card); box-shadow: var(--shadow-card);
+  transition: transform var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
 }
-.cc-tile .lbl { font-size: var(--text-xs); color: var(--color-text-3); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
-.cc-tile .val { font-size: var(--text-2xl); font-weight: 800; color: var(--color-text); line-height: 1.15; }
-.cc-tile .sub { font-size: var(--text-xs); color: var(--color-text-2); }
-.cc-tile.warn { border-color: var(--color-warn); }
-.cc-tile.danger { border-color: var(--color-danger); }
+.cc-tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
+.cc-tile .lbl { font-size: calc(12px * var(--text-scale, 1)); color: var(--color-text-3); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.cc-tile .val { font-size: calc(28px * var(--text-scale, 1)); font-weight: 700; letter-spacing: -0.02em; color: var(--color-text); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cc-tile .sub { font-size: var(--text-xs); font-weight: 600; color: var(--color-text-3); }
+.cc-tile.warn { border-top-color: var(--color-warn); }
+.cc-tile.warn .val { color: var(--color-warn); }
+.cc-tile.danger { border-top-color: var(--color-danger); }
 .cc-tile.danger .val { color: var(--color-danger); }
 
 .cc-list { display: grid; gap: 0; }

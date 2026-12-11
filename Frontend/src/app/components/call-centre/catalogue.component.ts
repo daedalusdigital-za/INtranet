@@ -83,7 +83,7 @@ import { CallCentreService, CallCentreFilters, CcCatalogue, CcCatalogueItem, CcM
   `,
   styles: [`
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
-    .item { background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-md); overflow: hidden; display: grid; grid-template-rows: 160px auto; }
+    .item { background: var(--color-surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden; display: grid; grid-template-rows: 160px auto; }
     .item.slow { border-color: color-mix(in srgb, var(--color-warn) 55%, var(--color-line)); }
     .pic { position: relative; display: grid; place-items: center; background: #fff; color: var(--color-text-3); }
     .pic img { width: 100%; height: 160px; object-fit: contain; }
