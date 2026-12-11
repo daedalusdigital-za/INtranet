@@ -13543,6 +13543,68 @@ export class CreateTripsheetDialog implements AfterViewInit, OnDestroy {
       return;
     }
 
+    // Quantity check against Sales before anything is written: a line carrying less than the invoice
+    // is a possible part delivery the person must confirm (it is logged); more than the invoice is a stop.
+    this.creating = true;
+    this.preflightQuantities().then(acks => {
+      if (acks === null) { this.creating = false; return; }
+      this.partDeliveryAcks = acks;
+      this.createTripsheetCore(sendToSign);
+    }).catch(() => { this.partDeliveryAcks = []; this.createTripsheetCore(sendToSign); });
+  }
+
+  /** Lines the user accepted as part deliveries in the save warning; sent with the payload and logged by the server. */
+  partDeliveryAcks: any[] = [];
+
+  /** Resolves to the acknowledgements to send (possibly empty), or null when the user cancelled. */
+  private async preflightQuantities(): Promise<any[] | null> {
+    const stops = this.groupedStops.length > 0 ? this.groupedStops : this.selectedStops;
+    const lines: any[] = [];
+    stops.forEach((stop: any) => {
+      const invoices = stop.invoices && stop.invoices.length ? stop.invoices : [stop];
+      invoices.forEach((inv: any) => {
+        const invoiceNumber = inv.transactionNumber || inv.invoiceNumber || stop.transactionNumber || null;
+        if (!invoiceNumber || /^MAN-/i.test(invoiceNumber)) return;
+        lines.push({
+          invoiceNumber,
+          productCode: inv.productCode || null,
+          description: inv.productDescription || stop.productDescription || null,
+          quantity: Number(inv.isPartDelivery && inv.partialQuantity ? inv.partialQuantity : (inv.quantity ?? stop.quantity ?? 0)) || 0
+        });
+      });
+    });
+    if (lines.length === 0) return [];
+
+    let res: any;
+    try {
+      res = await firstValueFrom(this.http.post<any>(`${environment.apiUrl}/logistics/tripsheet/preflight`, { lines }));
+    } catch { return []; }
+
+    const over: any[] = res?.overages || [];
+    const short: any[] = res?.shortfalls || [];
+    if (over.length) {
+      await this.confirmDialog.ask({
+        title: `${over.length} line${over.length === 1 ? '' : 's'} carr${over.length === 1 ? 'ies' : 'y'} more than the invoice`,
+        message: 'The trip sheet cannot carry more than Sales invoiced. Fix these quantities before saving.',
+        details: over.map(o => `${o.invoiceNumber} ${o.salesDescription || o.description || ''}: trip sheet ${o.sheetQty}, invoice ${o.salesQty}`),
+        confirmText: 'Go back', cancelText: 'Close', danger: true
+      });
+      return null;
+    }
+    if (!short.length) return [];
+
+    const ok = await this.confirmDialog.ask({
+      title: `Part delivery? ${short.length} line${short.length === 1 ? '' : 's'} below the invoice quantity`,
+      message: 'These lines carry less than Sales invoiced. If this is a part delivery, continue — it is recorded against the invoice and in the logs with your name. Otherwise cancel and fix the quantities.',
+      details: short.map(s => `${s.invoiceNumber} — ${s.salesDescription || s.description || ''} (${s.customerName || ''}): trip sheet ${s.sheetQty} of ${s.salesQty} invoiced`),
+      confirmText: 'Yes, part delivery — save and log it',
+      cancelText: 'Cancel, I will fix it'
+    });
+    if (!ok) return null;
+    return short.map(s => ({ invoiceNumber: s.invoiceNumber, productCode: s.productCode || null, sheetQty: s.sheetQty, salesQty: s.salesQty, note: 'Confirmed as part delivery when saving' }));
+  }
+
+  private createTripsheetCore(sendToSign: boolean = false): void {
     this.creating = true;
     
     // Save all delivery addresses for future use
@@ -13581,7 +13643,9 @@ export class CreateTripsheetDialog implements AfterViewInit, OnDestroy {
         warehouseId: this.selectedWarehouse?.id || null,
         routeArea: this.data.routeArea || (this.selectedProvince !== 'all' ? this.selectedProvince : null),
         scheduledDate: this.toLocalScheduledIso(this.scheduledDate),
-        notes: this.specialInstructions || null,
+        notes: [this.specialInstructions || '', this.partDeliveryAcks.length
+          ? 'Part delivery confirmed on save: ' + this.partDeliveryAcks.map(a => `${a.invoiceNumber} ${a.sheetQty} of ${a.salesQty}`).join('; ')
+          : ''].filter(Boolean).join('\n') || null,
         estimatedDistance: this.totalDistance || null,
         driverName: this.selectedDriver ? `${this.selectedDriver.firstName || ''} ${this.selectedDriver.lastName || ''}`.trim() : null,
         vehicleRegistration: this.selectedVehicle?.registrationNumber || null,
@@ -13658,7 +13722,8 @@ export class CreateTripsheetDialog implements AfterViewInit, OnDestroy {
         .map(s => s.id)
         .filter(id => id != null && id !== undefined)
         .map(id => typeof id === 'string' ? parseInt(id, 10) : id)
-        .filter(id => !isNaN(id))
+        .filter(id => !isNaN(id)),
+      partDeliveries: this.partDeliveryAcks.length ? this.partDeliveryAcks : null
     };
     
     // When completing a tripsheet (creating or updating from draft), set proper status

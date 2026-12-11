@@ -63,6 +63,20 @@ namespace ProjectTracker.API.Controllers.Logistics
         // Verification against Sales (rules + Claude)
         // ------------------------------------------------------------------
 
+        /// <summary>
+        /// Before saving: compare the lines about to go on a trip sheet with the Sales invoice quantities.
+        /// Shortfalls are possible part deliveries the user must confirm; overages are errors.
+        /// </summary>
+        [HttpPost("preflight")]
+        public async Task<IActionResult> Preflight([FromBody] PreflightRequest req)
+        {
+            if (_verifier == null) return Ok(new ProjectTracker.API.Services.Logistics.PreflightResult());
+            var res = await _verifier.PreflightAsync(_context, req?.Lines ?? new(), HttpContext.RequestAborted);
+            return Ok(res);
+        }
+
+        public class PreflightRequest { public List<ProjectTracker.API.Services.Logistics.PreflightLine> Lines { get; set; } = new(); }
+
         /// <summary>Latest verification result for a trip sheet (null body if never checked).</summary>
         [HttpGet("{loadId}/verification")]
         public async Task<IActionResult> GetVerification(int loadId)

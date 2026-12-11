@@ -25,7 +25,8 @@ namespace ProjectTracker.API.Services.AI
         public static readonly IAiWorker[] All =
         {
             new PodReaderWorker(), new AddressFillerWorker(), new TripPlannerWorker(), new DeliveredCleanupWorker(), new CollectionsWorker(),
-            new PackCheckerWorker(), new ReorderWatchWorker(), new MorningBriefWorker(), new ShadowRoutinesWorker(), new Network.NetworkScanWorker(), new AddressConsensusWorker(), new CallSummaryWorker()
+            new PackCheckerWorker(), new ReorderWatchWorker(), new MorningBriefWorker(), new ShadowRoutinesWorker(), new Network.NetworkScanWorker(), new AddressConsensusWorker(), new CallSummaryWorker(),
+            new TripsheetIntegrityWorker()
         };
 
         public static IEnumerable<AiTaskInfo> TaskInfos() => All.Where(w => w.Info.DefaultModel != null).Select(w => new AiTaskInfo(

@@ -401,6 +401,7 @@ namespace ProjectTracker.API.Controllers.Logistics
                 await transaction.CommitAsync();
 
                 await SplitAndLinkLinesAsync(load.Id);
+                await RecordPartDeliveriesAsync(load.Id, dto.PartDeliveries, createdByUserId);
                 _verifier?.Queue(load.Id, "create", createdByUserId);
 
                 _logger.LogInformation("Created new load {LoadNumber} with {StopCount} stops", loadNumber, dto.Stops.Count);
@@ -638,8 +639,21 @@ namespace ProjectTracker.API.Controllers.Logistics
 
             await _context.SaveChangesAsync();
             await SplitAndLinkLinesAsync(load.Id);
-            _verifier?.Queue(load.Id, "edit", int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var editorId) ? editorId : null);
+            var editorId = int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var eid) ? eid : (int?)null;
+            await RecordPartDeliveriesAsync(load.Id, dto.PartDeliveries, editorId);
+            _verifier?.Queue(load.Id, "edit", editorId);
             return NoContent();
+        }
+
+        private async Task RecordPartDeliveriesAsync(int loadId, List<ProjectTracker.API.Services.Logistics.PartDeliveryAck>? acks, int? userId)
+        {
+            if (_verifier == null || acks == null || acks.Count == 0) return;
+            try
+            {
+                var name = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? User.FindFirst("name")?.Value;
+                await _verifier.RecordPartDeliveriesAsync(_context, loadId, acks, userId, name);
+            }
+            catch (Exception ex) { _logger.LogWarning(ex, "Could not record part-delivery acknowledgements for load {LoadId}", loadId); }
         }
 
         /// <summary>

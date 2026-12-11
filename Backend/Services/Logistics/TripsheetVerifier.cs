@@ -15,6 +15,49 @@ namespace ProjectTracker.API.Services.Logistics
         Task<TripsheetVerification?> VerifyAsync(int loadId, string trigger = "save", int? requestedByUserId = null, CancellationToken ct = default);
         /// <summary>Run the check in the background after the current request has finished.</summary>
         void Queue(int loadId, string trigger = "save", int? requestedByUserId = null);
+        /// <summary>Before a trip sheet is saved: which lines carry less (or more) than the Sales invoice says.</summary>
+        Task<PreflightResult> PreflightAsync(ApplicationDbContext db, IEnumerable<PreflightLine> lines, CancellationToken ct = default);
+        /// <summary>The person saving accepted the shortfalls as part deliveries: record them (history + audit + load note).</summary>
+        Task RecordPartDeliveriesAsync(ApplicationDbContext db, int loadId, IEnumerable<PartDeliveryAck> acks, int? userId, string? userName, CancellationToken ct = default);
+    }
+
+    public sealed class PreflightLine
+    {
+        public string? InvoiceNumber { get; set; }
+        public string? ProductCode { get; set; }
+        public string? Description { get; set; }
+        public decimal Quantity { get; set; }
+    }
+
+    public sealed class PreflightIssue
+    {
+        public string InvoiceNumber { get; set; } = "";
+        public string? ProductCode { get; set; }
+        public string? Description { get; set; }
+        public string? SalesDescription { get; set; }
+        public string? CustomerName { get; set; }
+        public decimal SheetQty { get; set; }
+        public decimal SalesQty { get; set; }
+        public int? ImportedInvoiceId { get; set; }
+    }
+
+    public sealed class PreflightResult
+    {
+        /// <summary>Sheet quantity below the invoice — possible part delivery; the user must confirm or cancel.</summary>
+        public List<PreflightIssue> Shortfalls { get; set; } = new();
+        /// <summary>Sheet quantity above the invoice — never right.</summary>
+        public List<PreflightIssue> Overages { get; set; } = new();
+        public int LinesChecked { get; set; }
+        public int LinesWithoutSales { get; set; }
+    }
+
+    public sealed class PartDeliveryAck
+    {
+        public string InvoiceNumber { get; set; } = "";
+        public string? ProductCode { get; set; }
+        public decimal SheetQty { get; set; }
+        public decimal SalesQty { get; set; }
+        public string? Note { get; set; }
     }
 
     /// <summary>
@@ -85,6 +128,12 @@ namespace ProjectTracker.API.Services.Logistics
                 var salesByInv = sales.GroupBy(i => Clean(i.TransactionNumber), StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
 
+                // Shortfalls the person saving the sheet already accepted as part deliveries.
+                var acked = await db.PartDeliveryHistories.AsNoTracking()
+                    .Where(p => p.LoadId == loadId && p.Reference == PartDeliveryRef)
+                    .Select(p => new { p.ImportedInvoiceId, p.QuantityDelivered, p.Notes })
+                    .ToListAsync(ct);
+
                 var findings = new List<Finding>();
                 var toAdjudicate = new List<(Finding F, string SheetDesc, string SalesDesc, decimal SheetQty, decimal SalesQty)>();
                 int linesWithoutSales = 0, checkedLines = 0;
@@ -117,10 +166,11 @@ namespace ProjectTracker.API.Services.Logistics
                                 : $"Trip sheet says {sheetCustomer}; Sales invoice is made out to {salesCustomer}." });
                     }
 
-                    // Value: sheet carries VAT-inclusive totals, Sales is ex-VAT. Accept either.
+                    // Value: sheet carries VAT-inclusive totals, Sales is ex-VAT. Accept either. A sheet total below the
+                    // invoice is left to the quantity check (part delivery); above it is wrong.
                     var sheetValue = grp.Sum(x => x.Line.TotalPrice ?? (x.Line.Quantity * (x.Line.UnitPrice ?? 0)));
                     var salesNet = salesLines.Sum(s => s.NetSales);
-                    if (sheetValue > 0 && salesNet > 0 && !Near(sheetValue, salesNet) && !Near(sheetValue, salesNet * 1.15m))
+                    if (sheetValue > 0 && salesNet > 0 && !Near(sheetValue, salesNet) && !Near(sheetValue, salesNet * 1.15m) && sheetValue > salesNet * 1.15m)
                     {
                         findings.Add(new Finding { InvoiceNumber = inv, Field = "value", Severity = "mismatch",
                             SheetValue = sheetValue.ToString("0.00"), SalesValue = $"{salesNet:0.00} ex VAT ({salesNet * 1.15m:0.00} incl)",
@@ -153,9 +203,23 @@ namespace ProjectTracker.API.Services.Logistics
                         // Quantity
                         if (s.Quantity > 0 && line.Quantity != s.Quantity)
                         {
-                            findings.Add(new Finding { InvoiceNumber = inv, ProductCode = code, Field = "quantity", Severity = "mismatch",
-                                SheetValue = line.Quantity.ToString("0.##"), SalesValue = s.Quantity.ToString("0.##"),
-                                Message = $"Quantity on the trip sheet is {line.Quantity:0.##}; Sales invoiced {s.Quantity:0.##} of {s.ProductDescription}." });
+                            if (line.Quantity < s.Quantity)
+                            {
+                                var ack = acked.FirstOrDefault(a => a.ImportedInvoiceId == s.Id);
+                                findings.Add(new Finding { InvoiceNumber = inv, ProductCode = code, Field = "quantity",
+                                    Severity = ack != null ? "info" : "warning", Verdict = ack != null ? "part_delivery" : "possible_part_delivery",
+                                    SheetValue = line.Quantity.ToString("0.##"), SalesValue = s.Quantity.ToString("0.##"),
+                                    Reason = ack?.Notes,
+                                    Message = ack != null
+                                        ? $"Part delivery: {line.Quantity:0.##} of {s.Quantity:0.##} {s.ProductDescription} ({ack.Notes})."
+                                        : $"Trip sheet carries {line.Quantity:0.##} of the {s.Quantity:0.##} invoiced for {s.ProductDescription} — part delivery? Nobody confirmed it when the sheet was saved." });
+                            }
+                            else
+                            {
+                                findings.Add(new Finding { InvoiceNumber = inv, ProductCode = code, Field = "quantity", Severity = "mismatch",
+                                    SheetValue = line.Quantity.ToString("0.##"), SalesValue = s.Quantity.ToString("0.##"),
+                                    Message = $"Quantity on the trip sheet is {line.Quantity:0.##}; Sales invoiced only {s.Quantity:0.##} of {s.ProductDescription}." });
+                            }
                         }
 
                         // Description
@@ -308,6 +372,98 @@ namespace ProjectTracker.API.Services.Logistics
                 }, "load", load.Id.ToString());
             }
             catch (Exception ex) { _log.LogWarning(ex, "Trip sheet verification notify failed for {LoadNumber}", load.LoadNumber); }
+        }
+
+        // ---- preflight (before save) and part-delivery acknowledgements ----
+        public const string PartDeliveryRef = "tripsheet-ack";
+
+        public async Task<PreflightResult> PreflightAsync(ApplicationDbContext db, IEnumerable<PreflightLine> lines, CancellationToken ct = default)
+        {
+            var result = new PreflightResult();
+            var list = lines.Where(l => !string.IsNullOrWhiteSpace(l.InvoiceNumber)).ToList();
+            var invoiceNos = list.Select(l => Clean(l.InvoiceNumber)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (invoiceNos.Count == 0) return result;
+            var sales = await db.ImportedInvoices.AsNoTracking()
+                .Where(i => i.ProductCode != "IMP" && (i.SourceSystem == null || !i.SourceSystem.StartsWith("TripSheet")) && i.Status != "Cancelled")
+                .Where(i => invoiceNos.Contains(i.TransactionNumber)).ToListAsync(ct);
+            var byInv = sales.GroupBy(i => Clean(i.TransactionNumber), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+
+            foreach (var grp in list.GroupBy(l => Clean(l.InvoiceNumber), StringComparer.OrdinalIgnoreCase))
+            {
+                if (!byInv.TryGetValue(grp.Key, out var salesLines)) { result.LinesWithoutSales += grp.Count(); continue; }
+                var used = new HashSet<int>();
+                var sheetLines = grp.ToList();
+                // One sheet line for a multi-line invoice: compare the invoice total quantity.
+                if (sheetLines.Count == 1 && salesLines.Count > 1 && string.IsNullOrWhiteSpace(sheetLines[0].ProductCode))
+                {
+                    result.LinesChecked++;
+                    var total = salesLines.Sum(s => s.Quantity);
+                    var l = sheetLines[0];
+                    if (total > 0 && l.Quantity != total)
+                    {
+                        var issue = new PreflightIssue { InvoiceNumber = grp.Key, Description = l.Description, SalesDescription = string.Join(" + ", salesLines.Select(s => s.ProductDescription)),
+                            CustomerName = salesLines[0].CustomerName, SheetQty = l.Quantity, SalesQty = total, ImportedInvoiceId = salesLines[0].Id };
+                        (l.Quantity < total ? result.Shortfalls : result.Overages).Add(issue);
+                    }
+                    continue;
+                }
+                foreach (var l in sheetLines)
+                {
+                    result.LinesChecked++;
+                    var code = Clean(l.ProductCode);
+                    ImportedInvoice? s = null;
+                    if (code.Length > 0) s = salesLines.FirstOrDefault(x => !used.Contains(x.Id) && Clean(x.ProductCode).Equals(code, StringComparison.OrdinalIgnoreCase));
+                    s ??= StopLineLinker.BestByDescription(l.Description, salesLines.Where(x => !used.Contains(x.Id)), x => x.ProductDescription);
+                    if (s == null && salesLines.Count(x => !used.Contains(x.Id)) == 1) s = salesLines.First(x => !used.Contains(x.Id));
+                    if (s == null) continue;
+                    used.Add(s.Id);
+                    if (s.Quantity <= 0 || l.Quantity == s.Quantity) continue;
+                    var issue = new PreflightIssue { InvoiceNumber = grp.Key, ProductCode = s.ProductCode, Description = l.Description, SalesDescription = s.ProductDescription,
+                        CustomerName = s.CustomerName, SheetQty = l.Quantity, SalesQty = s.Quantity, ImportedInvoiceId = s.Id };
+                    (l.Quantity < s.Quantity ? result.Shortfalls : result.Overages).Add(issue);
+                }
+            }
+            return result;
+        }
+
+        public async Task RecordPartDeliveriesAsync(ApplicationDbContext db, int loadId, IEnumerable<PartDeliveryAck> acks, int? userId, string? userName, CancellationToken ct = default)
+        {
+            var list = acks.Where(a => !string.IsNullOrWhiteSpace(a.InvoiceNumber)).ToList();
+            if (list.Count == 0) return;
+            var load = await db.Loads.FirstOrDefaultAsync(l => l.Id == loadId, ct);
+            if (load == null) return;
+            var who = string.IsNullOrWhiteSpace(userName) ? (userId.HasValue ? $"user {userId}" : "unknown user") : userName;
+            var stamp = DateTime.UtcNow.AddHours(2).ToString("yyyy-MM-dd HH:mm");
+            var noteLines = new List<string>();
+            foreach (var a in list)
+            {
+                var inv = Clean(a.InvoiceNumber);
+                var salesQ = db.ImportedInvoices.Where(i => i.TransactionNumber == inv && i.ProductCode != "IMP");
+                var s = (!string.IsNullOrWhiteSpace(a.ProductCode) ? await salesQ.FirstOrDefaultAsync(i => i.ProductCode == a.ProductCode, ct) : null)
+                        ?? await salesQ.OrderBy(i => i.Id).FirstOrDefaultAsync(ct);
+                var text = $"{inv}{(string.IsNullOrWhiteSpace(a.ProductCode) ? "" : " " + a.ProductCode)}: {a.SheetQty:0.##} of {a.SalesQty:0.##} loaded" +
+                           (string.IsNullOrWhiteSpace(a.Note) ? "" : $" — {a.Note.Trim()}");
+                noteLines.Add(text);
+                if (s != null)
+                {
+                    db.PartDeliveryHistories.Add(new PartDeliveryHistory
+                    {
+                        ImportedInvoiceId = s.Id, LoadId = loadId, DriverId = load.DriverId, VehicleId = load.VehicleId,
+                        QuantityDelivered = a.SheetQty, Reference = PartDeliveryRef,
+                        Notes = $"Accepted as part delivery by {who} when saving {load.LoadNumber}" + (string.IsNullOrWhiteSpace(a.Note) ? "" : $": {a.Note.Trim()}"),
+                        DeliveredAt = DateTime.UtcNow, RecordedByUserId = userId
+                    });
+                }
+            }
+            var block = $"[Part delivery accepted {stamp} by {who}] " + string.Join("; ", noteLines);
+            load.Notes = string.IsNullOrWhiteSpace(load.Notes) ? block : load.Notes + "\n" + block;
+            db.AuditLogs.Add(new Models.AuditLog
+            {
+                UserId = userId, UserName = who, Action = "PartDeliveryAccepted", Category = "logistics", EntityType = "Load", EntityId = loadId,
+                Description = $"Trip sheet {load.LoadNumber}: {list.Count} line(s) saved with less than the invoice quantity, accepted as part delivery",
+                Details = JsonSerializer.Serialize(list, JsonOpts), Severity = "warning", CreatedAt = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync(ct);
         }
 
         // ---- helpers ----

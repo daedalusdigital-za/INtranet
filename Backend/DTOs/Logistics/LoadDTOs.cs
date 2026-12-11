@@ -90,6 +90,9 @@ namespace ProjectTracker.API.DTOs.Logistics
         
         // Invoice IDs to link to this load (for tripsheets created from imported invoices)
         public List<int>? InvoiceIds { get; set; }
+
+        // Lines the user confirmed as part deliveries (sheet quantity below the invoice) in the save warning
+        public List<ProjectTracker.API.Services.Logistics.PartDeliveryAck>? PartDeliveries { get; set; }
     }
 
     public class UpdateLoadDto
@@ -121,6 +124,8 @@ namespace ProjectTracker.API.DTOs.Logistics
         
         // Invoice IDs to link to this load (for tripsheets updated from drafts)
         public List<int>? InvoiceIds { get; set; }
+
+        public List<ProjectTracker.API.Services.Logistics.PartDeliveryAck>? PartDeliveries { get; set; }
     }
 
     public class LoadStopDto
