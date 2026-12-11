@@ -88,7 +88,7 @@ namespace ProjectTracker.API.Controllers.CallCentre
             });
         }
 
-        /// <summary>Play a call recording: supervisors, or the agent whose extension is on the call.</summary>
+        /// <summary>Play a call recording: the agent who spoke on it, a supervisor of that agent, or an admin.</summary>
         [HttpGet("calls/{id:long}/recording")]
         public async Task<ActionResult> Recording(long id, CancellationToken ct)
         {
@@ -99,11 +99,15 @@ namespace ProjectTracker.API.Controllers.CallCentre
             var legs = await _db.CallRecords.AsNoTracking()
                 .Where(x => x.Id == id || (x.StartTime >= lo && x.StartTime <= hi && ((c.UniqueId != null && x.UniqueId == c.UniqueId) || (c.Session != null && x.Session == c.Session))))
                 .ToListAsync(ct);
-            if (!v.IsSupervisor)
+            var parts = RecordingAccess.Participants(legs.Select(l => new CallLeg(l.CallType, l.CallerNumber, l.CalleeNumber, l.CallStatus, l.AnsweredBy)));
+            var mine = (await _access.ExtensionsByUserAsync(new[] { v.UserId })).GetValueOrDefault(v.UserId, new List<string>());
+            var team = new List<string>();
+            if (v.IsSupervisor && !v.IsAdmin)
             {
-                var mine = (await _access.ExtensionsByUserAsync(new[] { v.UserId })).GetValueOrDefault(v.UserId, new List<string>());
-                if (!legs.Any(l => mine.Contains(l.CallerNumber) || mine.Contains(l.CalleeNumber) || (l.AnsweredBy != null && mine.Contains(l.AnsweredBy)))) return NotFound();
+                var ids = await _access.VisibleAgentIdsAsync(v, null);
+                team = (await _access.ExtensionsByUserAsync(ids)).Values.SelectMany(x => x).ToList();
             }
+            if (!RecordingAccess.CanPlay(v.IsAdmin, v.IsSupervisor, mine, team, parts)) return NotFound();
             var rec = legs.Where(l => l.RecordingFile != null).OrderByDescending(l => l.Id == id).ThenByDescending(l => l.TalkTime).FirstOrDefault();
             if (rec?.RecordingNasPath is not { Length: > 1 } nasPath)
                 return NotFound(new { message = rec == null ? "This call has no recording." : "This recording is not on the NAS yet; try again in half an hour." });

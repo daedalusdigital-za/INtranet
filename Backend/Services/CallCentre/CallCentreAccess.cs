@@ -19,6 +19,10 @@ namespace ProjectTracker.API.Services.CallCentre
             if (v.IsSupervisor) return v.Scope.Allows(company);
             return ownerUserId == v.UserId;
         }
+
+        /// <summary>Approving a claimed ERP code: never your own request or your own client (admins excepted).</summary>
+        public static bool CanApprove(int viewerId, bool isAdmin, int requestedBy, int ownerUserId) =>
+            isAdmin || (requestedBy != viewerId && ownerUserId != viewerId);
     }
 
     public record CallCentreSettingsDto(int SlowWindowDays, int SlowCoverMonths, string? LateAfter);

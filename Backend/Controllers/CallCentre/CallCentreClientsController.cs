@@ -400,6 +400,8 @@ namespace ProjectTracker.API.Controllers.CallCentre
             var row = await _db.CallCentreClientCodes.Include(x => x.Client).FirstOrDefaultAsync(x => x.Id == codeId);
             if (row == null || row.Client == null || !ClientAccess.CanSee(v, row.Client.OwnerUserId, row.Company)) return NotFound();
             if (row.Status != CodeStatuses.Pending) return BadRequest(new { message = "Already decided." });
+            if (approve && !ClientAccess.CanApprove(v.UserId, v.IsAdmin, row.RequestedByUserId, row.Client.OwnerUserId))
+                return BadRequest(new { message = "Another supervisor (or the admin) has to approve a claim on your own client." });
             row.Status = approve ? CodeStatuses.Linked : CodeStatuses.Rejected;
             row.ApprovedByUserId = v.UserId;
             row.CreditFrom = approve ? CallCentreAccess.NowSast.Date : null;
