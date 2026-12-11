@@ -336,6 +336,7 @@ namespace ProjectTracker.API.Data
         public DbSet<Models.Archives.EmailArchiveLinkEvent> EmailArchiveLinkEvents { get; set; }
         public DbSet<QuotationRequest> QuotationRequests { get; set; }
         public DbSet<QuotationRequestFile> QuotationRequestFiles { get; set; }
+        public DbSet<Models.Logistics.TripsheetVerification> TripsheetVerifications { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -381,6 +382,11 @@ namespace ProjectTracker.API.Data
                 e.Property(x => x.Balance).HasPrecision(18, 2);
             });
             modelBuilder.Entity<Models.AI.AiModel>(e => { e.HasIndex(x => x.Name).IsUnique(); });
+            modelBuilder.Entity<Models.Logistics.TripsheetVerification>(e =>
+            {
+                e.HasIndex(x => new { x.LoadId, x.CreatedAt });
+                e.HasIndex(x => new { x.Status, x.CreatedAt });
+            });
             modelBuilder.Entity<Models.AI.AiTaskAssignment>(e =>
             {
                 e.HasIndex(x => x.TaskKey).IsUnique();

@@ -49,10 +49,13 @@ public class TripSheetImportService
         "INV NO", "INVOICE", "CUSTOMER NAME", "CUSTOMER", "PRODUCT", "QTY", "VALUE", "AMOUNT"
     };
 
-    public TripSheetImportService(ApplicationDbContext context, ILogger<TripSheetImportService> logger)
+    private readonly ProjectTracker.API.Services.Logistics.ITripsheetVerifier? _verifier;
+
+    public TripSheetImportService(ApplicationDbContext context, ILogger<TripSheetImportService> logger, ProjectTracker.API.Services.Logistics.ITripsheetVerifier? verifier = null)
     {
         _context = context;
         _logger = logger;
+        _verifier = verifier;
     }
 
     /// <summary>
@@ -559,6 +562,9 @@ public class TripSheetImportService
             // warehouse's items, the whole catalogue) so lines without a clean product code still deduct.
             try { await ProjectTracker.API.Services.Logistics.StopLineLinker.LinkAsync(_context, load.Id, createMissingCommodities: false); }
             catch (Exception linkEx) { _logger.LogWarning(linkEx, "Stock-line linking failed for load {LoadId}", load.Id); }
+
+            // Independent check of the finished trip sheet against the Sales invoices it quotes.
+            _verifier?.Queue(load.Id, "import", userId);
 
             response.TripSheetNumber = tripSheetNumber;
             response.LoadId = load.Id;

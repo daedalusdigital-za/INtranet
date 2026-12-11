@@ -20,12 +20,14 @@ namespace ProjectTracker.API.Controllers.Logistics
         private readonly ILogger<LoadsController> _logger;
         private readonly string _nasBasePath;
         private readonly ProjectTracker.API.Services.Flows.IPodHandoff? _podHandoff;
+        private readonly ProjectTracker.API.Services.Logistics.ITripsheetVerifier? _verifier;
 
-        public LoadsController(ApplicationDbContext context, ILogger<LoadsController> logger, IConfiguration configuration, ProjectTracker.API.Services.Flows.IPodHandoff? podHandoff = null)
+        public LoadsController(ApplicationDbContext context, ILogger<LoadsController> logger, IConfiguration configuration, ProjectTracker.API.Services.Flows.IPodHandoff? podHandoff = null, ProjectTracker.API.Services.Logistics.ITripsheetVerifier? verifier = null)
         {
             _context = context;
             _logger = logger;
             _podHandoff = podHandoff;
+            _verifier = verifier;
             // Get NAS path from configuration, fallback to local path
             _nasBasePath = configuration.GetValue<string>("DocumentsPath") ?? Path.Combine(Directory.GetCurrentDirectory(), "uploads");
         }
@@ -399,6 +401,7 @@ namespace ProjectTracker.API.Controllers.Logistics
                 await transaction.CommitAsync();
 
                 await SplitAndLinkLinesAsync(load.Id);
+                _verifier?.Queue(load.Id, "create", createdByUserId);
 
                 _logger.LogInformation("Created new load {LoadNumber} with {StopCount} stops", loadNumber, dto.Stops.Count);
 
@@ -635,6 +638,7 @@ namespace ProjectTracker.API.Controllers.Logistics
 
             await _context.SaveChangesAsync();
             await SplitAndLinkLinesAsync(load.Id);
+            _verifier?.Queue(load.Id, "edit", int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var editorId) ? editorId : null);
             return NoContent();
         }
 
@@ -1729,7 +1733,7 @@ namespace ProjectTracker.API.Controllers.Logistics
                     {
                         Id = sc.Id,
                         CommodityId = sc.CommodityId,
-                        CommodityName = sc.Commodity?.Name ?? sc.Comment ?? "",
+                        CommodityName = TripSheetController.LineDescription(sc.Comment, sc.ProductCode ?? sc.Commodity?.Code) ?? sc.Commodity?.Name ?? "",
                         CommodityCode = sc.Commodity?.Code ?? sc.ProductCode,
                         ContractId = sc.ContractId,
                         ContractName = sc.Contract?.ContractName,

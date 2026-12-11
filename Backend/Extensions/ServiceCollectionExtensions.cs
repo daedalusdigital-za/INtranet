@@ -387,6 +387,7 @@ namespace ProjectTracker.API.Extensions
             services.AddScoped<IReportCacheService, ReportCacheService>();
             services.AddScoped<StockOnHandImportService>();
             services.AddScoped<TripSheetImportService>();
+            services.AddSingleton<ProjectTracker.API.Services.Logistics.ITripsheetVerifier, ProjectTracker.API.Services.Logistics.TripsheetVerifier>();
 
             services.AddScoped<IEmailService, EmailService>();
             services.AddScoped<ProjectTracker.API.Services.Finance.IExecTokenService, ProjectTracker.API.Services.Finance.ExecTokenService>();

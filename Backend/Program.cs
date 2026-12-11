@@ -345,4 +345,33 @@ _ = Task.Run(async () =>
     }
 });
 
+// Catch-up: verify recent trip sheets that have never been checked against Sales (new loads are checked on save).
+_ = Task.Run(async () =>
+{
+    try
+    {
+        await Task.Delay(TimeSpan.FromSeconds(45));
+        var verifier = app.Services.GetService<ProjectTracker.API.Services.Logistics.ITripsheetVerifier>();
+        if (verifier == null) return;
+        List<int> ids;
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ProjectTracker.API.Data.ApplicationDbContext>();
+            var since = DateTime.UtcNow.AddDays(-60);
+            ids = await db.Loads.AsNoTracking()
+                .Where(l => l.CreatedAt >= since && !db.TripsheetVerifications.Any(v => v.LoadId == l.Id))
+                .OrderByDescending(l => l.Id).Select(l => l.Id).ToListAsync();
+        }
+        foreach (var id in ids)
+        {
+            await verifier.VerifyAsync(id, "catchup");
+            await Task.Delay(750);
+        }
+    }
+    catch (Exception ex)
+    {
+        app.Services.GetRequiredService<ILogger<Program>>().LogWarning(ex, "Trip sheet verification catch-up failed");
+    }
+});
+
 app.Run();

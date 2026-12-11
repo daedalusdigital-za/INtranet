@@ -26,6 +26,7 @@ namespace ProjectTracker.API.Services.AI
         public const string DailyDigest = "company.daily_digest";
         public const string ShadowAnalysis = "welly.shadow_analysis";
         public const string ArchiveOwners = "archives.link_owners";
+        public const string TripsheetVerify = "logistics.tripsheet_verify";
 
         public static readonly AiTaskInfo[] BuiltIn = new AiTaskInfo[]
         {
@@ -40,6 +41,7 @@ namespace ProjectTracker.API.Services.AI
             new(DailyDigest, "Department morning digest", "A short digest per department of what happened yesterday and what is due today — drafted for a manager to approve.", "Company", "worker"),
             new(ArchiveOwners, "Overseer: link email archives to owners", "Second opinion on NAS email archives whose owner the rules could not settle. Gets header metadata only (addresses, names, folder names); never auto-confirms. Started from Admin › Email archive owners.", "Admin", "worker"),
             new(ShadowAnalysis, "Shadow: Analyse recordings", "The Analyse button on Welly › Shadow: reads recorded screen sessions and decides which are repeatable workflows. Best on Claude; falls back to the next model if it fails.", "Welly", "extract", Overnightable: false),
+            new(TripsheetVerify, "Trip sheet check against Sales", "Every time a trip sheet is saved or imported, each line is compared with the Sales invoice (product, quantity, value, customer). Differences the rules can't settle are put to this model: same product under another name, or the wrong item? Best on Claude.", "Logistics", "extract", Overnightable: false),
         }.Concat(AiInsightCatalog.TaskInfos()).Concat(AiWorkerList.TaskInfos()).ToArray(); // AI insights: flows + Home widgets, see AiInsights.cs
 
         public static bool IsFlowKey(string key) => key.StartsWith("flow:", StringComparison.OrdinalIgnoreCase);

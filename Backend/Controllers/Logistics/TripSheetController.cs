@@ -25,20 +25,120 @@ namespace ProjectTracker.API.Controllers.Logistics
         private readonly ILogger<TripSheetController> _logger;        private readonly TripSheetImportService _importService;
         private readonly IEmailService _emailService;
         private readonly string _nasBasePath;
+        private readonly ProjectTracker.API.Services.Logistics.ITripsheetVerifier? _verifier;
+        /// <summary>
+        /// A stop line's own description, with the "CODE: " prefix the create endpoint adds removed so
+        /// an edit round-trip doesn't stack prefixes ("3910007: 3910007: ..."). Null when the line has none.
+        /// </summary>
+        internal static string? LineDescription(string? comment, string? code)
+        {
+            if (string.IsNullOrWhiteSpace(comment)) return null;
+            var c = comment.Trim();
+            if (!string.IsNullOrWhiteSpace(code))
+            {
+                var prefix = code.Trim() + ":";
+                while (c.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    c = c.Substring(prefix.Length).Trim();
+            }
+            return c.Length == 0 ? null : c;
+        }
 
         public TripSheetController(
             ApplicationDbContext context, 
             ILogger<TripSheetController> logger,
             TripSheetImportService importService,
             IEmailService emailService,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            ProjectTracker.API.Services.Logistics.ITripsheetVerifier? verifier = null)
         {
             _context = context;
             _logger = logger;
             _importService = importService;
             _emailService = emailService;
+            _verifier = verifier;
             _nasBasePath = configuration.GetValue<string>("DocumentsPath") ?? Path.Combine(Directory.GetCurrentDirectory(), "uploads");
         }
+
+        // ------------------------------------------------------------------
+        // Verification against Sales (rules + Claude)
+        // ------------------------------------------------------------------
+
+        /// <summary>Latest verification result for a trip sheet (null body if never checked).</summary>
+        [HttpGet("{loadId}/verification")]
+        public async Task<IActionResult> GetVerification(int loadId)
+        {
+            var v = await _context.TripsheetVerifications.AsNoTracking()
+                .Where(x => x.LoadId == loadId).OrderByDescending(x => x.Id).FirstOrDefaultAsync();
+            return Ok(v == null ? null : ToVerificationDto(v));
+        }
+
+        /// <summary>Re-run the Sales check for a trip sheet now and return the result.</summary>
+        [HttpPost("{loadId}/verify")]
+        public async Task<IActionResult> Verify(int loadId)
+        {
+            if (_verifier == null) return StatusCode(503, new { message = "Verifier not configured" });
+            if (!await _context.Loads.AnyAsync(l => l.Id == loadId)) return NotFound();
+            var uid = int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var u) ? u : (int?)null;
+            var v = await _verifier.VerifyAsync(loadId, "manual", uid, HttpContext.RequestAborted);
+            if (v == null) return StatusCode(500, new { message = "Verification failed — see server log" });
+            return Ok(ToVerificationDto(v));
+        }
+
+        /// <summary>Latest verification per trip sheet, newest first. status = ok|warning|mismatch; open=true hides acknowledged ones.</summary>
+        [HttpGet("verifications")]
+        public async Task<IActionResult> ListVerifications([FromQuery] string? status = null, [FromQuery] bool open = false, [FromQuery] int take = 100)
+        {
+            var latestIds = _context.TripsheetVerifications.GroupBy(v => v.LoadId).Select(g => g.Max(v => v.Id));
+            var q = _context.TripsheetVerifications.AsNoTracking().Where(v => latestIds.Contains(v.Id));
+            if (!string.IsNullOrWhiteSpace(status)) q = q.Where(v => v.Status == status);
+            if (open) q = q.Where(v => v.AcknowledgedAt == null && v.Status != "ok");
+            var rows = await q.OrderByDescending(v => v.Id).Take(Math.Clamp(take, 1, 500)).ToListAsync();
+            return Ok(rows.Select(ToVerificationDto));
+        }
+
+        /// <summary>Mark a finding set as reviewed (with an optional note).</summary>
+        [HttpPost("verifications/{id}/acknowledge")]
+        public async Task<IActionResult> AcknowledgeVerification(int id, [FromBody] AcknowledgeVerificationDto? dto)
+        {
+            var v = await _context.TripsheetVerifications.FindAsync(id);
+            if (v == null) return NotFound();
+            v.AcknowledgedAt = DateTime.UtcNow;
+            v.AcknowledgedByUserId = int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var u) ? u : null;
+            v.AcknowledgeNote = dto?.Note;
+            await _context.SaveChangesAsync();
+            return Ok(ToVerificationDto(v));
+        }
+
+        /// <summary>Queue a check for every trip sheet created since a date (default: last 60 days). Admin backfill.</summary>
+        [HttpPost("verifications/backfill")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> BackfillVerifications([FromQuery] DateTime? since = null, [FromQuery] bool onlyUnchecked = true)
+        {
+            if (_verifier == null) return StatusCode(503, new { message = "Verifier not configured" });
+            var from = since ?? DateTime.UtcNow.AddDays(-60);
+            var q = _context.Loads.AsNoTracking().Where(l => l.CreatedAt >= from);
+            if (onlyUnchecked) q = q.Where(l => !_context.TripsheetVerifications.Any(v => v.LoadId == l.Id));
+            var ids = await q.OrderBy(l => l.Id).Select(l => l.Id).ToListAsync();
+            var verifier = _verifier;
+            _ = Task.Run(async () =>
+            {
+                foreach (var id in ids)
+                {
+                    try { await verifier.VerifyAsync(id, "backfill"); } catch { }
+                    await Task.Delay(500);
+                }
+            });
+            return Accepted(new { queued = ids.Count });
+        }
+
+        public class AcknowledgeVerificationDto { public string? Note { get; set; } }
+
+        private static object ToVerificationDto(ProjectTracker.API.Models.Logistics.TripsheetVerification v) => new
+        {
+            v.Id, v.LoadId, v.LoadNumber, v.Status, v.LinesChecked, v.LinesWithoutSales, v.Mismatches, v.Warnings,
+            v.Summary, v.ModelName, v.Trigger, v.CreatedAt, v.AcknowledgedAt, v.AcknowledgedByUserId, v.AcknowledgeNote,
+            Findings = string.IsNullOrWhiteSpace(v.FindingsJson) ? (System.Text.Json.JsonElement?)null : System.Text.Json.JsonDocument.Parse(v.FindingsJson).RootElement.Clone()
+        };
 
         /// <summary>
         /// Get trip sheet data for preview
@@ -142,7 +242,13 @@ namespace ProjectTracker.API.Controllers.Logistics
                             ProductCode = commodity.ProductCode ?? commodity.Commodity?.Code,
                             No = lineNo.ToString(),
                             CustomerName = stop.Customer?.Name ?? stop.CompanyName ?? "Unknown",
-                            ProductDescription = commodity.Commodity?.Name ?? commodity.Comment ?? "Product",
+                            // The line's OWN description (what the invoice / trip-sheet Excel said) is
+                            // authoritative. The stock catalogue name is only an alias used for
+                            // deduction (e.g. "DISPOSABLE UNDERWEAR - XX-LARGE" for Sales'
+                            // "ADULT DIAPER XX-LARGE - 90 PCS"); returning it here meant every edit
+                            // of a trip sheet silently rewrote the product description.
+                            ProductDescription = LineDescription(commodity.Comment, commodity.ProductCode ?? commodity.Commodity?.Code)
+                                                 ?? commodity.Commodity?.Name ?? "Product",
                             ProductBrand = !string.IsNullOrWhiteSpace(commodity.Brand) ? commodity.Brand : commodity.Commodity?.Code,
                             Qty = (int)commodity.Quantity,
                             TimeDispatched = stop.ScheduledArrival?.ToString("HH:mm"),
@@ -236,8 +342,8 @@ namespace ProjectTracker.API.Controllers.Logistics
                     InvoiceNumber = s.InvoiceNumber,
                     Commodities = s.Commodities.Select(c => new TripSheetCommodityDto
                     {
-                        CommodityName = c.Commodity?.Name ?? c.Comment ?? "Product",
-                        CommodityCode = c.Commodity?.Code,
+                        CommodityName = LineDescription(c.Comment, c.ProductCode ?? c.Commodity?.Code) ?? c.Commodity?.Name ?? "Product",
+                        CommodityCode = c.ProductCode ?? c.Commodity?.Code,
                         Description = c.Comment,
                         ContractNumber = c.Contract?.ContractNumber,
                         InvoiceNumber = c.InvoiceNumber,
