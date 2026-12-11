@@ -482,7 +482,7 @@ namespace ProjectTracker.API.Controllers.CallCentre
                 Apply(c, new ClientIn
                 {
                     Name = name, ContactPerson = G("contact", "contactperson", "contact person"), Phone = G("phone", "tel", "telephone"),
-                    Mobile = G("mobile", "cell", "cellphone"), Email = G("email", "e-mail"), Province = NormaliseProvince(G("province")),
+                    Mobile = G("mobile", "cell", "cellphone"), Email = G("email", "e-mail"), Province = CallCentreRules.NormaliseProvince(G("province")) ?? (G("province") is { Length: > 0 } pv ? pv : null),
                     Town = G("town", "city"), Company = G("company") is { Length: > 0 } co ? co : null, Type = G("type"),
                 });
                 if (c.Company != null && !v.Scope.Allows(c.Company)) c.Company = null;
@@ -496,19 +496,6 @@ namespace ProjectTracker.API.Controllers.CallCentre
             foreach (var c in addedRows) _db.CallCentreClientOwnerships.Add(new CallCentreClientOwnership { ClientId = c.Id, AgentUserId = owner, From = now.Date });
             await _db.SaveChangesAsync();
             return Ok(new { added = addedRows.Count, skipped = skipped.Count, skippedNames = skipped.Take(50) });
-        }
-
-        private static string? NormaliseProvince(string p)
-        {
-            if (string.IsNullOrWhiteSpace(p)) return null;
-            var n = new string(p.Where(char.IsLetter).ToArray()).ToUpperInvariant();
-            var map = new Dictionary<string, string>
-            {
-                ["KZN"] = "KwaZulu-Natal", ["GP"] = "Gauteng", ["LP"] = "Limpopo", ["NW"] = "North West", ["FS"] = "Free State",
-                ["WC"] = "Western Cape", ["EC"] = "Eastern Cape", ["NC"] = "Northern Cape", ["MP"] = "Mpumalanga",
-            };
-            if (map.TryGetValue(n, out var m)) return m;
-            return CallCentreRules.Provinces.FirstOrDefault(x => new string(x.Where(char.IsLetter).ToArray()).ToUpperInvariant() == n) ?? p.Trim();
         }
 
         private static List<Dictionary<string, string>> ReadTable(IFormFile file)

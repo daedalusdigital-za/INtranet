@@ -134,6 +134,11 @@ namespace ProjectTracker.API.Controllers.CallCentre
                 return BadRequest(new { message = "Window must be 7–730 days and cover 1–120 months." });
             await _access.SetSettingAsync("slowWindowDays", body.SlowWindowDays.ToString());
             await _access.SetSettingAsync("slowCoverMonths", body.SlowCoverMonths.ToString());
+            if (!string.IsNullOrWhiteSpace(body.LateAfter))
+            {
+                if (!TimeOnly.TryParse(body.LateAfter, out var late)) return BadRequest(new { message = "Late-after time must look like 08:00." });
+                await _access.SetSettingAsync("lateAfter", late.ToString("HH:mm"));
+            }
             return Ok(await _access.SettingsAsync());
         }
     }

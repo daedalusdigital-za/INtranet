@@ -33,3 +33,11 @@ public class HelperRulesTests
     [Fact] public void NextWorkingDay_from_saturday_is_monday_9am() =>
         Assert.Equal(new DateTime(2026, 12, 14, 9, 0, 0), CallCentreRules.NextWorkingDayAt9(new DateTime(2026, 12, 12, 10, 0, 0)));
 }
+
+public class ProvinceNameTests
+{
+    [Theory]
+    [InlineData("KZN", "KwaZulu-Natal")] [InlineData("kwazulu natal", "KwaZulu-Natal")] [InlineData("Gauteng", "Gauteng")] [InlineData("nw", "North West")]
+    public void NormaliseProvince_known(string raw, string expected) => Assert.Equal(expected, CallCentreRules.NormaliseProvince(raw));
+    [Fact] public void NormaliseProvince_unknown_is_null() => Assert.Null(CallCentreRules.NormaliseProvince("Atlantis"));
+}

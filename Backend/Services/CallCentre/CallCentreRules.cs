@@ -149,6 +149,21 @@ namespace ProjectTracker.API.Services.CallCentre
         public static string? ProvinceFromCode(string? code) =>
             code != null && code.Length >= 3 && code[2] == '-' && PrefixProvince.TryGetValue(code[..2], out var p) ? p : null;
 
+        private static readonly Dictionary<string, string> ProvinceAbbrev = new()
+        {
+            ["KZN"] = "KwaZulu-Natal", ["GP"] = "Gauteng", ["LP"] = "Limpopo", ["NW"] = "North West", ["FS"] = "Free State",
+            ["WC"] = "Western Cape", ["EC"] = "Eastern Cape", ["NC"] = "Northern Cape", ["MP"] = "Mpumalanga",
+        };
+
+        /// <summary>One of the nine province names for an abbreviation or any spelling of a name; null when not recognised.</summary>
+        public static string? NormaliseProvince(string? p)
+        {
+            if (string.IsNullOrWhiteSpace(p)) return null;
+            var n = new string(p.Where(char.IsLetter).ToArray()).ToUpperInvariant();
+            if (ProvinceAbbrev.TryGetValue(n, out var a)) return a;
+            return Provinces.FirstOrDefault(x => new string(x.Where(char.IsLetter).ToArray()).ToUpperInvariant() == n);
+        }
+
         /// <summary>09:00 on the next weekday after <paramref name="from"/> (public holidays not considered).</summary>
         public static DateTime NextWorkingDayAt9(DateTime from)
         {
