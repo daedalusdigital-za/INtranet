@@ -8,7 +8,7 @@ export const COMPANIES = [
   { code: 'ACM', name: 'Access Medical', shortName: 'Access', color: '#00695c', logo: 'logos/access-round.png?v=4' },
   { code: 'PHT', name: 'Pharmatech', shortName: 'Pharmatech', color: '#c62828', logo: 'logos/pharmatech-round.png?v=4' },
   { code: 'SBT', name: 'Sebenzani Trading', shortName: 'Sebenzani', color: '#6a1b9a', logo: 'logos/sebenzani-round.png?v=4' },
-  { code: 'LIA', name: 'Liamed Supplies', shortName: 'Liamed', color: '#0e7490', logo: 'logos/liamed-round.png?v=1' }
+  { code: 'LIA', name: 'Liamed Supplies', shortName: 'Liamed', color: '#0e7490' }
 ];
 
 export interface Company {

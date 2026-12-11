@@ -499,7 +499,7 @@
             <div class="modern-company-card" [style.--company-color]="getCompanyColor(cs.company.code)" (click)="openCompanySalesDialog(cs.company)">
               <div class="company-card-header">
                 <div class="company-badge">
-                  <img class="company-badge-logo" [src]="cs.company.logo" [alt]="cs.company.name" width="42" height="42" decoding="async" loading="lazy" />
+                  <img class="company-badge-logo" [src]="getCompanyLogo(cs.company.code)" [alt]="cs.company.name" width="42" height="42" decoding="async" loading="lazy" />
                 </div>
                 <div class="company-title">
                   <span class="company-name">{{ cs.company.shortName }}</span>
@@ -1097,7 +1097,7 @@
                   <button class="sh-company-chip sh-company-chip--logo" [class.active]="salesHistoryCompany() === c.code"
                           [style.--chip-color]="getCompanyColor(c.code)"
                           (click)="salesHistoryCompany.set(c.code); onSalesHistoryFilterChange()">
-                    <img class="sh-chip-logo" [src]="c.logo" [alt]="c.name" width="32" height="32" decoding="async" loading="lazy" />
+                    <img class="sh-chip-logo" [src]="getCompanyLogo(c.code)" [alt]="c.name" width="32" height="32" decoding="async" loading="lazy" />
                     <span class="sh-chip-label">{{ c.shortName }}</span>
                   </button>
                 }

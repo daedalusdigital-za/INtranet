@@ -55,6 +55,7 @@ import { FinancePacksComponent } from '../finance/finance-packs.component';
 
 // Company definitions
 import { COMPANIES, Company, SalesHistoryRow, SalesHistoryLine, SalesHistoryReconcile, CompanySales, Customer, SalesTripSheetLine, SalesTripSheet, Invoice, Order, IncomingOrderEmail, SalesStats } from './sales.models';
+import { companyLogo, companyRoundLogo } from '../../core/company-logos';
 import { PodInvoicesDialog, EmailDetailDialogComponent } from './sales-dashboard-dialogs.component';
 import { UnmappedProductsDialog, BackOrderStockInfo } from './unmapped-products-dialog.component';
 import { BackOrderStockDialog } from './back-order-stock-dialog.component';
@@ -3317,9 +3318,10 @@ export class SalesDashboardComponent implements OnInit, DoCheck, OnDestroy {
     return this.findCompany(companyCode)?.name || companyCode;
   }
 
-  /** Logo path for a company code/name, or null when unknown (fall back to text tag). */
+  /** Logo for a company code/name: the round logo uploaded in Admin › Company branding first, then the built-in file; null when unknown (fall back to text tag). */
   getCompanyLogo(companyCode: string): string | null {
-    return this.findCompany(companyCode)?.logo || null;
+    const c = this.findCompany(companyCode); if (!c) return null;
+    return companyRoundLogo(c.code) ?? c.logo ?? companyLogo(c.code);
   }
 
   // ── Sales History tab ────────────────────────────────────────────────────
