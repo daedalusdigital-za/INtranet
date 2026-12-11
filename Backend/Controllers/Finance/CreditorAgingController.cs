@@ -23,12 +23,13 @@ namespace ProjectTracker.API.Controllers.Finance;
 [ApiController]
 [Route("api/finance/creditors/aging")]
 [RequireModule("finance", AlsoAllowRoles = "Finance,Manager,Admin")]
-public class CreditorAgingController : ControllerBase
+public partial class CreditorAgingController : ControllerBase
 {
     private readonly ApplicationDbContext _db;
     private readonly ILogger<CreditorAgingController> _log;
     private readonly Microsoft.Extensions.Caching.Memory.IMemoryCache _cache;
-    public CreditorAgingController(ApplicationDbContext db, ILogger<CreditorAgingController> log, Microsoft.Extensions.Caching.Memory.IMemoryCache cache) { _db = db; _log = log; _cache = cache; }
+    private readonly ProjectTracker.API.Services.IClaudeAIService _claude;
+    public CreditorAgingController(ApplicationDbContext db, ILogger<CreditorAgingController> log, Microsoft.Extensions.Caching.Memory.IMemoryCache cache, ProjectTracker.API.Services.IClaudeAIService claude) { _db = db; _log = log; _cache = cache; _claude = claude; }
 
     private CompanyScope? _scope;
     private async Task<CompanyScope> ScopeAsync() => _scope ??= await CompanyAccess.ForUserAsync(_db, User, _cache);
@@ -209,30 +210,48 @@ public class CreditorAgingController : ControllerBase
     // ───────────────────────── import ─────────────────────────
 
     /// <summary>
-    /// Upload the APAPAYSY summary (.xls / .xlsx). Company is detected from the report header when not supplied.
-    /// Replaces an existing snapshot for the same company + as-at date.
+    /// Upload an aged payables report. The Sage 300 APAPAYSY Excel export (Summary or Detail) is read directly; anything else —
+    /// a PDF print, a scan or photo, CSV, or another system's spreadsheet — is read by Claude. Company is detected from the
+    /// report header when not supplied. Replaces an existing snapshot for the same company + as-at date.
     /// </summary>
     [HttpPost("import")]
     [Authorize(Roles = "Super Admin,Admin")]
     [RequestSizeLimit(60_000_000)]
-    public async Task<IActionResult> Import([FromForm] IFormFile file, [FromForm] string? company, [FromForm] string? notes, [FromForm] bool replace = true)
+    public async Task<IActionResult> Import([FromForm] IFormFile file, [FromForm] string? company, [FromForm] string? notes, [FromForm] bool replace = true, CancellationToken ct = default)
     {
-        if (file == null || file.Length == 0) return BadRequest(new { message = "Choose the aged payables report exported from Sage (.xls or .xlsx)." });
+        if (file == null || file.Length == 0) return BadRequest(new { message = "Choose the aged payables report (Excel, PDF, CSV or a photo of it)." });
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-        if (ext is not (".xls" or ".xlsx")) return BadRequest(new { message = "Only .xls / .xlsx workbooks are supported." });
+        if (!ClaudeExtensions.Contains(ext)) return BadRequest(new { message = "Upload Excel (.xls / .xlsx), PDF, CSV or an image (.png / .jpg)." });
 
-        ParsedAging parsed;
-        try
+        byte[] data; using (var ms = new MemoryStream()) { await file.CopyToAsync(ms, ct); data = ms.ToArray(); }
+        ParsedAging? parsed = null; string source = "sage"; var warnings = new List<string>(); string? sageError = null;
+        if (ext is ".xls" or ".xlsx")
         {
-            using var ms = new MemoryStream(); await file.CopyToAsync(ms); ms.Position = 0;
-            parsed = Parse(ms);
+            try { using var ms = new MemoryStream(data); parsed = Parse(ms); if (parsed.Vendors.Count == 0) parsed = null; }
+            catch (Exception ex) { sageError = ex.Message; _log.LogInformation("AP aging {File} is not the Sage layout ({Err}); trying Claude", file.FileName, ex.Message); }
         }
-        catch (Exception ex)
+        if (parsed == null)
         {
-            _log.LogWarning(ex, "AP aging import failed to parse {File}", file.FileName);
-            return BadRequest(new { message = "Couldn't read this file as a Sage aged payables report: " + ex.Message });
+            if (!_claude.IsConfigured)
+                return BadRequest(new { message = ext is ".xls" or ".xlsx"
+                    ? "This workbook is not the Sage aged payables layout" + (sageError != null ? $" ({sageError})" : "") + ", and Claude is not set up to read other layouts (Admin settings → Integrations)."
+                    : "Claude is not set up (Admin settings → Integrations), so only the Sage Excel export can be imported." });
+            try
+            {
+                var hintCode = (company ?? "").Trim().ToUpperInvariant();
+                var companyHint = hintCode == "" ? null : await _db.CreditorCompanies.AsNoTracking().Where(c => c.Code == hintCode).Select(c => c.Name).FirstOrDefaultAsync(ct);
+                (parsed, warnings) = await ReadWithClaudeAsync(data, file.FileName, companyHint, ct);
+                source = "claude";
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex)
+            {
+                _log.LogWarning(ex, "Claude could not read AP aging {File}", file.FileName);
+                var msg = ex is InvalidOperationException ? ex.Message : "Claude could not read it right now. Try again in a minute.";
+                return BadRequest(new { message = "Couldn't read this aged payables report: " + msg });
+            }
         }
-        if (parsed.Vendors.Count == 0) return BadRequest(new { message = "No vendor rows were found. Upload the Sage 'A/P Aged Payables by Due Date' report — either the Summary (one row per vendor) or Detail by Document Date (one row per invoice)." });
+        if (parsed.Vendors.Count == 0) return BadRequest(new { message = "No supplier rows were found in this report." + (warnings.Count > 0 ? " " + string.Join(" ", warnings) : "") });
 
         var companies = await _db.CreditorCompanies.AsNoTracking().ToListAsync();
         var code = (company ?? "").Trim().ToUpperInvariant();
@@ -257,13 +276,13 @@ public class CreditorAgingController : ControllerBase
             UploadedByUserId = UserId, UploadedByName = UserName, UploadedAt = DateTime.UtcNow,
             VendorCount = parsed.Vendors.Count, ActiveVendorCount = parsed.Vendors.Count(v => v.Total != 0 || v.Overdue != 0 || v.Current != 0),
             TotalCurrent = parsed.Vendors.Sum(v => v.Current), TotalOverdue = parsed.Vendors.Sum(v => v.Overdue), TotalPayables = parsed.Vendors.Sum(v => v.Total),
-            Notes = Trunc(notes, 500), Vendors = parsed.Vendors,
+            Notes = Trunc(source == "claude" ? string.Join(" ", new[] { notes, "Read by Claude from " + ext.TrimStart('.').ToUpperInvariant() + "." }.Concat(warnings).Where(x => !string.IsNullOrWhiteSpace(x))) : notes, 500), Vendors = parsed.Vendors,
             HasDetail = parsed.IsDetail, DocumentCount = parsed.Documents.Count, Documents = parsed.Documents
         };
         _db.ApAgingSnapshots.Add(snap);
-        await _db.SaveChangesAsync();
-        _log.LogInformation("AP aging snapshot {Id} for {Co} as at {AsOf}: {N} vendors, {D} documents, R{Total}", snap.Id, code, asOf, snap.VendorCount, snap.DocumentCount, snap.TotalPayables);
-        return Ok(new { snap.Id, snap.CompanyCode, snap.ReportCompany, snap.AsOfDate, snap.VendorCount, snap.ActiveVendorCount, snap.TotalPayables, snap.TotalOverdue, snap.HasDetail, snap.DocumentCount });
+        await _db.SaveChangesAsync(ct);
+        _log.LogInformation("AP aging snapshot {Id} for {Co} as at {AsOf} ({Source}): {N} vendors, {D} documents, R{Total}", snap.Id, code, asOf, source, snap.VendorCount, snap.DocumentCount, snap.TotalPayables);
+        return Ok(new { snap.Id, snap.CompanyCode, snap.ReportCompany, snap.AsOfDate, snap.VendorCount, snap.ActiveVendorCount, snap.TotalPayables, snap.TotalOverdue, snap.HasDetail, snap.DocumentCount, source, warnings });
     }
 
     internal sealed class ParsedAging { public string? ReportCompany; public DateTime? AsOf; public bool IsDetail; public List<ApAgingVendor> Vendors = new(); public List<ApAgingDocument> Documents = new(); }

@@ -9,7 +9,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { companyWideLogo, companyMonogram, companyHue } from '../../core/company-logos';
 import { ToastService } from '../../ui/toast.service';
 import { AuthService } from '../../services/auth.service';
-import { CreditorPacksService, ApAgingIndex, ApAgingSnapshot, ApAging, ApAgingVendor, ApAgingHistoryRow, ApAgingDocument, ApAgingVendorDocs } from '../../services/creditor-packs.service';
+import { CreditorPacksService, ApAgingIndex, ApAgingSnapshot, ApAging, ApAgingVendor, ApAgingHistoryRow, ApAgingDocument, ApAgingVendorDocs, ApAgingExplanation } from '../../services/creditor-packs.service';
 import { ZarPipe } from '../../ui/zar.pipe';
 
 type SortKey = 'name' | 'current' | 'd30' | 'd60' | 'd90' | 'over90' | 'total' | 'overdue';
@@ -56,7 +56,7 @@ type DocSortKey = 'vendorName' | 'docNumber' | 'docDate' | 'dueDate' | 'daysOver
     @if (!company()) {
       <div class="ag-state"><mat-icon>account_balance_wallet</mat-icon><h3>Pick a company</h3><p>Choose a paying company above to see who it owes and how old the balances are.</p></div>
     } @else if (!snapshot() && !loading()) {
-      <div class="ag-state"><mat-icon>upload_file</mat-icon><h3>No aging for {{ companyName() }} yet</h3><p>Aged payables are uploaded by an administrator under Settings › Data Import › Creditors aging.</p></div>
+      <div class="ag-state"><mat-icon>upload_file</mat-icon><h3>No aging for {{ companyName() }} yet</h3><p>Aged payables are uploaded by an administrator under Settings › Data Import › Creditors aging: the Sage Excel export, or a PDF, scan or another system's report that Claude reads.</p></div>
     } @else {
       <div class="ag-snap">
         <mat-icon>event</mat-icon>
@@ -75,12 +75,23 @@ type DocSortKey = 'vendorName' | 'docNumber' | 'docDate' | 'dueDate' | 'daysOver
             <button [class.on]="view() === 'documents'" (click)="setView('documents')"><mat-icon>receipt_long</mat-icon> All documents</button>
           </div>
         }
+        <button mat-stroked-button (click)="explain()" [disabled]="explaining() || !snapshot()" matTooltip="Claude reads this aging and says what stands out and what to pay or query first"><mat-icon>auto_awesome</mat-icon> {{ explaining() ? 'Claude is reading…' : 'Explain with Claude' }}</button>
         <button mat-stroked-button (click)="exportXlsx()"><mat-icon>download</mat-icon> Excel</button>
         @if (isAdmin) {
           <button aria-label="More actions" mat-icon-button [matMenuTriggerFor]="more"><mat-icon>more_vert</mat-icon></button>
           <mat-menu #more="matMenu"><button mat-menu-item (click)="deleteSnapshot()"><mat-icon>delete</mat-icon> Delete this snapshot</button></mat-menu>
         }
       </div>
+
+      @if (snapshot()?.notes; as n) { <p class="ag-notes"><mat-icon inline>{{ n.includes('Read by Claude') ? 'auto_awesome' : 'sticky_note_2' }}</mat-icon> {{ n }}</p> }
+      @if (explanation(); as x) {
+        <section class="ag-ai">
+          <header><mat-icon>auto_awesome</mat-icon><b>{{ x.headline }}</b><span class="sp"></span><button mat-icon-button aria-label="Close the explanation" (click)="explanation.set(null)"><mat-icon>close</mat-icon></button></header>
+          <ul>@for (p of x.points; track $index) { <li>{{ p }}</li> }</ul>
+          @if (x.actions.length) { <h4>What to do next</h4><ol>@for (p of x.actions; track $index) { <li>{{ p }}</li> }</ol> }
+          <small class="muted">Written by Claude from this snapshot's figures. Check them before acting.</small>
+        </section>
+      }
 
       @if (loading()) { <div class="ag-state"><mat-spinner diameter="36"></mat-spinner><p>Building the aging…</p></div> }
       @if (!loading() && aging(); as a) {
@@ -251,6 +262,11 @@ type DocSortKey = 'vendorName' | 'docNumber' | 'docDate' | 'dueDate' | 'daysOver
       .n { font-weight: 600; font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .v { font-size: var(--text-md); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; } .d { font-size: var(--text-xs); color: var(--color-text-3); white-space: nowrap; }
       .stale { font-style: normal; font-size: var(--text-xs); padding: 0 5px; border-radius: 999px; background: var(--color-ok-soft); color: var(--color-ok); &.amber { background: var(--color-warn-soft); color: var(--color-warn); } &.red { background: var(--color-danger-soft); color: var(--color-danger); } }
       &:hover { box-shadow: var(--shadow-sm); } &.active { border-color: var(--color-primary); background: var(--color-primary-soft); } &.dim { opacity: .6; } &.empty .mark { filter: grayscale(1); opacity: .7; } }
+    .ag-notes { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--color-text-2); mat-icon { color: var(--color-brand); flex: none; } }
+    .ag-ai { border: 1px solid var(--color-border); border-left: 4px solid var(--color-brand); border-radius: 10px; padding: var(--space-3); margin-bottom: var(--space-3); background: var(--color-surface);
+      header { display: flex; align-items: center; gap: 8px; mat-icon { color: var(--color-brand); } .sp { flex: 1; } }
+      ul, ol { margin: 8px 0; padding-left: 22px; li { margin: 4px 0; line-height: 1.45; } }
+      h4 { margin: 10px 0 0; font-size: var(--text-sm); } }
     .ag-snap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); mat-icon { color: var(--color-text-3); }
       select { height: 36px; padding: 0 var(--space-3); border: 1px solid var(--color-line-strong); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text); font: inherit; } }
     .ag-buckets { display: grid; grid-template-columns: 1.4fr repeat(5, 1fr); gap: var(--space-2); margin-bottom: var(--space-3); @media (max-width: 1100px) { grid-template-columns: repeat(3, 1fr); } }
@@ -419,7 +435,7 @@ export class FinanceCreditorsAgingComponent implements OnInit {
     const latest = this.latestFor(code); if (latest) this.loadSnapshot(latest.id); else this.snapshotId.set(null);
   }
   loadSnapshot(id: number): void {
-    this.snapshotId.set(id); this.loading.set(true); this.expanded.set(null); this.docs.set([]); this.vendorDocs.set(null);
+    this.snapshotId.set(id); this.loading.set(true); this.expanded.set(null); this.docs.set([]); this.vendorDocs.set(null); this.explanation.set(null);
     this.api.apAging(id, undefined, !this.showZero()).subscribe({ next: a => { this.aging.set(a); this.loading.set(false); if (!a.snapshot.hasDetail) this.view.set('vendors'); else if (this.view() === 'documents') this.loadDocs(); }, error: () => { this.loading.set(false); this.toast.error("Couldn't build the aging."); } });
   }
   toggleZero(v: boolean): void { this.showZero.set(v); const id = this.snapshotId(); if (id) this.loadSnapshot(id); }
@@ -432,6 +448,17 @@ export class FinanceCreditorsAgingComponent implements OnInit {
       this.vendorDocsLoading.set(true);
       this.api.apAgingVendorDocs(id, v.code).subscribe({ next: d => { this.vendorDocs.set(d); this.vendorDocsLoading.set(false); }, error: () => this.vendorDocsLoading.set(false) });
     }
+  }
+
+  explanation = signal<ApAgingExplanation | null>(null);
+  explaining = signal(false);
+  explain(): void {
+    const id = this.snapshotId(); if (!id) return;
+    this.explaining.set(true); this.explanation.set(null);
+    this.api.apAgingExplain(id).subscribe({
+      next: x => { if (this.snapshotId() === id) this.explanation.set(x); this.explaining.set(false); },
+      error: e => { this.explaining.set(false); this.toast.error(e?.error?.message || "Claude couldn't explain this aging."); }
+    });
   }
 
   exportXlsx(): void {

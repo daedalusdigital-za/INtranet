@@ -1135,14 +1135,21 @@ import * as XLSX from 'xlsx';
               @if (selectedImportType === 'ap-aging') {
                 <div class="company-selector">
                   <h4><mat-icon>account_balance_wallet</mat-icon> Aged payables (creditors)</h4>
-                  <p class="import-note"><mat-icon inline>info</mat-icon> Sage 300 › A/P › <b>Aged Payables by Due Date</b> — export <b>Detail by Document Date</b> (one row per invoice; preferred) or <b>Summary</b> to Excel. The paying company is read from the report header, so several files can be chosen at once. Re-uploading for the same as-at date replaces that snapshot.</p>
-                  <div class="file-drop-zone" style="margin-top:12px">
+                  <p class="import-note"><mat-icon inline>info</mat-icon> Best: Sage 300 › A/P › <b>Aged Payables by Due Date</b> — export <b>Detail by Document Date</b> (one row per invoice) or <b>Summary</b> to Excel; it is read exactly. <b>Any other aged creditors report</b> — a PDF, a scan or phone photo, CSV, or another system's spreadsheet — is read by <b>Claude</b>, which maps its columns to Current / 30 / 60 / 90 / 90+ and checks the totals; a long PDF can take a few minutes. The paying company is read from the report header, so several files can be chosen at once. Re-uploading for the same as-at date replaces that snapshot.</p>
+                  <mat-form-field appearance="outline" style="margin-top:12px;min-width:280px">
+                    <mat-label>Paying company</mat-label>
+                    <mat-select [(ngModel)]="apAgingCompany">
+                      <mat-option value="">Read it from the report</mat-option>
+                      @for (c of apAgingCompanies; track c.code) { <mat-option [value]="c.code">{{ c.name }} ({{ c.code }})</mat-option> }
+                    </mat-select>
+                  </mat-form-field>
+                  <div class="file-drop-zone" style="margin-top:4px">
                     <mat-icon>upload_file</mat-icon>
-                    <p>{{ apAgingUploading ? 'Importing…' : 'Choose the Sage aged payables report(s) (.xls / .xlsx)' }}</p>
+                    <p>{{ apAgingUploading ? apAgingProgress : 'Choose the aged payables report(s): Excel, PDF, CSV or a photo' }}</p>
                     <button mat-raised-button color="primary" [disabled]="apAgingUploading" (click)="apAgingFile.click()">
                       <mat-icon>folder_open</mat-icon> Browse Files
                     </button>
-                    <input #apAgingFile type="file" hidden accept=".xls,.xlsx" multiple (change)="uploadApAging($event)">
+                    <input #apAgingFile type="file" hidden accept=".xls,.xlsx,.pdf,.csv,.png,.jpg,.jpeg" multiple (change)="uploadApAging($event)">
                   </div>
                   @if (apAgingResults.length) {
                     <ul class="import-note" style="margin-top:12px">
@@ -5220,23 +5227,38 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   apAgingUploading = false;
   apAgingResults: string[] = [];
+  apAgingCompany = '';
+  apAgingCompanies: { code: string; name: string }[] = [];
+  apAgingProgress = 'Importing…';
+  private loadApAgingCompanies(): void {
+    if (this.apAgingCompanies.length) return;
+    this.http.get<{ companies: { code: string; name: string }[] }>(`${this.apiUrl}/finance/creditors/aging/snapshots`).subscribe({ next: r => this.apAgingCompanies = r.companies ?? [], error: () => {} });
+  }
   uploadApAging(ev: Event): void {
     const input = ev.target as HTMLInputElement;
     const files = Array.from(input.files ?? []); input.value = '';
     if (!files.length) return;
-    if (!window.confirm(`Import ${files.length === 1 ? `"${files[0].name}"` : files.length + ' files'} as creditors aged payables? The company is read from each report header.`)) return;
+    const co = this.apAgingCompanies.find(c => c.code === this.apAgingCompany);
+    if (!window.confirm(`Import ${files.length === 1 ? `"${files[0].name}"` : files.length + ' files'} as creditors aged payables${co ? ' for ' + co.name : ''}? ${co ? '' : 'The company is read from each report header. '}Files that are not the Sage Excel export are read by Claude.`)) return;
     this.apAgingUploading = true; this.apAgingResults = [];
     const next = (i: number) => {
       if (i >= files.length) {
         this.apAgingUploading = false;
-        const ok = this.apAgingResults.filter(r => !r.startsWith('✗')).length;
+        const ok = this.apAgingResults.filter(r => r.startsWith('✓')).length;
         if (ok) this.toast.done(`Imported ${ok} of ${files.length} aged payables report${files.length === 1 ? '' : 's'}`);
         if (ok < files.length) this.toast.error(`${files.length - ok} file${files.length - ok === 1 ? '' : 's'} failed — see the list below.`);
         return;
       }
-      const fd = new FormData(); fd.append('file', files[i]);
+      const fd = new FormData(); fd.append('file', files[i]); if (this.apAgingCompany) fd.append('company', this.apAgingCompany);
+      const sage = /\.xlsx?$/i.test(files[i].name);
+      this.apAgingProgress = `${files.length > 1 ? `File ${i + 1} of ${files.length}: ` : ''}${sage ? 'importing' : 'Claude is reading'} ${files[i].name}…`;
       this.http.post<any>(`${this.apiUrl}/finance/creditors/aging/import`, fd).subscribe({
-        next: s => { this.apAgingResults = [...this.apAgingResults, `✓ ${files[i].name} → ${s.companyCode} · ${s.activeVendorCount} vendors${s.hasDetail ? ' · ' + s.documentCount + ' documents' : ' (summary)'} · R ${Number(s.totalPayables).toLocaleString('en-ZA', { minimumFractionDigits: 2 })} · as at ${new Date(s.asOfDate).toLocaleDateString('en-ZA')}`]; next(i + 1); },
+        next: s => {
+          const warn: string[] = s.warnings ?? [];
+          this.apAgingResults = [...this.apAgingResults, `✓ ${files[i].name} → ${s.companyCode} · ${s.activeVendorCount} vendors${s.hasDetail ? ' · ' + s.documentCount + ' documents' : ' (summary)'} · R ${Number(s.totalPayables).toLocaleString('en-ZA', { minimumFractionDigits: 2 })} · as at ${new Date(s.asOfDate).toLocaleDateString('en-ZA')}${s.source === 'claude' ? ' · read by Claude' : ''}`,
+            ...warn.map(w => `⚠ ${w}`)];
+          next(i + 1);
+        },
         error: e => { this.apAgingResults = [...this.apAgingResults, `✗ ${files[i].name}: ${e?.error?.message || 'import failed'}`]; next(i + 1); }
       });
     };
@@ -5245,6 +5267,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   selectImportType(type: string): void {
     this.selectedImportType = type;
+    if (type === 'ap-aging') this.loadApAgingCompanies();
     this.resetImport();
   }
 
