@@ -1,6 +1,7 @@
 :root {
+  color-scheme: light;
   --ink: #0f172a; --ink-2: #334155; --muted: #64748b; --line: #e2e8f0; --line-2: #eef2f7; --bg: #f4f6fb; --card: #fff;
-  --brand: #4f46e5; --brand-2: #6366f1; --brand-dark: #3730a3; --brand-bg: #eef2ff; --nav: #111033; --nav-2: #1c1a4a;
+  --brand: #4f46e5; --brand-2: #6366f1; --brand-dark: #3730a3; --brand-bg: #eef2ff; --nav: #111033; --nav-2: #1c1a4a; --navy: #1e3a8a; --navy-dark: #172554;
   --ok: #047857; --ok-bg: #d1fae5; --warn: #b45309; --warn-bg: #fef3c7; --bad: #b91c1c; --bad-bg: #fee2e2; --info: #0369a1; --info-bg: #e0f2fe;
   --radius: 16px; --radius-sm: 12px;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, .05), 0 1px 3px rgba(15, 23, 42, .04);
@@ -26,6 +27,8 @@ h1, h2, h3 { letter-spacing: -.015em; }
 .btn:disabled { opacity: .5; cursor: default; }
 .btn.ghost { background: var(--card); color: var(--ink-2); border-color: var(--line); box-shadow: var(--shadow-sm); }
 .btn.ghost:hover:not(:disabled) { background: #f8fafc; border-color: #cbd5e1; color: var(--ink); }
+/* Approve actions: navy so they stand out on white cards (they turn green once approved). */
+.btn.navy { background: var(--navy); color: #fff; box-shadow: 0 1px 2px rgba(30, 58, 138, .3); } .btn.navy:hover:not(:disabled) { background: var(--navy-dark); }
 .btn.ok { background: var(--ok); box-shadow: 0 1px 2px rgba(4, 120, 87, .3); } .btn.ok:hover:not(:disabled) { background: #065f46; }
 .btn.warn { background: var(--warn); } .btn.warn:hover:not(:disabled) { background: #92400e; }
 .btn.bad { background: var(--bad); } .btn.bad:hover:not(:disabled) { background: #991b1b; }

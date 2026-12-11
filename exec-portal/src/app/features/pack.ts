@@ -85,7 +85,7 @@ import { AuthStore } from '../core/auth';
               <div class="rej"><b>Sent back by {{ b.accountantName || 'the accountant' }}</b><span>{{ it.accountantDecisionComment || it.decisionComment || 'No reason given' }}</span>@if (it.resubmittedAsBatchNumber) { <span class="muted sm">Resubmitted on {{ it.resubmittedAsBatchNumber }}</span> }</div>
             } @else if (b.can.accountant) {
               <div class="dec two">
-                <button type="button" class="btn sm" [class.ok]="it.accountantDecision === 'Approved'" [class.ghost]="it.accountantDecision !== 'Approved'" (click)="accDecide(it, it.accountantDecision === 'Approved' ? 'Pending' : 'Approved')" [disabled]="busy()">👍 Approve</button>
+                <button type="button" class="btn sm" [class.ok]="it.accountantDecision === 'Approved'" [class.navy]="it.accountantDecision !== 'Approved'" (click)="accDecide(it, it.accountantDecision === 'Approved' ? 'Pending' : 'Approved')" [disabled]="busy()">👍 Approve</button>
                 <button type="button" class="btn sm" [class.bad]="it.accountantDecision === 'SentBack'" [class.ghost]="it.accountantDecision !== 'SentBack'" (click)="it.accountantDecision === 'SentBack' ? accDecide(it, 'Pending') : askSendBack(it)" [disabled]="busy()">↩ Send back</button>
               </div>
               @if (sendingBack() === it.id) {
@@ -97,7 +97,7 @@ import { AuthStore } from '../core/auth';
             } @else if (b.can.direct) {
               @if (it.accountantDecisionComment) { <div class="muted sm">Accountant: “{{ it.accountantDecisionComment }}”</div> }
               <div class="dec">
-                <button type="button" class="btn sm" [class.ok]="it.decisionStatus === 'Approved'" [class.ghost]="it.decisionStatus !== 'Approved'" (click)="decide(it, 'Approved')" [disabled]="busy()">👍 Approve</button>
+                <button type="button" class="btn sm" [class.ok]="it.decisionStatus === 'Approved'" [class.navy]="it.decisionStatus !== 'Approved'" (click)="decide(it, 'Approved')" [disabled]="busy()">👍 Approve</button>
                 <button type="button" class="btn sm" [class.warn]="it.decisionStatus === 'Queried'" [class.ghost]="it.decisionStatus !== 'Queried'" (click)="ask(it, 'Queried')" [disabled]="busy()">❓ Query</button>
                 <button type="button" class="btn sm" [class.bad]="it.decisionStatus === 'Rejected'" [class.ghost]="it.decisionStatus !== 'Rejected'" (click)="ask(it, 'Rejected')" [disabled]="busy()">👎 Reject</button>
               </div>
@@ -132,7 +132,7 @@ import { AuthStore } from '../core/auth';
           <h2>Sign as director</h2>
           @if (pending() > 0) {
             <p class="note">{{ pending() }} payment{{ pending() === 1 ? '' : 's' }} still need{{ pending() === 1 ? 's' : '' }} a decision above.</p>
-            <button type="button" class="btn ghost block" (click)="approveAll()" [disabled]="busy()">Approve all {{ pending() }} pending</button>
+            <button type="button" class="btn navy block" (click)="approveAll()" [disabled]="busy()">Approve all {{ pending() }} pending</button>
           } @else {
             <ul class="facts">
               <li>{{ b.companyName }} pays <b>{{ approvedAmount() | currency:'ZAR':'R ':'1.2-2' }}</b> across <b>{{ count('Approved') }}</b> approved payment{{ count('Approved') === 1 ? '' : 's' }}.</li>
