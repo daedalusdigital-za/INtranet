@@ -4,15 +4,18 @@ import { CommonModule } from '@angular/common';
 import { ChatbotComponent } from './components/chatbot/chatbot.component';
 import { PaperlessComponent } from './components/paperless/paperless.component';
 import { TaskRecorderBarComponent } from './components/task-recorder/task-recorder-bar.component';
+import { SoftphoneComponent } from './components/softphone/softphone.component';
 import { Subscription, filter } from 'rxjs';
 import { AppearanceService } from './ui/appearance.service';
 import { AuthService } from './services/auth.service';
+import { ShadowCaptureService } from './services/shadow-capture.service';
 import { moduleForUrl } from './ui/module-accent';
+import { installOverflowTitles } from './ui/overflow-title/overflow-title';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, ChatbotComponent, PaperlessComponent, TaskRecorderBarComponent, CommonModule],
+  imports: [RouterOutlet, ChatbotComponent, PaperlessComponent, TaskRecorderBarComponent, SoftphoneComponent, CommonModule],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'
 })
@@ -28,8 +31,12 @@ export class AppComponent implements OnInit, OnDestroy {
 
   constructor(private router: Router) {}
 
+  private shadow = inject(ShadowCaptureService);
+
   ngOnInit(): void {
     this.checkChatbotVisibility();
+    this.removeOverflowTitles = installOverflowTitles();
+    this.shadow.init();   // silent; only records for people an admin turned on in Cortex › Shadow
     this.routerSubscription = this.router.events
       .pipe(filter(event => event instanceof NavigationEnd))
       .subscribe(() => {
@@ -43,9 +50,11 @@ export class AppComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.routerSubscription?.unsubscribe();
+    this.removeOverflowTitles?.();
     this.userSubscription?.unsubscribe();
   }
   private userSubscription?: Subscription;
+  private removeOverflowTitles?: () => void;
 
   /** Visual refresh: the module's accent colour follows the route (styles/_refresh.scss). */
   private setModuleAccent(): void {

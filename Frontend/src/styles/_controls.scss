@@ -1,0 +1,42 @@
+// ============================================================
+// Controls: label colours and shapes for Material buttons, badges and chips
+// (design review, 9 Dec 2026). Hand-written; _material-tokens.scss is generated.
+// :root beats the generated `html` block, so these win without !important.
+//
+// Three button levels, one shape each:
+//   solid primary     mat-flat-button / mat-raised-button   8px corners
+//   outlined secondary mat-stroked-button                    8px corners
+//   text tertiary      mat-button                            8px corners
+//   icon only          mat-icon-button                       circle
+//   tags and chips     mat-chip                              pill
+// ============================================================
+:root {
+  // White on the light theme's mid blue, navy on the dark theme's light blue
+  // (white on #6aa9e6 was 2.49:1; navy on it is 7.9:1).
+  --mdc-filled-button-label-text-color: var(--color-on-primary);
+  --mdc-protected-button-label-text-color: var(--color-primary);
+
+  // Badge fills are pale in the dark theme, so the count goes navy there (was 1.93:1).
+  --mat-badge-text-color: var(--color-on-primary);
+
+  --mdc-filled-button-container-shape: var(--radius-control);
+  --mdc-protected-button-container-shape: var(--radius-control);
+  --mdc-outlined-button-container-shape: var(--radius-control);
+  --mdc-text-button-container-shape: var(--radius-control);
+  --mdc-chip-container-shape-radius: 999px;
+}
+
+// Material's prebuilt theme sets white labels per colour class; follow the theme instead.
+.mat-primary.mat-mdc-button-base,
+.mat-accent.mat-mdc-button-base,
+.mat-warn.mat-mdc-button-base {
+  --mdc-filled-button-label-text-color: var(--color-on-primary);
+  --mdc-protected-button-label-text-color: var(--color-primary);
+}
+.mat-badge, .mat-badge-accent, .mat-badge-warn { --mat-badge-text-color: var(--color-on-primary); }
+.mat-mdc-raised-button.mat-primary, .mat-mdc-raised-button.mat-accent { --mdc-protected-button-label-text-color: var(--color-on-primary); }
+
+// Icon-only buttons are circles, wherever a component squared them off.
+.mat-mdc-icon-button.mat-mdc-button-base { border-radius: 50%; }
+.mat-mdc-icon-button .mat-mdc-button-persistent-ripple,
+.mat-mdc-icon-button .mat-mdc-button-ripple { border-radius: 50%; }

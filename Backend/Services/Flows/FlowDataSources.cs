@@ -24,7 +24,11 @@ namespace ProjectTracker.API.Services.Flows
     public class FlowDataSources : IFlowDataSources
     {
         private readonly ApplicationDbContext _db;
-        public FlowDataSources(ApplicationDbContext db) { _db = db; }
+        private readonly IConfiguration _cfg;
+        public FlowDataSources(ApplicationDbContext db, IConfiguration cfg) { _db = db; _cfg = cfg; }
+
+        /// <summary>Address staff open the intranet on, for links in emails (Intranet:PublicUrl, else the office LAN address).</summary>
+        private string IntranetUrl() => (_cfg["Intranet:PublicUrl"] ?? _cfg["App:PublicUrl"] ?? "http://192.168.10.151:4200").TrimEnd('/');
 
         private static readonly string[] ShipmentFields =
         {
@@ -51,6 +55,13 @@ namespace ProjectTracker.API.Services.Flows
             new("overdue_flow_tasks", "Overdue flow tasks",
                 "Flow tasks/approvals still open after their due date (for escalation digests).",
                 "flowtask", Array.Empty<string>(), new[] { "id", "title", "assignee", "runNumber", "dueAt", "hoursOverdue" }),
+            new("stock_not_updated", "Warehouses with stock not updated",
+                "Active warehouses whose stock has not been updated on the intranet for N weekdays (weekends don't count). Yields one item listing every warehouse when at least one is overdue.",
+                "stockcheck", new[] { "days (default 3, weekdays)" },
+                new[] { "overdueCount", "warehouseCount", "days", "overdueNames", "lastUpdatedList", "checkedOn", "intranetUrl", "stockUrl", "html.table" }),
+            new("ai_insight", "AI insight digest",
+                "One item a day for an AI insight (feature = ai.flow.dispatch_nudge | ai.flow.pod_chase | ai.flow.pod_typos | ai.flow.shadow_proposals) when it has something to report: counts and a text list for the model to read. Optional weekday=Monday.",
+                "ai_insight", new[] { "feature", "weekday (optional)" }, new[] { "count", "summary", "list", "checkedOn" }),
         };
 
         public async Task<List<FlowSourceItem>> QueryAsync(string key, Dictionary<string, string>? p, CancellationToken ct)
@@ -104,12 +115,109 @@ namespace ProjectTracker.API.Services.Flows
                             ["hoursOverdue"] = Math.Round((now - t.DueAt!.Value).TotalHours, 1)
                         })).ToList();
                     }
+                case "stock_not_updated":
+                    return await StockNotUpdatedAsync((int)Math.Max(1, Hours("days", 3)), ct);
+                case "ai_insight":
+                    return await Services.AI.AiInsightData.FlowItemsAsync(_db, p, ct);
                 case "none":
                 case "":
                     return new List<FlowSourceItem>();
                 default:
                     throw new InvalidOperationException($"Unknown data source '{key}'");
             }
+        }
+
+        private sealed record StockCheckRow(string Name, DateTime? LastSast, string? By, int Idle, bool Overdue);
+
+        /// <summary>Weekdays that passed in full after <paramref name="from"/>'s date and before <paramref name="to"/>'s date.</summary>
+        internal static int WeekdaysBetween(DateTime from, DateTime to)
+        {
+            var n = 0;
+            for (var d = from.Date.AddDays(1); d < to.Date; d = d.AddDays(1))
+                if (d.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)) n++;
+            return n;
+        }
+
+        /// <summary>
+        /// Last time stock moved or was counted for each active warehouse (ledger movements, warehouse inventory,
+        /// building stock-on-hand imports). One item when any warehouse has gone <paramref name="days"/> weekdays without an update.
+        /// </summary>
+        private async Task<List<FlowSourceItem>> StockNotUpdatedAsync(int days, CancellationToken ct)
+        {
+            var sastNow = DateTime.UtcNow.AddHours(2);
+            var warehouses = await _db.Warehouses.AsNoTracking()
+                .Where(w => w.Status == "Active")
+                .Select(w => new
+                {
+                    w.Name,
+                    Moved = _db.WarehouseStockMovements.Where(m => m.WarehouseId == w.Id).Max(m => (DateTime?)m.CreatedAt),
+                    Inventory = _db.WarehouseInventory.Where(i => i.WarehouseId == w.Id).Max(i => (DateTime?)i.UpdatedAt),
+                    Building = _db.BuildingInventory.Where(b => b.Building!.WarehouseId == w.Id).Max(b => (DateTime?)b.UpdatedAt),
+                    By = _db.WarehouseStockMovements.Where(m => m.WarehouseId == w.Id).OrderByDescending(m => m.CreatedAt).Select(m => m.CreatedBy).FirstOrDefault()
+                })
+                .ToListAsync(ct);
+
+            var rows = warehouses.Select(w =>
+            {
+                var last = new[] { w.Moved, w.Inventory, w.Building }.Where(d => d.HasValue).Select(d => d!.Value).DefaultIfEmpty().Max();
+                var hasLast = last != default;
+                var lastSast = hasLast ? last.AddHours(2) : (DateTime?)null;
+                var idle = lastSast.HasValue ? WeekdaysBetween(lastSast.Value, sastNow) : int.MaxValue;
+                return new StockCheckRow(w.Name, lastSast, w.By, idle, idle >= days);
+            }).OrderByDescending(r => r.Idle).ThenBy(r => r.Name).ToList();
+
+            var overdue = rows.Where(r => r.Overdue).ToList();
+            if (overdue.Count == 0) return new List<FlowSourceItem>();
+
+            static string Line(StockCheckRow r) =>
+                $"{(r.Overdue ? "⚠ " : "✓ ")}{r.Name}: " +
+                (r.LastSast is not { } at ? "no stock on the intranet yet"
+                    : $"last updated {at:ddd dd MMM yyyy HH:mm}{(string.IsNullOrWhiteSpace(r.By) ? "" : $" by {r.By}")} · {r.Idle} weekday{(r.Idle == 1 ? "" : "s")} without an update");
+
+            var data = new JsonObject
+            {
+                ["overdueCount"] = overdue.Count,
+                ["warehouseCount"] = rows.Count,
+                ["days"] = days,
+                ["overdueNames"] = string.Join(", ", overdue.Select(r => r.Name)),
+                ["lastUpdatedList"] = string.Join("\n", rows.Select(r => Line(r))),
+                ["checkedOn"] = sastNow.ToString("dddd dd MMMM yyyy"),
+                ["intranetUrl"] = IntranetUrl(),
+                ["stockUrl"] = IntranetUrl() + "/stock-management",
+                ["html"] = new JsonObject { ["table"] = StockTableHtml(rows) },
+            };
+            // Keyed by day so a manual re-run the same day doesn't double up while a run is still open
+            return new List<FlowSourceItem> { new("stockcheck", sastNow.ToString("yyyy-MM-dd"), data) };
+        }
+
+        /// <summary>Email-safe table (inline styles) of every warehouse; overdue rows in red. All values are escaped here.</summary>
+        private static string StockTableHtml(List<StockCheckRow> rows)
+        {
+            static string E(string? v) => System.Net.WebUtility.HtmlEncode(v ?? "");
+            const string th = "padding:10px 12px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#6b7280;text-align:left;border-bottom:2px solid #dc2626;";
+            var sb = new System.Text.StringBuilder();
+            sb.Append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;font-family:Segoe UI,Arial,sans-serif;font-size:14px;\">");
+            sb.Append($"<tr><th style=\"{th}\">Warehouse</th><th style=\"{th}\">Last updated</th><th style=\"{th}\">By</th><th style=\"{th}text-align:center;\">Weekdays</th><th style=\"{th}\">Status</th></tr>");
+            foreach (var r in rows)
+            {
+                var bg = r.Overdue ? "#fef2f2" : "#ffffff";
+                var edge = r.Overdue ? "border-left:4px solid #dc2626;" : "border-left:4px solid #16a34a;";
+                var td = $"padding:11px 12px;border-bottom:1px solid #fecaca;background:{bg};";
+                var when = r.LastSast is { } at ? $"{at:ddd dd MMM yyyy}<br><span style=\"color:#6b7280;font-size:12px;\">{at:HH:mm}</span>" : "<span style=\"color:#6b7280;\">Never</span>";
+                var idle = r.LastSast == null ? "–" : r.Idle.ToString();
+                var pill = r.Overdue
+                    ? "<span style=\"display:inline-block;padding:3px 10px;border-radius:999px;background:#dc2626;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:.04em;\">OVERDUE</span>"
+                    : "<span style=\"display:inline-block;padding:3px 10px;border-radius:999px;background:#dcfce7;color:#166534;font-size:11px;font-weight:700;letter-spacing:.04em;\">UP TO DATE</span>";
+                sb.Append("<tr>")
+                  .Append($"<td style=\"{td}{edge}font-weight:600;color:{(r.Overdue ? "#991b1b" : "#111827")};\">{E(r.Name)}</td>")
+                  .Append($"<td style=\"{td}color:#111827;\">{when}</td>")
+                  .Append($"<td style=\"{td}color:#374151;\">{E(string.IsNullOrWhiteSpace(r.By) ? "–" : r.By)}</td>")
+                  .Append($"<td style=\"{td}text-align:center;font-size:18px;font-weight:700;color:{(r.Overdue ? "#dc2626" : "#16a34a")};\">{idle}</td>")
+                  .Append($"<td style=\"{td}\">{pill}</td>")
+                  .Append("</tr>");
+            }
+            sb.Append("</table>");
+            return sb.ToString();
         }
 
         private async Task<List<FlowSourceItem>> ShipmentsAsync(List<int> ids, CancellationToken ct)

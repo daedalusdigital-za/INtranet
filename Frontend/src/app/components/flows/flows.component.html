@@ -45,7 +45,7 @@
               <h2 class="fl-nav-label">{{ g.label }}</h2>
               @for (s of g.items; track s.tab) {
                 <button type="button" class="fl-nav-link" [class.active]="selectedTab === s.tab" [class.cortex]="s.tab === TAB.cortex"
-                        [attr.aria-current]="selectedTab === s.tab ? 'page' : null" [title]="s.hint" (click)="selectedTab = s.tab">
+                        [attr.aria-current]="selectedTab === s.tab ? 'page' : null" [title]="s.hint" (click)="s.tab === TAB.cortex ? openCortex() : selectedTab = s.tab">
                   <mat-icon aria-hidden="true">{{ s.icon }}</mat-icon>
                   <span class="fl-nav-text">{{ s.label }}</span>
                   @if (s.count) { <span class="fl-nav-count" [class.live]="s.live">{{ s.count }}</span> }
@@ -511,6 +511,36 @@
               </div>
             </div>
 
+            @if (canOpenCortex()) {
+              <button type="button" class="fl-shadow-cta" (click)="openShadow()">
+                <mat-icon>blur_on</mat-icon>
+                <span><b>Shadow — learn tasks from how people work</b><small>Pick people in Cortex and Welly groups what they do into tasks it can run. Opens Cortex › Shadow.</small></span>
+                <mat-icon class="go">chevron_right</mat-icon>
+              </button>
+            }
+
+            <h3 class="fl-level-head"><mat-icon>precision_manufacturing</mat-icon>AI workers &amp; AI insight flows<small>Welly does the routine itself on a schedule; results go to the <a routerLink="/welly/prepared">Welly inbox</a> or a task</small></h3>
+            @if (aiAutoFlows().length) {
+              <div class="fl-def-grid">
+                @for (f of aiAutoFlows(); track f.id) {
+                  <div class="fl-def clickable" [class.off]="!f.isEnabled" (click)="viewFlow(f)" [attr.data-flow]="f.id">
+                    <div class="fl-def-head">
+                      <mat-icon class="trig" [matTooltip]="isWorkerFlow(f) ? 'AI worker' : triggerLabel(f)">{{ isWorkerFlow(f) ? 'precision_manufacturing' : triggerIcon(f) }}</mat-icon>
+                      <div class="t"><b>{{ f.name }}</b><small>{{ f.departmentName || 'All departments' }} · {{ isWorkerFlow(f) ? 'AI worker' : 'AI insight · ' + triggerLabel(f) }} · {{ f.isEnabled ? 'On' : 'Off' }}</small></div>
+                      @if (isDesigner()) { <mat-slide-toggle [checked]="f.isEnabled" (click)="$event.stopPropagation()" (change)="toggleFlow(f)" [matTooltip]="f.isEnabled ? 'Switch off' : 'Switch on'" [aria-label]="(f.isEnabled ? 'Switch off ' : 'Switch on ') + f.name"></mat-slide-toggle> }
+                    </div>
+                    <p>{{ f.description }}</p>
+                    <div class="fl-def-foot" (click)="$event.stopPropagation()">
+                      <span>{{ f.runCount }} runs</span>
+                      <span class="spacer"></span>
+                      <button mat-button (click)="viewFlow(f)"><mat-icon>account_tree</mat-icon>Diagram</button>
+                      @if (f.canStart) { <button mat-flat-button color="primary" (click)="startFlow(f)"><mat-icon>play_arrow</mat-icon>Run now</button> }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+
             <h3 class="fl-level-head"><mat-icon>smart_toy</mat-icon>Welly runs flows<small>Flows with steps Welly prepares</small></h3>
             @if (aiFlows().length) {
               <div class="fl-def-grid">
@@ -566,11 +596,15 @@
                       <div class="t"><b>{{ t.name }}</b><small>{{ t.steps.length }} steps · {{ t.createdByName || 'Someone' }} · {{ t.runCount }} run{{ t.runCount === 1 ? '' : 's' }}</small></div>
                     </div>
                     @if (t.description) { <p>{{ t.description }}</p> }
+                    @if (t.issues?.length) {
+                      <p class="issues" [matTooltip]="issueText(t)"><mat-icon>warning_amber</mat-icon>May break: {{ t.issues!.length }} step{{ t.issues!.length === 1 ? '' : 's' }} point at something that changed</p>
+                    }
                     @if (askedFor(t).length) { <p class="asks"><mat-icon>help_outline</mat-icon>Asks for: {{ askedFor(t).join(', ') }}</p> }
                     <div class="fl-def-foot">
                       <span class="spacer"></span>
+                      <button mat-icon-button (click)="previewRecording(t)" matTooltip="Preview the steps" aria-label="Preview the steps"><mat-icon>visibility</mat-icon></button>
                       @if (t.canEdit) {
-                        <button mat-icon-button (click)="editRecording(t)" matTooltip="Edit steps" aria-label="Edit steps"><mat-icon>edit</mat-icon></button>
+                        <button mat-icon-button (click)="editRecording(t)" matTooltip="Review and edit the steps" aria-label="Review and edit the steps"><mat-icon>edit</mat-icon></button>
                         <button mat-icon-button (click)="deleteRecording(t)" matTooltip="Delete" aria-label="Delete"><mat-icon>delete_outline</mat-icon></button>
                       }
                       <button mat-flat-button color="primary" (click)="runRecording(t)" [disabled]="recorder.recording()"><mat-icon>smart_toy</mat-icon>Run with Welly</button>
@@ -591,12 +625,17 @@
           </section>
         }
 
+        <!-- ════════ FINDINGS (Welly inbox) ════════ -->
+        @case (8) {
+          <app-welly-inbox [embedded]="true"></app-welly-inbox>
+        }
+
         <!-- ════════ CORTEX ════════ -->
         @case (6) {
-          <app-flow-cortex [flows]="flows()" [templates]="templates()" [catalog]="catalog()" [stats]="stats()" [isDesigner]="isDesigner()"
-                           (viewFlow)="viewFlow($event)" (startFlow)="startFlow($event)" (useTemplate)="useTemplate($event)"
-                           (newHumanFlow)="newOpsFlowFor($event.dept, $event.owner)" (openHuman)="openHuman($event.dept, $event.personKey)"
-                           (designFlow)="newFlow()" (flowsChanged)="loadAll()"></app-flow-cortex>
+          <app-empty-state icon="hub" title="Cortex has its own place now"
+            message="The company map moved to Oversight › Cortex, with its own pages for the overview, the map and the system map.">
+            @if (canOpenCortex()) { <button mat-flat-button color="primary" (click)="openCortex()">Open Cortex</button> }
+          </app-empty-state>
         }
           }
           </div>

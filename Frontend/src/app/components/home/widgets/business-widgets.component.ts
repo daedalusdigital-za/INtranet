@@ -105,7 +105,7 @@ export interface TrackerStep {
     .tone-warn .pt-ic { background: var(--color-warn-soft); color: var(--color-warn); }
     .tone-danger .pt-ic { background: var(--color-danger-soft); color: var(--color-danger); }
     .pt-ic mat-icon { font-size: 20px; width: 20px; height: 20px; }
-    .pt-badge { position: absolute; top: -6px; right: -8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--color-danger); color: #fff; font: 700 var(--text-xs)/18px var(--font-sans, inherit); font-style: normal; }
+    .pt-badge { position: absolute; top: -6px; right: -8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--color-danger); color: var(--color-on-primary); font: 700 var(--text-xs)/18px var(--font-sans, inherit); font-style: normal; }
     .tone-warn .pt-badge { background: var(--color-warn); }
     .pt-n { font-size: var(--text-xl); font-weight: 800; line-height: 1.1; margin-top: 4px; }
     .pt-t { font-size: var(--text-xs); font-weight: 700; color: var(--color-text-2); }

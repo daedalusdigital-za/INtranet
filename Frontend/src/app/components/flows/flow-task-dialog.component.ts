@@ -47,7 +47,7 @@ import { ConfirmService } from '../../ui/confirm.service';
             @if (w.status === 'suggested') {
               <div class="ftd-welly-foot">
                 <span>I've filled the form in. Check it, then click <b>Do it</b>.</span>
-                <button mat-button type="button" (click)="notRight()" [disabled]="busy"><mat-icon>thumb_down_off_alt</mat-icon>Not right</button>
+                <button data-welly="flows.task.not-right" mat-button type="button" (click)="notRight()" [disabled]="busy"><mat-icon>thumb_down_off_alt</mat-icon>Not right</button>
               </div>
             }
             @if (w.status === 'rejected' && w.reason) { <div class="ftd-welly-sum muted">Your note: “{{ w.reason }}”</div> }
@@ -113,10 +113,10 @@ import { ConfirmService } from '../../ui/confirm.service';
       <button mat-button mat-dialog-close [disabled]="busy">Close</button>
       @if (mode === 'complete') {
         @if (task.kind === 'approval') {
-          <button mat-stroked-button color="warn" (click)="decide('rejected')" [disabled]="busy || !formValid()"><mat-icon>close</mat-icon>Reject</button>
-          <button mat-flat-button color="primary" (click)="decide('approved')" [disabled]="busy || !formValid()"><mat-icon>check</mat-icon>Approve</button>
+          <button data-welly="flows.task.reject" mat-stroked-button color="warn" (click)="decide('rejected')" [disabled]="busy || !formValid()"><mat-icon>close</mat-icon>Reject</button>
+          <button data-welly="flows.task.approve" mat-flat-button color="primary" (click)="decide('approved')" [disabled]="busy || !formValid()"><mat-icon>check</mat-icon>Approve</button>
         } @else {
-          <button mat-flat-button color="primary" (click)="decide('completed')" [disabled]="busy || !formValid()">
+          <button data-welly="flows.task.done" mat-flat-button color="primary" (click)="decide('completed')" [disabled]="busy || !formValid()">
             @if (busy) { <mat-spinner diameter="18"></mat-spinner> } @else { <mat-icon>{{ wellyUntouched() ? 'smart_toy' : 'task_alt' }}</mat-icon> } {{ wellyUntouched() ? 'Do it' : 'Mark done' }}
           </button>
         }

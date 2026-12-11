@@ -29,7 +29,7 @@ namespace ProjectTracker.API.Controllers.Finance;
 [Authorize]
 [ApiController]
 [Route("api/finance/packs")]
-[RequireModule("finance", AlsoAllowRoles = "Finance,Sales,Manager,Admin")]
+[RequireModule("finance", "sales", AlsoAllowRoles = "Finance,Sales,Manager,Admin")]
 public class FinancePacksController : ControllerBase
 {
     private readonly ApplicationDbContext _db;
@@ -470,6 +470,7 @@ public class FinancePacksController : ControllerBase
     /// and run the pack rules. The user always confirms the invoice number before the pack is saved.
     /// </summary>
     [HttpPost("detect")]
+    [RequireModule("finance", AlsoAllowRoles = "Finance,Admin")]
     [RequestSizeLimit(60_000_000)]
     public async Task<IActionResult> Detect([FromForm] IFormFile file, [FromServices] ServerOcrService ocr)
     {
@@ -488,6 +489,7 @@ public class FinancePacksController : ControllerBase
 
     /// <summary>Re-run the page classification + rules on a stored pack (e.g. after OCR is installed).</summary>
     [HttpPost("{id:int}/reanalyse")]
+    [RequireModule("finance", AlsoAllowRoles = "Finance,Admin")]
     public async Task<IActionResult> Reanalyse(int id, [FromServices] ServerOcrService ocr)
     {
         var p = await _db.InvoicePacks.Include(x => x.Files).FirstOrDefaultAsync(x => x.Id == id);
@@ -551,6 +553,7 @@ public class FinancePacksController : ControllerBase
 
     /// <summary>Upload one scanned PDF (or image) that is the whole pack.</summary>
     [HttpPost("upload")]
+    [RequireModule("finance", AlsoAllowRoles = "Finance,Admin")]
     [RequestSizeLimit(60_000_000)]
     public async Task<IActionResult> Upload([FromForm] UploadForm form, [FromServices] ServerOcrService ocr)
     {
@@ -599,6 +602,7 @@ public class FinancePacksController : ControllerBase
     /// and a merged PDF is produced as the pack file. Later this is where intranet-held documents get pulled in.
     /// </summary>
     [HttpPost("assemble")]
+    [RequireModule("finance", AlsoAllowRoles = "Finance,Admin")]
     [RequestSizeLimit(120_000_000)]
     public async Task<IActionResult> Assemble([FromForm] AssembleForm form, [FromServices] ServerOcrService ocr)
     {
@@ -793,6 +797,7 @@ public class FinancePacksController : ControllerBase
     /// invoiced more than once), and everything is kept server-side under the returned batchId until commit.
     /// </summary>
     [HttpPost("batch")]
+    [RequireModule("finance", AlsoAllowRoles = "Finance,Admin")]
     [RequestSizeLimit(400_000_000)]
     public async Task<IActionResult> BatchDetect([FromForm] List<IFormFile> files, [FromServices] ServerOcrService ocr)
     {
@@ -968,6 +973,7 @@ public class FinancePacksController : ControllerBase
 
     /// <summary>Re-run the page analysis + checks for an arbitrary set of pages of a batch (after the user re-arranges).</summary>
     [HttpPost("batch/{batchId}/analyse")]
+    [RequireModule("finance", AlsoAllowRoles = "Finance,Admin")]
     public async Task<IActionResult> BatchAnalyse(string batchId, [FromBody] List<int> pages)
     {
         var st = await LoadBatchAsync(batchId);
@@ -1033,6 +1039,7 @@ public class FinancePacksController : ControllerBase
     /// others; failures come back per group. A split log and the per-pack records are returned for export.
     /// </summary>
     [HttpPost("batch/{batchId}/commit")]
+    [RequireModule("finance", AlsoAllowRoles = "Finance,Admin")]
     public async Task<IActionResult> BatchCommit(string batchId, [FromBody] BatchCommitForm form)
     {
         var st = await LoadBatchAsync(batchId);
@@ -1108,6 +1115,7 @@ public class FinancePacksController : ControllerBase
     }
 
     [HttpDelete("batch/{batchId}")]
+    [RequireModule("finance", AlsoAllowRoles = "Finance,Admin")]
     public IActionResult BatchDiscard(string batchId)
     {
         if (!Regex.IsMatch(batchId, @"^[a-f0-9]{32}$")) return BadRequest();
@@ -1204,6 +1212,7 @@ public class FinancePacksController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [RequireModule("finance", AlsoAllowRoles = "Finance,Admin")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateDto dto)
     {
         var p = await _db.InvoicePacks.FirstOrDefaultAsync(x => x.Id == id);

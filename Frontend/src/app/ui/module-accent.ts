@@ -2,7 +2,7 @@
  * Visual refresh: which module a route belongs to, for its accent colour (data-module on
  * <body>, see styles/_refresh.scss) and the sidebar icon colours.
  */
-export type ModuleKey = 'home' | 'docs' | 'projects' | 'sales' | 'logistics' | 'stock' | 'tenders' | 'people' | 'finance' | 'admin';
+export type ModuleKey = 'home' | 'docs' | 'projects' | 'sales' | 'logistics' | 'stock' | 'tenders' | 'people' | 'finance' | 'admin' | 'cortex';
 
 const PREFIXES: Array<[string, ModuleKey]> = [
   ['/dashboard', 'home'], ['/calendar', 'home'], ['/messages', 'home'], ['/emails', 'home'], ['/welcome', 'home'], ['/profile', 'home'],
@@ -14,6 +14,7 @@ const PREFIXES: Array<[string, ModuleKey]> = [
   ['/tenders', 'tenders'],
   ['/people', 'people'],
   ['/finance', 'finance'], ['/directors', 'finance'], ['/treasury', 'finance'], ['/executive', 'finance'],
+  ['/cortex', 'cortex'],
   ['/settings', 'admin'], ['/user-management', 'admin'], ['/management', 'admin'], ['/flows', 'admin'], ['/support-ticket', 'admin'],
 ];
 

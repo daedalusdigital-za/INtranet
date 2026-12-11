@@ -24,7 +24,8 @@
   --color-surface-3: #e6e9f3;
   --color-text: #1a1936;
   --color-text-2: #4b5070;
-  --color-text-3: #737896;
+  --color-text-3: #5b6577;          // 5.9:1 on white, 5.3:1 on surface-2 (design review Dec 2026: was 4.32:1)
+  --color-text-small: #4b5567;      // text under 13px (chart ticks, legends)
   --color-line: #dcdfeb;
   --color-line-strong: #c5c9da;
 
@@ -71,7 +72,7 @@
   // Material's rem-based components grow with them.
   --text-scale: 1;
   --text-xs: calc(13px * var(--text-scale)); // 13px is the smallest text anywhere (review: text went down to 10px)
-  --text-sm: calc(13px * var(--text-scale));
+  --text-sm: calc(14px * var(--text-scale)); // body copy (design review Dec 2026: 13px read too small); --text-xs stays 13px for secondary text
   --text-md: calc(14px * var(--text-scale));
   --text-lg: calc(16px * var(--text-scale));
   --text-xl: calc(18px * var(--text-scale));
@@ -119,6 +120,7 @@
   --acc-people: #db2777;    --acc-people-soft: #fdeef5;
   --acc-finance: #ca8a04;   --acc-finance-soft: #fef8e6;
   --acc-admin: #475569;     --acc-admin-soft: #f1f4f7;
+  --acc-cortex: #c026d3;    --acc-cortex-soft: #fdf0fe;
   --accent: var(--color-primary);
   --accent-soft: var(--color-primary-soft);
 
@@ -166,6 +168,7 @@
   --color-text: #eceef9;
   --color-text-2: #b8bcd8;
   --color-text-3: #979cbd;
+  --color-text-small: #b8bcd8;
   --color-line: #353a6c;
   --color-line-strong: #4b5190;
   --color-ok: #5cc995;
@@ -205,6 +208,7 @@
   --acc-people: #f472b6;    --acc-people-soft: #3a1830;
   --acc-finance: #eab308;   --acc-finance-soft: #352a0c;
   --acc-admin: #a3b1c6;     --acc-admin-soft: #232a3a;
+  --acc-cortex: #e879f9;    --acc-cortex-soft: #3a1740;
   --page-bg: #0e0f22;
   --sidebar-top: #0a0b1c;
   --sidebar-bottom: #15163a;

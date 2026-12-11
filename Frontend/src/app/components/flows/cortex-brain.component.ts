@@ -41,12 +41,14 @@ function ticks(count: number, r: number, len: number, color: THREE.ColorRepresen
   return new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
 }
 /** Soft glowing disc that always faces the camera. */
+/** Glows add light on a dark sky; on the light theme they're drawn normally, or they'd vanish into the white. */
+let BLEND: THREE.Blending = THREE.AdditiveBlending;
 function glow(color: string, size: number, opacity = 1) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!;
   const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, color); gr.addColorStop(0.25, color); gr.addColorStop(1, 'rgba(0,0,0,0)');
   x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(size); return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity, depthWrite: false, blending: BLEND })); s.scale.setScalar(size); return s;
 }
 
 /**
@@ -56,6 +58,7 @@ function glow(color: string, size: number, opacity = 1) {
  */
 @Component({
   selector: 'app-cortex-brain',
+  host: { '[class.light]': 'light()' },
   standalone: true,
   imports: [CommonModule, MatIconModule, MatTooltipModule],
   template: `
@@ -67,7 +70,7 @@ function glow(color: string, size: number, opacity = 1) {
       <button [class.on]="spin()" (click)="spin.set(!spin())" [matTooltip]="spin() ? 'Stop turning' : 'Turn slowly'" aria-label="Auto-rotate"><mat-icon>{{ spin() ? 'pause' : '3d_rotation' }}</mat-icon></button>
       <button [class.on]="showPeople()" (click)="showPeople.set(!showPeople())" matTooltip="People as dust around their department" aria-label="People"><mat-icon>groups</mat-icon></button>
     </div>
-    <div class="cb-hint"><mat-icon>touch_app</mat-icon>Drag to turn · scroll to zoom · hover to light up · click to inspect · double-click to fly in</div>
+    <div class="cb-hint"><mat-icon>touch_app</mat-icon>Drag to turn · {{ light() ? 'Ctrl + scroll' : 'scroll' }} to zoom · hover to light up · click to inspect · double-click to fly in</div>
     @if (hoverKey(); as k) { @if (tip(); as t) { <div class="cb-tip" [style.left.px]="tipPos().x" [style.top.px]="tipPos().y" [style.--c]="t.color"><b>{{ t.label }}</b><small>{{ t.sub }}</small></div> } }
   `,
   styles: [`
@@ -76,8 +79,11 @@ function glow(color: string, size: number, opacity = 1) {
     .cb-host:active { cursor: grabbing; }
     :host ::ng-deep .cb-label { pointer-events: none; white-space: nowrap; font: 600 var(--text-xs)/1.2 Inter, system-ui, sans-serif; color: #dbe4ff; text-shadow: 0 1px 6px rgba(0,0,0,.9), 0 0 2px rgba(0,0,0,1); letter-spacing: .01em; transform: translateY(-2px); transition: opacity .25s, color .25s; }
     :host ::ng-deep .cb-label.dim { opacity: .18; }
-    :host ::ng-deep .cb-label.lit { color: #fff; font-size: 12px; }
-    :host ::ng-deep .cb-label small { display: block; font-weight: 500; font-size: 9.5px; color: #9fb0d8; }
+    /* teams and sources crowd the centre: name them only when lit (hovered, picked, or next to what's picked) */
+    :host ::ng-deep .cb-label.l-dept:not(.lit), :host ::ng-deep .cb-label.l-source:not(.lit) { opacity: 0; }
+    :host ::ng-deep .cb-label.l-module { font-size: var(--text-xs); }
+    :host ::ng-deep .cb-label.lit { color: #fff; font-size: var(--text-xs); }
+    :host ::ng-deep .cb-label small { display: block; font-weight: 500; font-size: var(--text-xs); color: #9fb0d8; }
     :host ::ng-deep .cb-label.welly { font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: #ffe7b0; text-shadow: 0 0 18px rgba(245,185,66,.9), 0 1px 6px rgba(0,0,0,.9); }
     :host ::ng-deep .cb-label.welly small { color: #f5b942; letter-spacing: .04em; text-transform: none; }
     .cb-ctl { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 12px; background: rgba(8,15,35,.85); border: 1px solid rgba(120,140,200,.25); backdrop-filter: blur(6px); z-index: 2;
@@ -87,13 +93,26 @@ function glow(color: string, size: number, opacity = 1) {
         &.on { color: #f5b942; background: rgba(245,185,66,.12); } } }
     .cb-hint { position: absolute; left: 12px; top: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: rgba(8,15,35,.75); border: 1px solid rgba(120,140,200,.25); color: #8b9bc4; font-size: var(--text-xs); z-index: 2; pointer-events: none;
       mat-icon { font-size: 14px; width: 14px; height: 14px; } }
-    .cb-tip { position: absolute; z-index: 3; pointer-events: none; transform: translate(14px, 14px); padding: 6px 10px; border-radius: 8px; background: rgba(6,11,26,.92); border: 1px solid var(--c, #8b9bc4); box-shadow: 0 0 18px -4px var(--c, #8b9bc4); color: #fff; font-size: 12px; max-width: 260px;
-      b { display: block; } small { color: #9fb0d8; font-size: 11px; } }
+    .cb-tip { position: absolute; z-index: 3; pointer-events: none; transform: translate(14px, 14px); padding: 6px 10px; border-radius: 8px; background: rgba(6,11,26,.92); border: 1px solid var(--c, #8b9bc4); box-shadow: 0 0 18px -4px var(--c, #8b9bc4); color: #fff; font-size: var(--text-xs); max-width: 260px;
+      b { display: block; } small { color: #9fb0d8; font-size: var(--text-xs); } }
+    /* light theme */
+    :host(.light) { background: radial-gradient(ellipse at 50% 30%, #ffffff 0%, #f4f6fb 60%, #e9edf5 100%); border: 1px solid #e2e8f0; }
+    :host(.light) ::ng-deep .cb-label { color: #0f172a; text-shadow: 0 0 3px #fff, 0 0 6px #fff, 0 1px 2px rgba(255,255,255,.9); }
+    :host(.light) ::ng-deep .cb-label.lit { color: #000; }
+    :host(.light) ::ng-deep .cb-label small { color: #475569; }
+    :host(.light) ::ng-deep .cb-label.welly { color: #92400e; text-shadow: 0 0 6px #fff, 0 0 2px #fff; }
+    :host(.light) ::ng-deep .cb-label.welly small { color: #b45309; }
+    :host(.light) .cb-ctl { background: rgba(255,255,255,.95); border-color: #e2e8f0; box-shadow: 0 1px 3px rgba(15,23,42,.08);
+      button { color: #475569; &:hover { background: #f1f5f9; color: #0f172a; } &.on { color: #b45309; background: #fffbeb; } } }
+    :host(.light) .cb-hint { background: rgba(255,255,255,.92); border-color: #e2e8f0; color: #64748b; }
+    :host(.light) .cb-tip { background: #fff; color: #0f172a; box-shadow: 0 6px 20px rgba(15,23,42,.15); small { color: #475569; } }
   `]
 })
 export class CortexBrainComponent implements AfterViewInit, OnDestroy {
   nodes = input<BrainNode[]>([]);
   edges = input<BrainEdge[]>([]);
+  /** Light theme (Cortex › Map): pale sky, dark labels, and the page scrolls unless Ctrl/⌘ is held. */
+  light = input(false);
   selected = input<string | null>(null);
   /** Keys that belong to the followed process stream (in order), or null. */
   stream = input<string[] | null>(null);
@@ -141,6 +160,11 @@ export class CortexBrainComponent implements AfterViewInit, OnDestroy {
 
   ngAfterViewInit() {
     const el = this.host().nativeElement;
+    BLEND = this.light() ? THREE.NormalBlending : THREE.AdditiveBlending;
+    if (this.light()) {
+      // capture phase: a plain scroll never reaches the 3D controls, so the page scrolls; Ctrl/⌘ + scroll still zooms
+      el.addEventListener('wheel', (e: WheelEvent) => { if (!e.ctrlKey && !e.metaKey) e.stopPropagation(); }, { capture: true });
+    }
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -157,7 +181,7 @@ export class CortexBrainComponent implements AfterViewInit, OnDestroy {
     this.controls.maxPolarAngle = Math.PI * 0.62; this.controls.minPolarAngle = Math.PI * 0.12;
     this.controls.addEventListener('start', () => { this.camTarget = null; this.idleFor = 0; });
 
-    this.scene.fog = new THREE.FogExp2(0x050a18, 0.004);
+    this.scene.fog = new THREE.FogExp2(this.light() ? 0xf8fafc : 0x050a18, this.light() ? 0.0025 : 0.004);
 
     this.buildStars(); this.buildFloor(); this.buildWelly();
     this.ready = true;
@@ -184,13 +208,14 @@ export class CortexBrainComponent implements AfterViewInit, OnDestroy {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     this.stars = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.8, vertexColors: true, transparent: true, opacity: 0.55, sizeAttenuation: true, depthWrite: false }));
+    this.stars.visible = !this.light();
     this.scene.add(this.stars);
   }
 
   /** The floor: a fading grid, the three orbit rings the nodes sit over, and radial spokes. */
   private buildFloor() {
     this.floor = new THREE.Group(); this.floor.position.y = FLOOR_Y;
-    const grid = new THREE.GridHelper(200, 40, 0x1b3a6b, 0x0e1f3f); (grid.material as THREE.Material).transparent = true; (grid.material as THREE.Material).opacity = 0.35; (grid.material as THREE.Material).depthWrite = false;
+    const grid = new THREE.GridHelper(200, 40, this.light() ? 0xcbd5e1 : 0x1b3a6b, this.light() ? 0xe2e8f0 : 0x0e1f3f); (grid.material as THREE.Material).transparent = true; (grid.material as THREE.Material).opacity = 0.35; (grid.material as THREE.Material).depthWrite = false;
     this.floor.add(grid);
     for (const [r, c, o] of [[19, 0x22d3ee, 0.35], [36, 0xa78bfa, 0.3], [50, 0x64748b, 0.25]] as [number, number, number][]) {
       const ring = poly(0, r, c, o); ring.rotation.x = -Math.PI / 2; this.floor.add(ring);
@@ -222,7 +247,7 @@ export class CortexBrainComponent implements AfterViewInit, OnDestroy {
     const n = 360, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { const r = 6 + Math.random() * 6, th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1); pos.set([r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) * 0.6, r * Math.sin(ph) * Math.sin(th)], i * 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.wellyDust = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffe2a8, size: 0.2, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.wellyDust = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffe2a8, size: 0.2, transparent: true, opacity: 0.8, depthWrite: false, blending: BLEND }));
     this.welly.add(this.wellyDust);
     const lbl = this.makeLabel('Welly', 'the company brain · reads everything', 'welly'); lbl.position.set(0, -11.5, 0); this.welly.add(lbl);
     this.wellyPick = new THREE.Mesh(new THREE.SphereGeometry(6, 8, 8), new THREE.MeshBasicMaterial({ visible: false })); this.wellyPick.userData['key'] = 'welly'; this.welly.add(this.wellyPick);
@@ -277,7 +302,7 @@ export class CortexBrainComponent implements AfterViewInit, OnDestroy {
       const drop = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(home.x, FLOOR_Y, home.z), new THREE.Vector3(home.x, home.y - size, home.z)]), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.18, depthWrite: false }));
       const sub = nd.layer === 'dept' ? `${nd.people ?? 0} people${nd.mapped ? ` · ${nd.mapped} mapped` : ''}${nd.gaps ? ` · ${nd.gaps} gap${nd.gaps > 1 ? 's' : ''}` : ''}`
         : nd.layer === 'module' ? `${nd.flows ?? 0} flow${nd.flows === 1 ? '' : 's'}${nd.runs ? ` · ${nd.runs} live` : ''}${nd.gaps ? ` · ${nd.gaps} gap${nd.gaps > 1 ? 's' : ''}` : ''}` : 'outside source';
-      const label = this.makeLabel(nd.short ?? nd.label, sub); label.position.copy(home).add(new THREE.Vector3(0, -(size * 1.3 + 1.2), 0));
+      const label = this.makeLabel(nd.short ?? nd.label, sub, 'l-' + (nd.layer ?? 'module')); label.position.copy(home).add(new THREE.Vector3(0, -(size * 1.3 + 1.2), 0));
       this.scene.add(g, label, drop); this.pickables.push(pick);
       this.bodies.set(nd.key, { key: nd.key, node: nd, g, pick, spinner, halo, mats, label, home, ring, drop, size });
 
@@ -312,7 +337,7 @@ export class CortexBrainComponent implements AfterViewInit, OnDestroy {
     let pts: THREE.Points | null = null;
     if (sparks) {
       const n = 3, pos = new Float32Array(n * 3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9df7cf, size: 0.55, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
+      pts = new THREE.Points(g, new THREE.PointsMaterial({ color: this.light() ? 0x059669 : 0x9df7cf, size: 0.55, transparent: true, opacity: 0.95, depthWrite: false, blending: BLEND }));
       pts.userData['phase'] = Math.random(); this.scene.add(pts);
     }
     this.wires.push({ edge, curve, line, mat, sparks: pts });

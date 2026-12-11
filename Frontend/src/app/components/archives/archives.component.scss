@@ -192,3 +192,18 @@ button.link:hover { text-decoration: underline; }
   100% { left: 100%; width: 40%; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* MY ARCHIVES */
+.mine-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.mine-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ghost-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: var(--radius-control);
+  border: 1px solid var(--color-line); background: var(--color-surface); color: var(--color-text);
+  font-size: var(--text-sm); cursor: pointer; text-decoration: none;
+}
+.ghost-btn mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.ghost-btn:hover { border-color: var(--color-primary); }
+.ghost-btn:focus-visible, .link-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.fcompany { color: var(--color-text-3); font-size: var(--text-sm); }
+.link-btn { margin-top: 14px; background: none; border: 0; color: var(--color-text-3); cursor: pointer; font-size: var(--text-sm); }
+.link-btn:hover { color: var(--color-primary); }

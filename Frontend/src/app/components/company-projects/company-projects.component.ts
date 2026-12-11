@@ -229,7 +229,7 @@ interface CompanyProject {
     }
 
     .projects-container {
-      padding: var(--space-5) clamp(20px, 5vw, 64px) 72px;
+      padding: var(--space-5) var(--space-5) 72px; /* same edges as every other page (design review Dec 2026) */
       max-width: var(--page-max);
       margin: 0 auto;
       min-height: calc(100vh - 64px);

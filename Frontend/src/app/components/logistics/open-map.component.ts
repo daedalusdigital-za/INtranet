@@ -215,7 +215,7 @@ interface LiveVehicle {
       border:1px solid var(--color-text-2); background:#111a2e; color:var(--color-line-strong); border-radius:14px;
       padding:3px 10px; font-size:var(--text-xs); cursor:pointer; transition:.15s;
     }
-    .veh-filter-chips button.on { background:var(--color-primary-hover); border-color:var(--color-primary-hover); color:#fff; }
+    .veh-filter-chips button.on { background:var(--color-primary-hover); border-color:var(--color-primary-hover); color: var(--color-on-primary); }
     .veh-filter-chips button.blu.on { background:var(--color-primary); border-color:var(--color-primary); }
     .veh-filter-chips button.red.on { background:var(--color-danger); border-color:var(--color-danger); }
     .veh-filter-chips button.grn.on { background:var(--color-ok); border-color:var(--color-ok); }

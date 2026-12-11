@@ -1,12 +1,13 @@
 import { Component, Input, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../services/auth.service';
 import { MatIconModule } from '@angular/material/icon';
 import { moduleForUrl, ModuleKey } from '../module-accent';
 
 /** Default page icon per module, shown on the accent tile when a page doesn't pass one. */
 const MODULE_ICONS: Record<ModuleKey, string> = {
   home: 'home', docs: 'folder_open', projects: 'view_kanban', sales: 'trending_up', logistics: 'local_shipping',
-  stock: 'inventory_2', tenders: 'gavel', people: 'groups', finance: 'account_balance', admin: 'settings',
+  stock: 'inventory_2', tenders: 'gavel', people: 'groups', finance: 'account_balance', admin: 'settings', cortex: 'hub',
 };
 
 /** Pages that share a module colour but have their own icon (e.g. Messages is in the Home group). */
@@ -17,6 +18,13 @@ const PAGE_ICONS: Record<string, string> = {
   '/treasury': 'savings', '/management': 'insights', '/flows': 'account_tree', '/support-ticket': 'support_agent',
   '/user-management': 'manage_accounts', '/documents': 'folder_open', '/docs': 'description', '/archives': 'archive',
 };
+
+/** Module pages and the Cortex map node each one opens ("See in Cortex"). */
+const CORTEX_NODE_FOR: Array<[string, string]> = [
+  ['/sales', 'sales'], ['/logistics', 'logistics'], ['/stock-management', 'stock'], ['/finance', 'finance'], ['/books', 'books'],
+  ['/tenders', 'tenders'], ['/people', 'hr'], ['/company-projects', 'projects'], ['/asset-register', 'assets'],
+  ['/support-ticket', 'tickets'], ['/flows', 'flows'], ['/management', 'mgmt'],
+];
 
 /**
  * Compact page header (design review D-08): breadcrumb, title, one line of context,
@@ -35,14 +43,17 @@ const PAGE_ICONS: Record<string, string> = {
 @Component({
   selector: 'app-page-header',
   standalone: true,
-  imports: [MatIconModule],
+  imports: [MatIconModule, RouterLink],
   template: `
     <header class="ph">
-      @if (crumbs.length) {
+      @if (crumbs.length || cortexNode) {
         <nav class="ph-crumbs" aria-label="Breadcrumb">
           @for (c of crumbs; track $index; let last = $last) {
             <span>{{ c }}</span>
             @if (!last) { <mat-icon aria-hidden="true">chevron_right</mat-icon> }
+          }
+          @if (cortexNode) {
+            <a class="ph-cortex" routerLink="/cortex/map" [queryParams]="{ focus: cortexNode }" title="See this module on the company map"><mat-icon aria-hidden="true">hub</mat-icon>See in Cortex</a>
           }
         </nav>
       }
@@ -64,6 +75,9 @@ const PAGE_ICONS: Record<string, string> = {
     .ph { display: grid; gap: 6px; }
     .ph-crumbs { display: flex; align-items: center; gap: 4px; font-size: var(--text-xs); font-weight: 600; color: var(--color-text-3); }
     .ph-crumbs mat-icon { font-size: var(--text-lg); width: 16px; height: 16px; }
+    .ph-cortex { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--color-text-3); text-decoration: none; font-weight: 600; }
+    .ph-cortex:hover { color: var(--acc-cortex, #c026d3); }
+    .ph-cortex mat-icon { font-size: 15px; width: 15px; height: 15px; }
     .ph-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
     .ph-text { min-width: 0; display: flex; align-items: center; gap: 14px; }
     .ph-tile { width: 44px; height: 44px; border-radius: 12px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent); }
@@ -79,6 +93,7 @@ const PAGE_ICONS: Record<string, string> = {
 })
 export class PageHeaderComponent {
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
   @Input() title = '';
   /** Sub-page of a module, shown after the title ("Sales › Incoming orders") so the title
    *  always matches the sidebar name. */
@@ -87,6 +102,13 @@ export class PageHeaderComponent {
   @Input() crumbs: string[] = [];
   /** Material icon for the accent tile; defaults to the module's icon. Pass '' for none. */
   @Input() icon: string | null = null;
+
+  /** The Cortex node for this module page, for admins and directors only (others never see the link). */
+  get cortexNode(): string | null {
+    if (!this.auth.canOpenCortex) return null;
+    const path = this.router.url.split(/[?#]/)[0].toLowerCase();
+    return CORTEX_NODE_FOR.find(([p]) => path === p || path.startsWith(p + '/'))?.[1] ?? null;
+  }
 
   get tileIcon(): string {
     if (this.icon != null) return this.icon;

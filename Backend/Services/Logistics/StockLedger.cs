@@ -157,6 +157,31 @@ namespace ProjectTracker.API.Services.Logistics
             var perms = (user.Permissions ?? "").ToLower();
             return perms.Contains("stock_management") || perms.Contains(DispatchApproverPermission);
         }
+
+        /// <summary>Permission admins tick in Admin settings › Users ("Manage stock (counts, receipts, adjustments)").</summary>
+        public const string StockControllerPermission = "stock.manage";
+        public const string NotStockController = "Only stock controllers can do this. An admin can tick \"Manage stock\" for you in Admin settings › Users.";
+
+        /// <summary>
+        /// The stock controllers: Admin / Super Admin, anyone with the stock.manage permission, or a member of the
+        /// Stock department. Narrower than CanManageAsync (which every Stock module user passes): it gates changes
+        /// to the item master and returning undelivered stock.
+        /// </summary>
+        public static async Task<bool> IsStockControllerAsync(ApplicationDbContext db, System.Security.Claims.ClaimsPrincipal principal)
+        {
+            var idClaim = principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? principal.FindFirst("sub")?.Value;
+            if (!int.TryParse(idClaim, out var userId)) return false;
+            var user = await db.Users.AsNoTracking()
+                .Where(u => u.UserId == userId && u.IsActive)
+                .Select(u => new { u.Role, u.Permissions, Dept = u.Department != null ? u.Department.Name : null })
+                .FirstOrDefaultAsync();
+            if (user == null) return false;
+            var role = (user.Role ?? "").Trim();
+            if (role.Equals("Admin", StringComparison.OrdinalIgnoreCase) || role.Equals("Super Admin", StringComparison.OrdinalIgnoreCase)) return true;
+            var perms = (user.Permissions ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (perms.Contains(StockControllerPermission, StringComparer.OrdinalIgnoreCase)) return true;
+            return string.Equals((user.Dept ?? "").Trim(), "Stock", StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     /// <summary>
@@ -378,21 +403,46 @@ namespace ProjectTracker.API.Services.Logistics
             return created;
         }
 
-        /// <summary>Link unlinked lines (optionally only for one load). Saves changes.</summary>
+        /// <summary>
+        /// Stock items that are not real products and must never be picked by a name/description guess:
+        /// "DESC-n" items the pre-count sweep made from a tripsheet line, and "DE-…" / "[DAMAGED]…" quarantine items.
+        /// </summary>
+        public static bool IsPlaceholder(string? code, string? name)
+        {
+            var c = (code ?? "").Trim();
+            var n = (name ?? "").Trim();
+            return c.StartsWith("DESC-", StringComparison.OrdinalIgnoreCase)
+                || c.StartsWith("DE-", StringComparison.OrdinalIgnoreCase)
+                || n.StartsWith("[")
+                || n.Contains(';');
+        }
+
+        /// <summary>Link unlinked lines (optionally only for one load). Lines sitting on a placeholder item are re-linked too. Saves changes.</summary>
         public static async Task<Result> LinkAsync(ApplicationDbContext db, int? loadId = null, bool createMissingCommodities = true)
         {
             var deductedLoadIds = await db.WarehouseStockMovements
                 .Where(m => m.LoadId != null && m.MovementType == "Dispatch" && m.Status == "Approved" && m.ReversedByMovementId == null)
                 .Select(m => m.LoadId!.Value).Distinct().ToListAsync();
 
+            // Items a line may be moved off: the sweep's DESC- items and quarantine DE- items are not products.
+            var placeholderIds = (await db.Commodities.AsNoTracking().Select(c => new { c.Id, c.Code, c.Name }).ToListAsync())
+                .Where(c => IsPlaceholder(c.Code, c.Name)).Select(c => c.Id).ToHashSet();
+
             var lines = await db.StopCommodities
                 .Include(sc => sc.LoadStop)
-                .Where(sc => sc.CommodityId == null
+                .Where(sc => (sc.CommodityId == null || placeholderIds.Contains(sc.CommodityId.Value))
                              && (loadId == null || sc.LoadStop.LoadId == loadId)
                              && sc.LoadStop.Load.Status != "Cancelled"
                              && !deductedLoadIds.Contains(sc.LoadStop.LoadId))
                 .ToListAsync();
             if (lines.Count == 0) return new Result(0, 0, 0, 0);
+            // A placeholder-linked line only counts as linked again if a real item is found below. Its stored code may
+            // itself be the placeholder's ("DESC-123") from an earlier link — drop that so the invoice code is used instead.
+            foreach (var sc in lines)
+            {
+                if (sc.CommodityId != null) sc.CommodityId = null;
+                if (IsPlaceholder(sc.ProductCode, null)) sc.ProductCode = null;
+            }
 
             // A merged multi-product line can never link to one stock item: split it first.
             if (SplitMergedLines(db, lines) > 0)
@@ -470,6 +520,7 @@ namespace ProjectTracker.API.Services.Logistics
             {
                 var names = byDescription.Select(sc => sc.Comment!.Trim().ToLowerInvariant()).Distinct().ToList();
                 var nameMap = (await db.Commodities.AsNoTracking().Where(c => c.Name != "").Select(c => new { c.Id, c.Name, c.Code }).ToListAsync())
+                    .Where(c => !IsPlaceholder(c.Code, c.Name))
                     .GroupBy(c => c.Name.Trim().ToLowerInvariant())
                     .Where(g => g.Count() == 1 && names.Contains(g.Key))
                     .ToDictionary(g => g.Key, g => g.First());
@@ -496,8 +547,8 @@ namespace ProjectTracker.API.Services.Logistics
                     foreach (var sc in stillOpen)
                     {
                         if (!whByStop.TryGetValue(sc.LoadStopId, out var wh) || wh == null) continue;
-                        // Items named after a merged line ("A x10; B x20", made by the pre-count sweep) are not real products
-                        var best = BestByDescription(sc.Comment, stockByWh[wh.Value].Where(i => !i.Name.Contains(';')), i => i.Name);
+                        // Sweep-made DESC- items, merged-line names and quarantine DE- items are not real products
+                        var best = BestByDescription(sc.Comment, stockByWh[wh.Value].Where(i => !IsPlaceholder(i.Code, i.Name)), i => i.Name);
                         if (best != null)
                         {
                             sc.CommodityId = best.CommodityId;
@@ -506,8 +557,9 @@ namespace ProjectTracker.API.Services.Logistics
                             continue;
                         }
                         // Nothing in that warehouse yet: the one catalogue item whose name clearly fits
-                        catalogue ??= (await db.Commodities.AsNoTracking().Where(c => c.Name != "" && !c.Name.Contains(";"))
+                        catalogue ??= (await db.Commodities.AsNoTracking().Where(c => c.Name != "")
                             .Select(c => new { c.Id, c.Name, c.Code }).ToListAsync())
+                            .Where(c => !IsPlaceholder(c.Code, c.Name))
                             .Select(c => (c.Id, c.Name, c.Code)).ToList();
                         var any = BestByDescription(sc.Comment, catalogue, c => c.Name);
                         if (any.Id == 0) continue;
@@ -518,6 +570,7 @@ namespace ProjectTracker.API.Services.Logistics
                 }
             }
 
+            // Placeholder-linked lines that found nothing better are left unlinked (the approver picks the item), not put back.
             await db.SaveChangesAsync();
             return new Result(created, lines.Count, linked, lines.Count - linked);
         }

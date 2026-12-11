@@ -1,12 +1,12 @@
 import { FlowAssignee, FlowCatalog, FlowStep, FlowStepType } from '../../services/flows.service';
 
 export const STEP_ID_PREFIX: Record<FlowStepType, string> = {
-  condition: 'decide', ai_analyze: 'analyse', task: 'task', approval: 'approve', notify: 'notify',
+  condition: 'decide', ai_analyze: 'analyse', ai_job: 'queue', ai_worker: 'worker', task: 'task', approval: 'approve', notify: 'notify',
   email: 'email', welly_action: 'action', set: 'set', wait: 'wait', end: 'end'
 };
 
 export const STEP_COLOR: Record<FlowStepType, string> = {
-  task: '#2563eb', approval: '#2563eb', condition: '#f59e0b', ai_analyze: '#7c3aed', notify: '#0891b2',
+  task: '#2563eb', approval: '#2563eb', condition: '#f59e0b', ai_analyze: '#7c3aed', ai_job: '#4c1d95', ai_worker: '#6d28d9', notify: '#0891b2',
   email: '#0891b2', welly_action: '#db2777', set: '#64748b', wait: '#64748b', end: '#16a34a'
 };
 
@@ -46,6 +46,7 @@ export function makeStep(type: FlowStepType, id: string, name: string, preset?: 
     case 'approval': step.config = { title: '', description: '', priority: 'Normal', dueInHours: 24, form: [], approvedStepId: null, rejectedStepId: null }; break;
     case 'condition': step.config = { expression: '', trueStepId: null, falseStepId: null }; break;
     case 'ai_analyze': step.config = { outputKey: 'ai', prompt: '', fields: [{ key: 'summary', description: 'A short summary' }, { key: 'priority', description: 'Low, Normal, High or Urgent' }] }; break;
+    case 'ai_job': step.config = { outputKey: 'aiJob', title: '', prompt: '', when: 'overnight', priority: 5, fields: [], department: '' }; break;
     case 'notify': step.config = { title: '', body: '' }; break;
     case 'email': step.config = { to: '', subject: '', body: '' }; break;
     case 'welly_action': step.config = { action: 'CREATE_TICKET', payload: {}, failOnError: false }; break;

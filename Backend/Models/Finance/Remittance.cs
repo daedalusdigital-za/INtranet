@@ -31,6 +31,16 @@ namespace ProjectTracker.API.Models.Finance
         public int MatchedCount { get; set; }
         [Column(TypeName = "decimal(18,2)")] public decimal? TotalAmount { get; set; }
         [Column(TypeName = "decimal(18,2)")] public decimal MatchedBalance { get; set; }
+        // ── Read by Claude (bank reconciliation): what the payer says will reach the bank, and when ──
+        /// <summary>patterns | claude — how the invoices and total were read.</summary>
+        [MaxLength(20)] public string? ReadBy { get; set; }
+        public DateTime? PaymentDate { get; set; }
+        [MaxLength(100)] public string? PaymentReference { get; set; }
+        [MaxLength(200)] public string? PayerName { get; set; }
+        /// <summary>Who the payment is to, as printed (one of our companies).</summary>
+        [MaxLength(200)] public string? PaidTo { get; set; }
+        /// <summary>Our company (CreditorCompanies.Code) the money goes to, from the invoices' ageing company or <see cref="PaidTo"/>.</summary>
+        [MaxLength(10)] public string? CompanyCode { get; set; }
         /// <summary>New | Reviewed | Allocated | Ignored</summary>
         [MaxLength(20)] public string Status { get; set; } = "New";
         [MaxLength(2000)] public string? Notes { get; set; }

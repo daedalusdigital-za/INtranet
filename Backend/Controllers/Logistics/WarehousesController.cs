@@ -80,6 +80,7 @@ namespace ProjectTracker.API.Controllers.Logistics
                     i.WarehouseId,
                     i.QuantityOnHand,
                     i.LastCountDate,
+                    i.UpdatedAt,
                     i.UnitPrice,
                     Code = i.Commodity.Code,
                     Client = i.Commodity.Category ?? "OTHER"
@@ -129,6 +130,7 @@ namespace ProjectTracker.API.Controllers.Logistics
                     TotalStockValue = Math.Round(value, 2),
                     TotalCostValue = Math.Round(cost, 2),
                     LastCountDate = rows.Count > 0 ? rows.Max(r => r.LastCountDate) : null,
+                    StockAsAt = rows.Count > 0 ? rows.Max(r => MaxDate(r.LastCountDate, r.UpdatedAt)) : null,
                     ByClient = rows
                         .GroupBy(r => r.Client)
                         .Select(g => new ClientStockSummaryDto
@@ -156,6 +158,9 @@ namespace ProjectTracker.API.Controllers.Logistics
         /// <summary>
         /// Average selling price and unit cost per product code, derived from imported sales invoices.
         /// </summary>
+        private static DateTime? MaxDate(DateTime? a, DateTime? b)
+            => a == null ? b : b == null ? a : (a > b ? a : b);
+
         private async Task<Dictionary<string, (decimal Price, decimal Cost)>> GetSalesPricingAsync()
         {
             var rows = await _context.ImportedInvoices
@@ -260,7 +265,8 @@ namespace ProjectTracker.API.Controllers.Logistics
                     MaximumLevel = i.MaximumLevel,
                     BinLocation = i.BinLocation,
                     LastCountDate = i.LastCountDate,
-                    LastRestockDate = i.LastRestockDate
+                    LastRestockDate = i.LastRestockDate,
+                    StockAsAt = i.LastCountDate == null ? i.UpdatedAt : (i.UpdatedAt != null && i.UpdatedAt > i.LastCountDate ? i.UpdatedAt : i.LastCountDate)
                 })
                 .ToListAsync();
 
@@ -282,6 +288,7 @@ namespace ProjectTracker.API.Controllers.Logistics
                     CommodityId = i.CommodityId,
                     CommodityName = i.Commodity.Name,
                     CommodityCode = i.Commodity.Code,
+                    CommodityDescription = i.Commodity.Description,
                     Category = i.Commodity.Category,
                     UnitOfMeasure = i.Commodity.UnitOfMeasure,
                     QuantityOnHand = i.QuantityOnHand,
@@ -290,7 +297,8 @@ namespace ProjectTracker.API.Controllers.Logistics
                     MaximumLevel = i.MaximumLevel,
                     BinLocation = i.BinLocation,
                     LastCountDate = i.LastCountDate,
-                    LastRestockDate = i.LastRestockDate
+                    LastRestockDate = i.LastRestockDate,
+                    StockAsAt = i.LastCountDate == null ? i.UpdatedAt : (i.UpdatedAt != null && i.UpdatedAt > i.LastCountDate ? i.UpdatedAt : i.LastCountDate)
                 })
                 .ToListAsync();
 

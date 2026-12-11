@@ -110,6 +110,8 @@ export class FlowCanvasComponent {
       case 'email': return c['to'] || 'No recipient';
       case 'condition': return c['expression'] || 'No expression yet';
       case 'ai_analyze': return `Welly → ${c['outputKey'] || 'ai'}`;
+      case 'ai_job': return `Queue for AI (${c['when'] || 'overnight'})`;
+      case 'ai_worker': return `AI worker ${c['worker'] || '?'}`;
       case 'welly_action': return c['action'] || 'Pick an action';
       case 'set': return c['key'] ? `vars.${c['key']}` : 'Set a variable';
       case 'wait': return c['hours'] ? `${c['hours']} h` : c['minutes'] ? `${c['minutes']} min` : 'Wait';
@@ -145,7 +147,9 @@ export class FlowCanvasComponent {
     this.panning = { sx: ev.clientX, sy: ev.clientY, px: this.pan.x, py: this.pan.y }; this.moved = false;
   }
   onNodeDown(ev: MouseEvent, s: FlowStep) {
-    if (ev.button !== 0 || this.readonly) return;
+    if (ev.button !== 0) return;
+    // Read-only diagrams (a run, a flow preview) still let you click a step to inspect it; they just can't move it.
+    if (this.readonly) { ev.stopPropagation(); this.select(s.id); return; }
     ev.stopPropagation();
     const w = this.toWorld(ev.clientX, ev.clientY);
     this.dragNode = { id: s.id, ox: w.x - (s.x ?? 0), oy: w.y - (s.y ?? 0) }; this.moved = false;

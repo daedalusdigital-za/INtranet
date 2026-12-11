@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, inject, input, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -89,9 +89,11 @@ interface Summary {
       <option value="">Scanned, assembled & batch</option><option value="Scanned">Scanned</option><option value="Assembled">Assembled</option><option value="Batch">Split from a batch scan</option>
     </select>
     <span class="pk-spacer"></span>
-    <button mat-stroked-button type="button" (click)="create()"><mat-icon>auto_awesome_motion</mat-icon> Create pack</button>
-    <button mat-stroked-button type="button" (click)="batch()" matTooltip="Drop one or many scans (PDF / JPG / PNG) — we split and group the pages into packs, you check the summary and save them all"><mat-icon>call_split</mat-icon> Batch upload</button>
-    <button mat-flat-button color="primary" type="button" (click)="upload()"><mat-icon>upload_file</mat-icon> Upload scanned pack</button>
+    @if (!readOnly()) {
+      <button mat-stroked-button type="button" (click)="create()"><mat-icon>auto_awesome_motion</mat-icon> Create pack</button>
+      <button mat-stroked-button type="button" (click)="batch()" matTooltip="Drop one or many scans (PDF / JPG / PNG) — we split and group the pages into packs, you check the summary and save them all"><mat-icon>call_split</mat-icon> Batch upload</button>
+      <button mat-flat-button color="primary" type="button" (click)="upload()"><mat-icon>upload_file</mat-icon> Upload scanned pack</button>
+    } @else { <span class="pk-ro" matTooltip="Packs are prepared and edited by Finance — here you can search, preview and download them"><mat-icon>visibility</mat-icon> View only</span> }
   </div>
 
   <!-- What a pack is -->
@@ -107,8 +109,8 @@ interface Summary {
       <div class="pk-empty">
         <mat-icon>inventory_2</mat-icon>
         <h3>No packs {{ search() || company() || status() ? 'match' : 'yet' }}</h3>
-        <p>{{ search() || company() || status() ? 'Try a different search or clear the filters.' : 'Upload a scanned pack — we read the invoice number off it, you confirm, and Sage fills the rest.' }}</p>
-        @if (!(search() || company() || status())) { <button mat-flat-button color="primary" type="button" (click)="upload()"><mat-icon>upload_file</mat-icon> Upload scanned pack</button> }
+        <p>{{ search() || company() || status() ? 'Try a different search or clear the filters.' : readOnly() ? 'Finance has not filed any packs yet.' : 'Upload a scanned pack — we read the invoice number off it, you confirm, and Sage fills the rest.' }}</p>
+        @if (!readOnly() && !(search() || company() || status())) { <button mat-flat-button color="primary" type="button" (click)="upload()"><mat-icon>upload_file</mat-icon> Upload scanned pack</button> }
       </div>
     }
     @if (rows().length) {
@@ -153,17 +155,17 @@ interface Summary {
               <td><div class="pk-cust"><span>{{ p.uploadedAt | date:'d MMM yyyy' }}</span><small>{{ p.uploadedByName || '' }}</small></div></td>
               <td class="actions">
                 <button aria-label="Preview pack here" mat-icon-button type="button" (click)="preview(p)" matTooltip="Preview pack here"><mat-icon>visibility</mat-icon></button>
-                <button aria-label="Edit invoice / order / customer / contents" mat-icon-button type="button" (click)="edit(p)" matTooltip="Edit invoice / order / customer / contents"><mat-icon>edit</mat-icon></button>
+                @if (!readOnly()) { <button aria-label="Edit invoice / order / customer / contents" mat-icon-button type="button" (click)="edit(p)" matTooltip="Edit invoice / order / customer / contents"><mat-icon>edit</mat-icon></button> }
                 <button aria-label="Open pack PDF in new tab" mat-icon-button type="button" (click)="view(p)" matTooltip="Open pack PDF in new tab"><mat-icon>open_in_new</mat-icon></button>
                 <button aria-label="More" mat-icon-button type="button" [matMenuTriggerFor]="menu" matTooltip="More"><mat-icon>more_vert</mat-icon></button>
                 <mat-menu #menu="matMenu">
-                  <button mat-menu-item (click)="edit(p)"><mat-icon>edit</mat-icon> Edit details</button>
+                  @if (!readOnly()) { <button mat-menu-item (click)="edit(p)"><mat-icon>edit</mat-icon> Edit details</button> }
                   <button mat-menu-item (click)="download(p)"><mat-icon>download</mat-icon> Download</button>
                   <button mat-menu-item (click)="toggleExpand(p)"><mat-icon>{{ expanded() === p.id ? 'unfold_less' : 'unfold_more' }}</mat-icon> {{ expanded() === p.id ? 'Hide details' : 'Details & contents' }}</button>
                   <button mat-menu-item (click)="openInvoice(p)"><mat-icon>receipt_long</mat-icon> Invoice details</button>
-                  <button mat-menu-item (click)="reanalyse(p)"><mat-icon>refresh</mat-icon> Re-run pack checks</button>
+                  @if (!readOnly()) { <button mat-menu-item (click)="reanalyse(p)"><mat-icon>refresh</mat-icon> Re-run pack checks</button> }
                   @if (p.customerNumber && p.company) { <button mat-menu-item (click)="customer360(p)"><mat-icon>person_search</mat-icon> Customer 360</button> }
-                  <button mat-menu-item class="danger" (click)="remove(p)"><mat-icon>delete</mat-icon> Delete pack</button>
+                  @if (!readOnly()) { <button mat-menu-item class="danger" (click)="remove(p)"><mat-icon>delete</mat-icon> Delete pack</button> }
                 </mat-menu>
               </td>
             </tr>
@@ -261,6 +263,7 @@ interface Summary {
       input { flex:1; border:0; background:transparent; padding:10px 0; font: inherit; color: inherit; outline:none; } }
     .pk-select { font: inherit; padding:9px 10px; border:1px solid var(--color-line); border-radius:10px; background: var(--color-surface); color: inherit; }
     .pk-spacer { flex:1; }
+    .pk-ro { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:var(--text-xs); font-weight:600; color:var(--color-text-2); background:var(--color-surface-2); mat-icon { font-size:16px; width:16px; height:16px; } }
     .pk-legend { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-bottom:12px; font-size:var(--text-sm); color: var(--color-text-3);
       &__i { display:inline-flex; align-items:center; gap:4px; mat-icon { font-size:16px; width:16px; height:16px; } } &__missing { margin-left:auto; b { color: var(--color-text); } } }
     .pk-table-wrap { background: var(--color-surface); border:1px solid var(--color-line); border-radius:14px; overflow:hidden; }
@@ -307,6 +310,8 @@ interface Summary {
   `]
 })
 export class FinancePacksComponent implements OnInit {
+  /** Sales embeds this list to look packs up — no create / edit / delete there; packs are maintained under Finance › Debtors. */
+  readonly readOnly = input(false);
   private http = inject(HttpClient);
   access = inject(FinanceAccessService);
   private dialog = inject(MatDialog);

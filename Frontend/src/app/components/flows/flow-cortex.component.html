@@ -1,4 +1,50 @@
-<div class="cx">
+<div class="cx" [class.light]="layout() !== 'full'" [attr.data-layout]="layout()">
+  @if (layout() === 'map' && graphError() && !graph()) {
+    <div class="wl-error"><mat-icon>cloud_off</mat-icon><div><b>Some of Cortex couldn't load</b><small>The map still shows; Welly's notes and gaps are missing. {{ graphError() }}</small></div><button class="wl-btn primary" (click)="loadGraph()">Retry</button></div>
+  }
+  @if (layout() === 'map') {
+  <!-- ═════ Map page: one line, view switch and filters ═════ -->
+  <div class="cx-mapbar">
+    <div class="cx-zoom cx-view" role="radiogroup" aria-label="View">
+      <button [class.on]="view() !== 'brain'" (click)="setView('map')" role="radio" [attr.aria-checked]="view() !== 'brain'" matTooltip="The flat picture: sources on top, modules in the middle, departments below"><mat-icon>hub</mat-icon>Flat</button>
+      <button [class.on]="view() === 'brain'" (click)="setView('brain')" role="radio" [attr.aria-checked]="view() === 'brain'" matTooltip="An overview with Welly at the centre, in 3D"><mat-icon>psychology</mat-icon>Brain</button>
+    </div>
+    <span class="cx-bar-label">Show</span>
+    <button class="cx-filter" [class.on]="showCompanies()" (click)="showCompanies.set(!showCompanies())" [attr.aria-pressed]="showCompanies()"><mat-icon>apartment</mat-icon>Companies</button>
+    <button class="cx-filter" [class.on]="!hidden().has('dept')" (click)="toggleLayer('dept')" [attr.aria-pressed]="!hidden().has('dept')"><mat-icon>groups</mat-icon>Departments</button>
+    <button class="cx-filter" [class.on]="zoom() === 3" (click)="setZoom(zoom() === 3 ? 2 : 3)" [attr.aria-pressed]="zoom() === 3" matTooltip="Pick a department to see its people"><mat-icon>person</mat-icon>People</button>
+    <button class="cx-filter" [class.on]="!hidden().has('source')" (click)="toggleLayer('source')" [attr.aria-pressed]="!hidden().has('source')"><mat-icon>input</mat-icon>Sources</button>
+    @if (zoom() === 3 && !dept()) { <span class="cx-pick-hint"><mat-icon>touch_app</mat-icon>Pick a team to see its people</span> }
+    @if (activeStream(); as s) {
+      <button class="cx-filter on stream" [style.--c]="s.color" (click)="stream.set(null)" matTooltip="Stop following"><mat-icon>{{ s.icon }}</mat-icon>{{ s.label }}<mat-icon>close</mat-icon></button>
+    }
+    <span class="spacer"></span>
+    <div class="cx-search">
+      <mat-icon>search</mat-icon>
+      <input placeholder="Find a person, team or module" [value]="query()" (input)="query.set($any($event.target).value)" (keydown.escape)="query.set('')" aria-label="Find on the map" />
+      @if (results().length) {
+        <div class="cx-results">
+          @for (r of results(); track r.label + r.node + r.sub) {
+            <button (click)="pick(r)"><mat-icon>{{ r.icon }}</mat-icon><span><b>{{ r.label }}</b><small>{{ r.sub }}</small></span></button>
+          }
+        </div>
+      }
+    </div>
+    @if (!selected()) {
+      <button class="cx-filter" [class.on]="panelOpen()" (click)="panelOpen.set(!panelOpen())" matTooltip="Show or hide the side panel"><mat-icon>view_sidebar</mat-icon>Panel</button>
+    }
+  </div>
+  @if (showCompanies()) {
+    <div class="cx-companies cx-co-pick">
+      @for (c of realCompanies(); track c.code) {
+        <button type="button" [class.on]="companyPick() === c.code" (click)="companyPick.set(companyPick() === c.code ? null : c.code)"
+                [matTooltip]="'Light up the teams with people from ' + c.name"><b>{{ c.code }}</b>{{ c.name }}<em>{{ c.people }}</em></button>
+      } @empty { <span>No company links on user accounts yet.</span> }
+    </div>
+  }
+  }
+
+  @if (layout() === 'full') {
   <!-- ═════ HUD ═════ -->
   <header class="cx-hud">
     <div class="cx-title">
@@ -60,7 +106,9 @@
       }
     </div>
   </header>
+  }
 
+  @if (layout() === 'full') {
   <!-- ═════ Streams + layers ═════ -->
   <div class="cx-bar">
     <span class="cx-bar-label">Follow a process</span>
@@ -84,8 +132,163 @@
     <button class="cx-layer" [class.off]="hidden().has('source')" (click)="toggleLayer('source')"><mat-icon>{{ hidden().has('source') ? 'visibility_off' : 'visibility' }}</mat-icon>Sources</button>
     }
   </div>
+  }
 
-  @if (view() === 'work') {
+  @if (layout() === 'work') {
+  <!-- ═════ Cortex › Work lists: light cards, one line of text each, one action per row ═════ -->
+  <section class="wl">
+    <div class="wl-top">
+      <span class="spacer"></span>
+      <label class="wl-dev"><input type="checkbox" [checked]="dev()" (change)="setDev($any($event.target).checked)" />Developer details</label>
+    </div>
+    @if (!graph()) {
+      @if (graphError()) {
+        <div class="wl-error"><mat-icon>cloud_off</mat-icon><div><b>Cortex couldn't load its data</b><small>{{ graphError() }}</small></div><button class="wl-btn primary" (click)="loadGraph()">Retry</button></div>
+      } @else { <p class="wl-muted">Loading…</p> }
+    } @else {
+    <div class="wl-cols">
+      <div class="wl-col">
+        <!-- Gaps -->
+        <div class="wl-card">
+          <header><mat-icon>report_problem</mat-icon><h3>Gaps</h3><span class="wl-chip">{{ apiGaps().length }} open</span></header>
+          <p class="wl-intro">Things the company does that the intranet doesn't support yet. Each row has one action.</p>
+          @for (grp of gapGroups(); track grp.kind) {
+            <details class="wl-grp" [open]="grp.kind !== 'no_events'">
+              <summary>
+                <mat-icon class="chev">chevron_right</mat-icon><b>{{ grp.meta.label }}</b><span class="wl-chip" [attr.data-sev]="groupSeverity(grp.kind)">{{ grp.gaps.length }}</span>
+                <span class="spacer"></span>
+                <button class="wl-q" (click)="$event.preventDefault(); $event.stopPropagation(); explain.set(explain() === grp.kind ? null : grp.kind)">What does this mean?</button>
+              </summary>
+              @if (grp.meta.blurb) { <p class="wl-sub">{{ grp.meta.blurb }}</p> }
+              @if (explain() === grp.kind) {
+                <dl class="wl-explain"><dt>What it is</dt><dd>{{ grp.meta.means }}</dd><dt>What you do</dt><dd>{{ grp.meta.youDo }}</dd><dt>What changes</dt><dd>{{ grp.meta.after }}</dd></dl>
+              }
+              <ul class="wl-rows">
+                @for (g of grp.gaps; track g.key) {
+                  <li [attr.data-sev]="gapSeverity(g)">
+                    <div class="t"><b>{{ g.label }}</b><small [class.none]="!g.owner">{{ g.owner ? 'Owner: ' + ownerText(g.owner) : 'No owner yet' }}</small></div>
+                    <div class="a">
+                      @if (grp.kind === 'no_events' && gapFlow(g); as f) {
+                        <button class="wl-btn" (click)="viewFlow.emit(f)">Open the flow</button>
+                        @if (isDesigner()) { <button class="wl-btn ghost" (click)="switchOff(g)" [disabled]="busyGap() === g.key" matTooltip="Keeps the flow, stops counting it. You can switch it on again in Flows.">Switch off</button> }
+                      } @else if (grp.kind === 'uncaptured' && gapDept(g)) {
+                        <button class="wl-btn" (click)="mapDay(g)" [disabled]="!isDesigner()">Map their work</button>
+                      } @else if (grp.kind === 'data_quality' || grp.kind === 'no_owner') {
+                        <a class="wl-btn" routerLink="/settings/users">{{ grp.kind === 'no_owner' ? 'Assign owner' : 'Fix data' }}</a>
+                      } @else if (g.on) {
+                        <button class="wl-btn" (click)="showOnMap(g.on)">See on the map</button>
+                      }
+                    </div>
+                  </li>
+                }
+              </ul>
+            </details>
+          } @empty { <p class="wl-muted">No open gaps.</p> }
+        </div>
+
+        <!-- Hand-offs -->
+        <div class="wl-card">
+          <header><mat-icon>swap_calls</mat-icon><h3>Hand-offs between modules</h3></header>
+          <p class="wl-intro">Where work passes from one module to another, and who moves it.</p>
+          <div class="wl-counts" role="group" aria-label="Show only">
+            @for (h of ['automatic', 'manual', 'read', 'gap']; track h) {
+              <button type="button" class="wl-filter" [class.on]="hoFilter() === h" [class.off]="hoFilter() && hoFilter() !== h" [attr.aria-pressed]="hoFilter() === h"
+                      (click)="hoFilter.set(hoFilter() === h ? null : h)"><app-cx-how [how]="h"></app-cx-how><b>{{ hoCount(h) }}</b></button>
+            }
+            @if (hoFilter()) { <button type="button" class="wl-q" (click)="hoFilter.set(null)">Show all</button> }
+          </div>
+          <ul class="wl-rows">
+            @for (r of shownHandoffs(); track r.e.id) {
+              <li>
+                <div class="t">
+                  <span class="ho"><button class="wl-link" (click)="showOnMap(r.from!.key)">{{ r.from!.short ?? r.from!.label }}</button><mat-icon>arrow_forward</mat-icon><button class="wl-link" (click)="showOnMap(r.to!.key)">{{ r.to!.short ?? r.to!.label }}</button></span>
+                  <small>{{ r.e.label }}@if (r.e.dwellMedianHours != null) { · typical wait {{ hrs(r.e.dwellMedianHours) }} }@if (dev() && r.e.codeRef) { · <code>{{ r.e.codeRef }}</code> }</small>
+                </div>
+                <app-cx-how [how]="r.how"></app-cx-how>
+              </li>
+            }
+          </ul>
+        </div>
+      </div>
+
+      <div class="wl-col">
+        <!-- Welly's guesses -->
+        <div class="wl-card">
+          <header><mat-icon>auto_awesome</mat-icon><h3>Welly's guesses to confirm</h3><span class="wl-chip">{{ pendingInferences().length }}</span></header>
+          <p class="wl-intro">Nothing Welly guesses counts as fact until someone confirms it.</p>
+          <ul class="wl-rows">
+            @for (a of pendingInferences(); track a.key) {
+              <li class="stack">
+                <div class="t"><b>{{ a.label }}</b>@if (a.summary) { <small>{{ a.summary }}</small> }@if (fixFor(a); as fx) { <small class="fix"><mat-icon>lightbulb</mat-icon>{{ fx.label }}</small> }</div>
+                <div class="a">
+                  <button class="wl-btn" (click)="reviewAccept(a)">Confirm</button>
+                  <button class="wl-btn ghost" (click)="reviewReject(a)">Not right</button>
+                  @if (fixFor(a); as fx) { @if (canApply(fx)) { <button class="wl-btn primary" (click)="applyFix(fx)" [disabled]="applyBusy() === fx.key">Let Welly fix it</button> } }
+                </div>
+              </li>
+            } @empty { <li class="wl-muted">Nothing to confirm. Guesses appear as work passes through Flows.</li> }
+          </ul>
+          @if (editing(); as ed) { @if (ed.mode !== 'write') {
+            <div class="wl-editor">
+              <b>{{ ed.mode === 'owner' ? 'Who owns this process?' : 'What\'s not right?' }}</b><small>{{ ed.node.label }}</small>
+              @if (ed.mode === 'owner') {
+                <select [ngModel]="ed.owner" (ngModelChange)="patchEditor({ owner: $event })"><option [ngValue]="null">Pick a person…</option>@for (u of catalog()?.users ?? []; track u.id) { <option [ngValue]="u.id">{{ u.name }}</option> }</select>
+              } @else {
+                <textarea rows="3" [ngModel]="ed.text" (ngModelChange)="patchEditor({ text: $event })" placeholder="Welly keeps the reason and won't suggest this again."></textarea>
+              }
+              <div class="a"><button class="wl-btn ghost" (click)="closeEditor()">Cancel</button><button class="wl-btn primary" (click)="saveEditor()" [disabled]="ed.busy || (ed.mode === 'reject' && !ed.text.trim()) || (ed.mode === 'owner' && !ed.owner)">{{ ed.mode === 'owner' ? 'Apply' : 'Send' }}</button></div>
+            </div>
+          } }
+          @if (appliedFixes().length) {
+            <h4>Fixed by Welly</h4>
+            <ul class="wl-rows">
+              @for (fx of appliedFixes(); track fx.key) { <li><div class="t"><b>{{ fx.label }}</b>@if (fixVerdict(fx); as v) { <small>{{ v }}</small> }</div></li> }
+            </ul>
+          }
+        </div>
+
+        <!-- Knowledge by team -->
+        <div class="wl-card">
+          <header><mat-icon>menu_book</mat-icon><h3>What we know, by team</h3><span class="wl-chip">{{ blankSlots().length }} blank</span></header>
+          <p class="wl-intro">Each team, person and role has a short "what we do" note. Start with department heads.</p>
+          <ul class="wl-rows">
+            @for (t of knowledgeByTeam(); track t.key) {
+              <li class="stack">
+                <div class="row">
+                  <div class="t"><b>{{ t.label }}</b><small>{{ t.written }} of {{ t.total }} written</small></div>
+                  <span class="wl-prog"><i [style.width.%]="t.total ? 100 * t.written / t.total : 0"></i></span>
+                  @if (t.next) { <button class="wl-btn" (click)="openEditor(t.next, 'write')">Write</button> } @else { <span class="wl-done"><mat-icon>check</mat-icon>Done</span> }
+                </div>
+                @if (editing(); as ed) { @if (ed.mode === 'write' && t.next && ed.node.key === t.next.key) {
+                  <div class="wl-editor">
+                    <b>{{ t.next.label }}</b><small>What does this {{ t.kind }} do every week? Plain words: what, when, who else, what breaks if it's missed.</small>
+                    <textarea rows="4" [ngModel]="ed.text" (ngModelChange)="patchEditor({ text: $event })"></textarea>
+                    <div class="row2">
+                      <label>Owner <select [ngModel]="ed.owner" (ngModelChange)="patchEditor({ owner: $event })"><option [ngValue]="null">Me</option>@for (u of catalog()?.users ?? []; track u.id) { <option [ngValue]="u.id">{{ u.name }}</option> }</select></label>
+                      <label>Check again in <select [ngModel]="ed.months" (ngModelChange)="patchEditor({ months: $event })"><option [ngValue]="3">3 months</option><option [ngValue]="6">6 months</option><option [ngValue]="12">12 months</option></select></label>
+                    </div>
+                    <div class="a"><button class="wl-btn ghost" (click)="closeEditor()">Cancel</button><button class="wl-btn primary" (click)="saveEditor()" [disabled]="ed.busy || !ed.text.trim()">Save</button></div>
+                  </div>
+                } }
+              </li>
+            }
+          </ul>
+        </div>
+
+        <!-- Changes -->
+        <details class="wl-card wl-fold" (toggle)="$any($event.target).open && !changes().length && loadChanges()">
+          <summary><mat-icon>history</mat-icon><h3>What changed</h3><span class="wl-sub">who changed what, and when</span></summary>
+          <ul class="wl-rows">
+            @for (c of changes(); track c.id) {
+              <li><div class="t"><b>{{ apiByKeyPublic().get(c.targetKey)?.label ?? c.targetKey }}</b><small>{{ changeKindLabel(c.kind) }} · {{ c.userName ?? c.changedBy }} · {{ c.occurredAt | date:'d MMM HH:mm' }}</small></div></li>
+            } @empty { <li class="wl-muted">{{ changesBusy() ? 'Loading…' : 'No changes logged yet.' }}</li> }
+          </ul>
+        </details>
+      </div>
+    </div>
+    }
+  </section>
+  } @else if (layout() === 'full' && view() === 'work') {
   <!-- ═════ Work view: what the graph knows, in full ═════ -->
   <section class="cx-work">
     @if (!graph()) {
@@ -237,10 +440,10 @@
   </section>
   } @else {
 
-  <div class="cx-main">
+  <div class="cx-main" [class.solo]="!panelShown()">
     @if (view() === 'brain') {
     <div class="cx-map cx-brain">
-      <app-cortex-brain [nodes]="brainNodes()" [edges]="brainEdges()" [selected]="selected()" [stream]="brainStream()" (select)="brainSelect($event)" (dive)="brainDive($event)"></app-cortex-brain>
+      <app-cortex-brain [light]="layout() !== 'full'" [nodes]="brainNodes()" [edges]="brainEdges()" [selected]="selected()" [stream]="brainStream()" (select)="brainSelect($event)" (dive)="brainDive($event)"></app-cortex-brain>
       <div class="cx-legend">
         <span><i class="lg welly"></i>Welly</span>
         <span><i class="lg dot"></i>Hexagon = module</span>
@@ -278,13 +481,13 @@
         <!-- bands -->
         @if (!hidden().has('source')) {
           <line x1="0" y1="66" x2="1200" y2="66" class="band-line"></line>
-          <text x="8" y="28" class="band-label">WHERE WORK COMES FROM</text>
+          <text [attr.x]="layout() === 'full' ? 8 : 1192" y="28" [attr.text-anchor]="layout() === 'full' ? 'start' : 'end'" class="band-label">WHERE WORK COMES FROM</text>
         }
         <rect x="30" y="170" width="1140" height="300" rx="40" fill="url(#cx-core-band)" class="core-band"></rect>
-        <text x="600" y="160" text-anchor="middle" class="core-label">THE INTRANET · ONE SHARED RECORD</text>
+        <text [attr.x]="layout() === 'full' ? 600 : 1192" y="160" [attr.text-anchor]="layout() === 'full' ? 'middle' : 'end'" class="core-label">{{ layout() === 'full' ? 'THE INTRANET · ONE SHARED RECORD' : 'INTRANET MODULES' }}</text>
         @if (!hidden().has('dept')) {
           <line x1="0" y1="600" x2="1200" y2="600" class="band-line"></line>
-          <text x="8" y="548" class="band-label">DEPARTMENTS · FROM LIVE DATA</text>
+          <text [attr.x]="layout() === 'full' ? 8 : 1192" y="548" [attr.text-anchor]="layout() === 'full' ? 'start' : 'end'" class="band-label">{{ layout() === 'full' ? 'DEPARTMENTS · FROM LIVE DATA' : 'TEAMS' }}</text>
         }
 
         <!-- connections -->
@@ -330,9 +533,10 @@
               <circle class="body" [attr.r]="r"></circle>
             }
             <text class="ico" text-anchor="middle" dominant-baseline="central" [attr.font-size]="n.layer === 'module' ? 24 : 19">{{ n.icon }}</text>
-            <text class="lbl" text-anchor="middle" [attr.y]="r + 16">{{ n.short ?? n.label }}</text>
+            <title>{{ n.label }}{{ nf ? ' · ' + nf + (nf === 1 ? ' flow' : ' flows') : ' · no flow yet' }}{{ runs ? ' · ' + runs + ' running' : '' }}{{ gaps ? ' · ' + gaps + (gaps === 1 ? ' gap' : ' gaps') : '' }}</title>
+            <text class="lbl" text-anchor="middle" [attr.y]="r + 16">{{ n.layer === 'dept' ? clip(n.label, 16) : (n.short ?? n.label) }}</text>
             @if (n.layer === 'dept') {
-              <text class="meta" text-anchor="middle" [attr.y]="r + 29">{{ mapped(n.key) }}/{{ people(n.key).length }} with a flow</text>
+              <text class="meta" text-anchor="middle" [attr.y]="r + 29">@if (companyPick(); as cp) { {{ companyCount(n.key, cp) }} from {{ cp }} } @else { {{ people(n.key).length }} {{ people(n.key).length === 1 ? 'person' : 'people' }} · {{ mapped(n.key) }} with a flow that ran }</text>
             }
             @if (n.layer !== 'source') {
               @if (nf) {
@@ -342,7 +546,7 @@
               }
             }
             @if (gaps) {
-              <g class="badge warn" [attr.transform]="'translate(' + (-r * 0.8) + ',' + (r * 0.75) + ')'"><circle r="9"></circle><text text-anchor="middle" dominant-baseline="central">!</text></g>
+              <g class="badge warn" [attr.transform]="'translate(' + (-r * 0.8) + ',' + (r * 0.75) + ')'"><circle r="9"></circle><text text-anchor="middle" dominant-baseline="central">{{ gaps }}</text></g>
             }
             @if (runs) {
               <g class="badge live" [attr.transform]="'translate(' + (-r * 0.8) + ',' + (-r * 0.78) + ')'"><circle r="10"></circle><text text-anchor="middle" dominant-baseline="central">{{ runs }}</text></g>
@@ -359,12 +563,12 @@
             <path class="edge person-edge" [class.lit]="e.lit" [attr.d]="personPath(e)"></path>
           }
           @for (pn of personNodes(); track pn.key) {
-            <g class="person" [class.on]="pn.p.flows.length" [class.hot]="hovered() === pn.key" [attr.transform]="'translate(' + pn.x + ',' + pn.y + ')'"
+            <g class="person" [class.on]="pn.p.flows.length" [class.hot]="hovered() === pn.key || personPick() === pn.key" [class.off]="companyPick() && !pn.p.companies.includes(companyPick()!)" [attr.transform]="'translate(' + pn.x + ',' + pn.y + ')'"
                (mouseenter)="hovered.set(pn.key)" (mouseleave)="hovered.set(null)" (pointerdown)="$event.stopPropagation()" (click)="$event.stopPropagation(); personClick(dept()!, pn.p)" tabindex="0" role="button" [attr.aria-label]="pn.p.name">
-              <title>{{ pn.p.name }}{{ pn.p.title ? ' · ' + pn.p.title : '' }} · {{ pn.modules.includes('all') ? 'admin: everything' : pn.modules.length + ' module(s)' }}{{ pn.p.flows.length ? ' · ' + pn.p.flows.length + ' flow(s)' : ' · no flow yet' }}</title>
+              <title>{{ pn.p.name }}{{ pn.p.title ? ' · ' + pn.p.title : '' }}{{ pn.p.companies.length ? ' · ' + pn.p.companies.join(', ') : '' }} · {{ pn.modules.includes('all') ? 'admin: everything' : pn.modules.length + ' module(s)' }}{{ pn.p.flows.length ? ' · ' + pn.p.flows.length + ' flow(s)' : ' · no flow yet' }}</title>
               <circle class="body" r="11"></circle>
               <text class="av" text-anchor="middle" dominant-baseline="central">{{ initials(pn.p.name) }}</text>
-              @if (hovered() === pn.key) { <text class="nm" text-anchor="middle" y="-16">{{ pn.p.name }}</text> }
+              @if (hovered() === pn.key || personPick() === pn.key) { <text class="nm" text-anchor="middle" y="-16">{{ pn.p.name }}</text> }
             </g>
           }
         }
@@ -378,8 +582,10 @@
         @if (selected()) { <button (click)="focusNode(selected()!)" matTooltip="Centre on the selected node" aria-label="Centre"><mat-icon>center_focus_strong</mat-icon></button> }
         @if (hasCustomLayout()) { <button (click)="resetLayout()" matTooltip="You moved some nodes. Put them back." aria-label="Reset layout"><mat-icon>restart_alt</mat-icon></button> }
       </div>
-      <div class="cx-hint"><mat-icon>touch_app</mat-icon>Scroll to zoom · drag the background to move · drag a node to rearrange · double-click a node to dive in · double-click empty space to fit</div>
+      <div class="cx-hint"><mat-icon>touch_app</mat-icon>Ctrl + scroll to zoom · drag the background to move · drag a node to rearrange · double-click a node to dive in</div>
 
+      <details class="cx-legend-card" open>
+      <summary><mat-icon>info_outline</mat-icon>Legend</summary>
       <div class="cx-legend">
         <span><i class="lg sq"></i>Source</span>
         <span><i class="lg dot"></i>Module</span>
@@ -388,10 +594,13 @@
         <span><i class="ln manual"></i>Someone acts</span>
         <span><i class="ln read"></i>Read only</span>
         <span><i class="ln gap"></i>Not built</span>
-        <span><i class="lg n">3</i>Flows</span>
-        <span><i class="lg live">2</i>Runs live</span>
-        <span><i class="lg warn">!</i>Gap found</span>
+        @if (layout() === 'full') {
+          <span><i class="lg n">3</i>Flows</span>
+          <span><i class="lg live">2</i>Runs live</span>
+        } @else { <span>Hover or pick something to see its links</span> }
+        <span><i class="lg warn">2</i>Open gaps</span>
       </div>
+      </details>
     </div>
     }
 
@@ -510,7 +719,7 @@
             <div class="cx-gap">
               <div class="h"><mat-icon>{{ g.unowned ? 'person_off' : 'build_circle' }}</mat-icon><b>{{ g.label }}</b></div>
               @if (g.detail) { <p>{{ g.detail }}</p> }
-              <div class="meta"><code>{{ g.kind }}</code>@if (g.owner) { <span>Owner: {{ g.owner }}</span> } @else { <span>No owner</span> }</div>
+              <div class="meta">@if (layout() === 'full' || dev()) { <code>{{ g.kind }}</code> }@if (g.owner) { <span>Owner: {{ g.owner }}</span> } @else { <span>No owner</span> }</div>
             </div>
           }
         }
@@ -531,7 +740,8 @@
             @if (admins(d.key)) { <p class="cx-muted">+ {{ admins(d.key) }} admin{{ admins(d.key) === 1 ? '' : 's' }} with access to everything</p> }
           </div>
 
-          <h4><mat-icon>groups</mat-icon>People<small>lit = has a flow{{ isDesigner() ? ' · click a dim one to map their day' : '' }}</small></h4>
+          <h4><mat-icon>groups</mat-icon>People<small>{{ d.people.length }} on the intranet · {{ mapped(d.key) }} with a flow that has run</small></h4>
+          @if (layout() === 'full') {
           <div class="cx-people">
             @for (p of d.people; track p.key) {
               <button class="cx-person" [class.on]="p.flows.length" (click)="personClick(d, p)"
@@ -540,6 +750,19 @@
               </button>
             }
           </div>
+          } @else {
+          <ul class="cx-people-list">
+            @for (p of d.people; track p.key) {
+              <li [class.off]="companyPick() && !p.companies.includes(companyPick()!)">
+                <span class="av" [class.on]="p.flows.length">{{ initials(p.name) }}</span>
+                <span class="t"><b>{{ p.name }}</b><small>{{ p.title || 'No job title set' }}</small></span>
+                <span class="co">@for (c of p.companies; track c; let first = $first) { <em [class.primary]="first" [matTooltip]="companyName(c) + (first ? ' (main company)' : '')">{{ c }}</em> }</span>
+                @if (p.flows.length) { <button class="ft" (click)="personClick(d, p)" matTooltip="Open their flow">{{ p.flows.length }} flow{{ p.flows.length === 1 ? '' : 's' }}</button> }
+                @else if (isDesigner() && p.employeeId) { <button class="ft add" (click)="personClick(d, p)" matTooltip="Map their day as a flow">Map</button> }
+              </li>
+            }
+          </ul>
+          }
 
           <h4><mat-icon>account_tree</mat-icon>Flows</h4>
           @for (f of flowsOf(d.key); track f.id) {
@@ -560,7 +783,7 @@
               <div class="ho" [attr.data-h]="h.edge.how">
                 <button class="who" (click)="selected.set(h.other.key)" [style.--c]="h.other.color"><mat-icon>{{ h.out ? 'arrow_forward' : 'arrow_back' }}</mat-icon>{{ h.other.short ?? h.other.label }}</button>
                 <p>{{ h.edge.label }}</p>
-                <div class="meta"><span class="how">{{ howLabel(h.edge.how) }}</span>@if (h.edge.who) { <span>{{ h.edge.who }}</span> }@if (h.edge.ref) { <code>{{ h.edge.ref }}</code> }</div>
+                <div class="meta"><span class="how">{{ howLabel(h.edge.how) }}</span>@if (h.edge.who) { <span>{{ h.edge.who }}</span> }@if (h.edge.ref && (layout() === 'full' || dev())) { <code>{{ h.edge.ref }}</code> }</div>
               </div>
             } @empty { <p class="cx-muted">Nothing passes in or out of here in code.</p> }
           </div>
@@ -593,7 +816,7 @@
             <div class="h"><mat-icon>{{ gapCovered(g) ? 'task_alt' : 'build_circle' }}</mat-icon><b>{{ g.title }}</b></div>
             <p>{{ g.detail }}</p>
             <p class="fix"><b>What it needs:</b> {{ g.fix }}</p>
-            <div class="meta"><code>{{ g.ref }}</code>
+            <div class="meta">@if (layout() === 'full' || dev()) { <code>{{ g.ref }}</code> }
               @if (gapTemplate(g); as t) { @if (!gapCovered(g)) { <button (click)="isDesigner() ? useTemplate.emit(t) : viewFlow.emit(t)">{{ isDesigner() ? 'Use' : 'See' }} “{{ t.name }}”</button> } }
             </div>
           </div>
@@ -655,7 +878,7 @@
             <button class="dept" (click)="selected.set(st.node)">{{ label(st.node) }}</button>
             <p>{{ st.text }}</p>
             <span class="how" [attr.data-h]="st.how">{{ howLabel(st.how) }}@if (st.who) { · {{ st.who }} }</span>
-            @if (st.ref) { <code>{{ st.ref }}</code> }
+            @if (st.ref && (layout() === 'full' || dev())) { <code>{{ st.ref }}</code> }
           </li>
         }
       </ol>

@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 export type FlowTriggerType = 'manual' | 'event' | 'schedule';
-export type FlowStepType = 'condition' | 'ai_analyze' | 'task' | 'approval' | 'notify' | 'email' | 'welly_action' | 'set' | 'wait' | 'end';
+export type FlowStepType = 'condition' | 'ai_analyze' | 'ai_job' | 'ai_worker' | 'task' | 'approval' | 'notify' | 'email' | 'welly_action' | 'set' | 'wait' | 'end';
 
 export interface FlowAssignee {
   userId?: number; role?: string; departmentId?: number; departmentName?: string; email?: string;
@@ -25,6 +25,14 @@ export interface FlowGraph { startStepId?: string | null; steps: FlowStep[]; }
 export interface FlowTrigger {
   event?: string; filter?: string; intervalMinutes?: number; dataSource?: string;
   params?: Record<string, string>; titleTemplate?: string; dedupeByEntity?: boolean;
+  /** schedule: run once a day at this SA time (HH:mm) instead of every intervalMinutes */
+  dailyAt?: string; weekdaysOnly?: boolean;
+}
+
+/** "Every 60 min" or "Daily at 00:00 (weekdays)" */
+export function scheduleLabel(t: FlowTrigger | null | undefined, fallbackMinutes = 60): string {
+  if (t?.dailyAt) return `Daily at ${t.dailyAt}${t.weekdaysOnly ? ' (weekdays)' : ''}`;
+  return `Every ${t?.intervalMinutes || fallbackMinutes} min`;
 }
 
 export interface FlowInput {
@@ -103,7 +111,10 @@ export interface FlowRunDetail {
 export interface FlowCatalog {
   isDesigner: boolean;
   /** `modules`: module keys the person can open ("all" for admins). Absent from older backends. */
-  users: { id: number; name: string; email: string; role: string; departmentId?: number | null; title?: string | null; modules?: string[] }[];
+  users: { id: number; name: string; email: string; role: string; departmentId?: number | null; title?: string | null; modules?: string[];
+    /** Operating company codes this user works for, primary first. */ companies?: string[]; /** Employee register id, when linked. */ empId?: string | null }[];
+  /** Operating companies with how many intranet users work for each. */
+  companies?: { code: string; name: string; people: number }[];
   departments: { id: number; name: string; manager?: string | null }[];
   /** Employee register (clocking system) — for pinning a human flow to a person. */
   employees?: { id: string; name: string; department?: string | null; jobTitle?: string | null }[];

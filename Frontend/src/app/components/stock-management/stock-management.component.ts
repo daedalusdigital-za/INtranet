@@ -32,6 +32,8 @@ import { StatusChipComponent } from '../../ui/status-chip/status-chip.component'
 import { ToastService } from '../../ui/toast.service';
 import { ConfirmService } from '../../ui/confirm.service';
 import { Warehouse3DComponent } from '../warehouse-3d/warehouse-3d.component';
+import { EditStockItemDialog } from './edit-stock-item-dialog.component';
+import { ReturnStockDialog } from './return-stock-dialog.component';
 import { environment } from '../../../environments/environment';
 import Chart from 'chart.js/auto';
 
@@ -60,6 +62,8 @@ interface WarehouseSummary {
   pricedItems: number;
   totalCostValue: number;
   lastCountDate?: string;
+  /** Latest of last count and last movement — what the on-hand figures are current to. */
+  stockAsAt?: string;
   byClient: ClientStockSummary[];
 }
 
@@ -78,6 +82,7 @@ interface WarehouseInventory {
   binLocation: string;
   lastCountDate: string;
   lastRestockDate: string;
+  stockAsAt?: string;
   unitPrice?: number;
   unitCost?: number;
   lineValue?: number;
@@ -230,7 +235,18 @@ interface ComprehensiveAnalysisResponse {
         </div>
         }
 
-        <!-- ═══ WAREHOUSE CARDS (click to filter, Operations to drill in) ═══ -->
+        <!-- ═══ WAREHOUSE CARDS (click to filter, Operations to drill in) ═══
+             Open on Stock on hand; a one-line toggle on the other tabs so the same cards don't
+             sit above every tab (design review Dec 2026). -->
+        @if (section() !== 'on-hand') {
+          <button type="button" class="stk-wh-toggle" (click)="whCardsOpen = !whCardsOpen" [attr.aria-expanded]="whCardsOpen">
+            <mat-icon>warehouse</mat-icon>
+            <span>{{ whCardsOpen ? 'Hide warehouses' : 'Show warehouses' }} ({{ warehouses.length }})</span>
+            @if (whFilterId) { <span class="stk-wh-toggle-filter">Filtered to {{ selectedWarehouse?.name }}</span> }
+            <mat-icon>{{ whCardsOpen ? 'expand_less' : 'expand_more' }}</mat-icon>
+          </button>
+        }
+        @if (section() === 'on-hand' || whCardsOpen) {
         <div class="stk-wh-grid">
           @for (warehouse of warehouses; track warehouse.id) {
             <div class="stk-wh-card" [class.active]="whFilterId === warehouse.id"
@@ -264,22 +280,23 @@ interface ComprehensiveAnalysisResponse {
                   }
                 </div>
               }
-              @if (warehouse.lastCountDate) {
-                @if (isStockDateStale(warehouse.lastCountDate)) {
-                  <div class="stock-asat stale" matTooltip="Stock was last counted more than 2 days ago, so quantities may be out of date">
+              @if (warehouse.stockAsAt || warehouse.lastCountDate) {
+                @if (isStockDateStale(warehouse.stockAsAt || warehouse.lastCountDate)) {
+                  <div class="stock-asat stale" [matTooltip]="'No movements or counts for more than 2 days, so quantities may be out of date. Last physical count: ' + (warehouse.lastCountDate ? (warehouse.lastCountDate | date:'dd MMM yyyy') : 'never')">
                     <mat-icon>schedule</mat-icon>
-                    Stock as at {{ warehouse.lastCountDate | date:'dd MMM yyyy' }}
+                    Stock as at {{ (warehouse.stockAsAt || warehouse.lastCountDate) | date:'dd MMM yyyy' }}
                   </div>
                 } @else {
-                  <div class="stock-asat">
+                  <div class="stock-asat" [matTooltip]="'Includes all movements up to this date. Last physical count: ' + (warehouse.lastCountDate ? (warehouse.lastCountDate | date:'dd MMM yyyy') : 'never')">
                     <mat-icon>event_available</mat-icon>
-                    Stock as at {{ warehouse.lastCountDate | date:'dd MMM yyyy' }}
+                    Stock as at {{ (warehouse.stockAsAt || warehouse.lastCountDate) | date:'dd MMM yyyy' }}
                   </div>
                 }
               }
             </div>
           }
         </div>
+        }
 
         <!-- ═══ COMPANY FILTER ═══ -->
         <div class="sh-company-bar">
@@ -319,6 +336,9 @@ interface ComprehensiveAnalysisResponse {
                 <button mat-stroked-button (click)="exportSoh()"><mat-icon>file_download</mat-icon> Export</button>
                 <button mat-stroked-button (click)="openTransferStock()" matTooltip="Move stock from one warehouse to another"><mat-icon>sync_alt</mat-icon> Transfer</button>
                 <button mat-stroked-button (click)="openManualMovement('Adjustment')" matTooltip="Correct a quantity (+/-) with a reason"><mat-icon>tune</mat-icon> Adjust</button>
+                @if (isStockController) {
+                  <button mat-stroked-button (click)="openReturnStock()" matTooltip="Stock that went out on a truck and came back undelivered"><mat-icon>keyboard_return</mat-icon> Return stock</button>
+                }
                 <button mat-raised-button color="primary" (click)="openManualMovement('Receive')" matTooltip="Book in a delivery (GRV)"><mat-icon>south_west</mat-icon> Receive Stock</button>
               </div>
               @if (invLoading) { <app-skeleton-rows [rows]="6" [avatar]="false"></app-skeleton-rows> }
@@ -328,6 +348,7 @@ interface ComprehensiveAnalysisResponse {
                     <thead><tr>
                       <th>Code</th><th>Description</th><th>Company</th><th>Warehouse</th><th>UOM</th>
                       <th class="num">Qty On Hand</th><th class="num">Unit Price</th><th class="num">Value</th><th>Status</th>
+                      @if (isStockController) { <th class="stk-act"><span class="cdk-visually-hidden">Edit</span></th> }
                     </tr></thead>
                     <tbody>
                       @for (r of sohRows.slice(0, 400); track r.id) {
@@ -349,8 +370,12 @@ interface ComprehensiveAnalysisResponse {
                           <td class="num">{{ r.unitPrice ? ('R' + ((r.lineValue || 0) | number:'1.0-0')) : '—' }}</td>
                           <td><app-status-chip [status]="r.quantityOnHand > 0 ? 'In stock' : (r.quantityOnHand < 0 ? 'Negative' : 'Out of stock')"
                                 [tone]="r.quantityOnHand > 0 ? 'ok' : 'danger'"></app-status-chip></td>
+                          @if (isStockController) {
+                            <td class="stk-act"><button mat-icon-button class="stk-edit-btn" (click)="openEditItem(r)"
+                                [attr.aria-label]="'Edit name and description of ' + (r.commodityCode || r.commodityName)" matTooltip="Edit name and description"><mat-icon>edit</mat-icon></button></td>
+                          }
                         </tr>
-                      } @empty { <tr><td colspan="9"><app-empty-state compact icon="inventory_2" title="No stock items found" [message]="sohSearch || companyFilter || whFilterId ? 'Nothing matches the current search or filters.' : 'No stock has been recorded yet.'">
+                      } @empty { <tr><td [attr.colspan]="isStockController ? 10 : 9"><app-empty-state compact icon="inventory_2" title="No stock items found" [message]="sohSearch || companyFilter || whFilterId ? 'Nothing matches the current search or filters.' : 'No stock has been recorded yet.'">
                   @if (sohSearch || companyFilter || whFilterId) { <button mat-stroked-button (click)="sohSearch = ''; companyFilter = ''; whFilterId = null">Clear the filters</button> }
                 </app-empty-state></td></tr> }
                     </tbody>
@@ -551,6 +576,10 @@ interface ComprehensiveAnalysisResponse {
                     <span class="mv-menu-item"><b>Receive stock</b><small>Goods arriving from a supplier</small></span></button>
                   <button mat-menu-item (click)="openManualMovement('Return')"><mat-icon>keyboard_return</mat-icon>
                     <span class="mv-menu-item"><b>Customer return</b><small>Goods coming back from a customer</small></span></button>
+                  @if (isStockController) {
+                    <button mat-menu-item (click)="openReturnStock()"><mat-icon>local_shipping</mat-icon>
+                      <span class="mv-menu-item"><b>Undelivered return</b><small>Went out on a truck against an invoice and came back</small></span></button>
+                  }
                   <button mat-menu-item (click)="openTransferStock()"><mat-icon>sync_alt</mat-icon>
                     <span class="mv-menu-item"><b>Transfer</b><small>Move stock from one warehouse to another</small></span></button>
                   <button mat-menu-item (click)="openManualMovement('Adjustment')"><mat-icon>tune</mat-icon>
@@ -981,6 +1010,11 @@ interface ComprehensiveAnalysisResponse {
     </div>
   `,
   styles: [`
+    .stk-wh-toggle { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-2); font: 600 var(--text-sm) var(--font-body); cursor: pointer; text-align: left; }
+    .stk-wh-toggle:hover { border-color: var(--color-line-strong); }
+    .stk-wh-toggle span:first-of-type { flex: 1; }
+    .stk-wh-toggle mat-icon { font-size: 18px; width: 18px; height: 18px; }
+    .stk-wh-toggle-filter { padding: 1px 8px; border-radius: 999px; background: var(--color-primary-soft); color: var(--color-primary); font-size: var(--text-xs); }
     :host {
       display: block;
       min-height: 100vh;
@@ -1435,6 +1469,9 @@ interface ComprehensiveAnalysisResponse {
     .stk-table td.ref { font-weight: 600; white-space: nowrap; }
     .stk-table td.ref.code-inv { color: var(--color-ok); font-weight: 800; }
     .stk-table td.desc { max-width: 340px; }
+    .stk-table .stk-act { width: 40px; padding-top: 0; padding-bottom: 0; }
+    .stk-table .stk-edit-btn { opacity: .45; transition: opacity .15s; }
+    .stk-table tr:hover .stk-edit-btn, .stk-table .stk-edit-btn:focus-visible { opacity: 1; }
     .stk-chip { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: var(--text-xs); font-weight: 600; background: var(--color-line); color: var(--color-text-2); }
     .stk-row-resolved td { opacity: 0.55; }
     .stk-resolution { font-size: var(--text-xs); color: var(--color-ok); max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
@@ -1444,6 +1481,9 @@ interface ComprehensiveAnalysisResponse {
   `]
 })
 export class StockManagementComponent implements OnInit, DoCheck, OnDestroy {
+  /** Warehouse cards on tabs other than Stock on hand start folded away. */
+  whCardsOpen = false;
+
   warehouses: WarehouseSummary[] = [];
   loading = true;
 
@@ -1555,12 +1595,14 @@ export class StockManagementComponent implements OnInit, DoCheck, OnDestroy {
     return whs.map(w => {
       const rows = scoped.filter(r => r.warehouseId === w.id);
       const byClient = new Map<string, ClientStockSummary>();
-      let units = 0, value = 0, inStock = 0, last: string | null = null;
+      let units = 0, value = 0, inStock = 0, last: string | null = null, asAt: string | null = null;
       for (const r of rows) {
         const q = +(r.quantityOnHand || 0);
         units += q; if (q > 0) inStock++;
         value += +(r.lineValue || (r.unitPrice || 0) * q);
         if (r.lastCountDate && (!last || r.lastCountDate > last)) last = r.lastCountDate;
+        const ra = r.stockAsAt || r.lastCountDate;
+        if (ra && (!asAt || ra > asAt)) asAt = ra;
         const k = r.category || 'OTHER';
         let c = byClient.get(k);
         if (!c) { c = { client: k, items: 0, itemsInStock: 0, quantityOnHand: 0, stockValue: 0 } as ClientStockSummary; byClient.set(k, c); }
@@ -1574,6 +1616,7 @@ export class StockManagementComponent implements OnInit, DoCheck, OnDestroy {
         itemsInStock: inStock,
         itemsOutOfStock: rows.length - inStock,
         lastCountDate: last ?? w.lastCountDate,
+        stockAsAt: asAt ?? w.stockAsAt ?? w.lastCountDate,
         byClient: [...byClient.values()].sort((a, b) => b.quantityOnHand - a.quantityOnHand)
       } as WarehouseSummary;
     });
@@ -1723,6 +1766,8 @@ export class StockManagementComponent implements OnInit, DoCheck, OnDestroy {
   movTypeFilter = '';
   movSearch = '';
   canApprove = false;
+  /** Stock controllers (Admin, "Manage stock" permission or Stock department): rename items, return undelivered stock. */
+  isStockController = false;
   deductedLoadIds = new Set<number>();
 
   get ledgerScoped(): any[] {
@@ -1751,7 +1796,7 @@ export class StockManagementComponent implements OnInit, DoCheck, OnDestroy {
     const ref = String(m.reference || '');
     switch (m.movementType) {
       case 'Receive': return 'Received';
-      case 'Return': return ref.startsWith('SCRAP #') ? 'Write-off cancelled' : 'Customer return';
+      case 'Return': return ref.startsWith('SCRAP #') ? 'Write-off cancelled' : String(m.reason || '').startsWith('Undelivered') ? 'Undelivered return' : 'Customer return';
       case 'Dispatch': return 'Dispatched';
       case 'Scrap': return 'Written off';
       case 'Transfer': return m.quantity < 0 ? 'Transferred out' : 'Transferred in';
@@ -1892,6 +1937,29 @@ export class StockManagementComponent implements OnInit, DoCheck, OnDestroy {
       data: { warehouse: w, warehouses: this.warehouses, type, inventory: this.allInventory,
               companies: this.stockCompanies.filter(c => c.key !== 'DAMAGED-EXPIRED'),
               onPartial: () => { this.loadLedger(); this.loadDashboardData(); this.loadWarehouses(); } }
+    });
+    ref.afterClosed().subscribe(done => { if (done) { this.loadLedger(); this.loadDashboardData(); this.loadWarehouses(); } });
+  }
+
+  /** Stock controllers: rename an item / edit its description. Updates every warehouse row of that item. */
+  openEditItem(r: any): void {
+    const rows = this.allInventory.filter((x: any) => x.commodityId === r.commodityId);
+    const ref = this.dialog.open(EditStockItemDialog, {
+      width: '520px', maxWidth: '96vw',
+      data: { commodityId: r.commodityId, code: r.commodityCode, name: r.commodityName, description: r.commodityDescription ?? null, warehouseCount: rows.length || 1 }
+    });
+    ref.afterClosed().subscribe(res => {
+      if (!res) return;
+      for (const x of rows.length ? rows : [r]) { x.commodityName = res.name; x.commodityDescription = res.description; }
+      this.loadLedger();
+    });
+  }
+
+  /** Stock controllers: undelivered stock coming back off a truck, booked in against its invoice. */
+  openReturnStock(): void {
+    const ref = this.dialog.open(ReturnStockDialog, {
+      width: '820px', maxWidth: '96vw', autoFocus: 'first-tabbable',
+      data: { warehouses: this.warehouses, warehouseId: this.whFilterId ?? null }
     });
     ref.afterClosed().subscribe(done => { if (done) { this.loadLedger(); this.loadDashboardData(); this.loadWarehouses(); } });
   }
@@ -2241,8 +2309,8 @@ export class StockManagementComponent implements OnInit, DoCheck, OnDestroy {
     this.loadIssues();
     this.loadLedger();
     this.http.get<any>(`${environment.apiUrl}/logistics/stock-movements/can-approve`).subscribe({
-      next: d => this.canApprove = !!d?.canApprove,
-      error: () => this.canApprove = false
+      next: d => { this.canApprove = !!d?.canApprove; this.isStockController = !!d?.isStockController; },
+      error: () => { this.canApprove = false; this.isStockController = false; }
     });
   }
 

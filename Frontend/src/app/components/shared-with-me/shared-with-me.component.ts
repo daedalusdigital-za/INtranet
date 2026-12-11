@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -12,6 +12,7 @@ import { ConfirmService } from '../../ui/confirm.service';
 import { ToastService } from '../../ui/toast.service';
 import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component';
 import { SkeletonRowsComponent } from '../../ui/skeleton-rows/skeleton-rows.component';
+import { PaperlessService } from '../../services/paperless.service';
 
 @Component({
   selector: 'app-shared-with-me',
@@ -56,8 +57,12 @@ import { SkeletonRowsComponent } from '../../ui/skeleton-rows/skeleton-rows.comp
         <!-- Top level: list of shared items -->
         @if (!isLoading && !activeShare) {
           @if (sharedItems.length === 0) {
-            <app-empty-state icon="folder_off" title="Nothing shared with you yet"
-                             message="When a colleague shares a file or folder, it will appear here."></app-empty-state>
+            <!-- "A document was shared with you" notifications come from Paperless, which keeps its own
+                 shares; say so instead of contradicting them (design review Dec 2026). -->
+            <app-empty-state icon="folder_off" title="No library files shared with you yet"
+                             message="Files and folders a colleague shares from the department libraries appear here. Documents shared for signing or approval are in Paperless.">
+              <button mat-stroked-button (click)="paperless.open('right')"><mat-icon>draw</mat-icon> Open Paperless</button>
+            </app-empty-state>
           } @else {
             <div class="files-grid">
               @for (item of sharedItems; track item.id) {
@@ -170,6 +175,8 @@ import { SkeletonRowsComponent } from '../../ui/skeleton-rows/skeleton-rows.comp
   `]
 })
 export class SharedWithMeComponent implements OnInit {
+  readonly paperless = inject(PaperlessService);
+
   sharedItems: SharedItem[] = [];
   isLoading = false;
 

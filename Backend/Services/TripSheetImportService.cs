@@ -16,6 +16,24 @@ public class TripSheetImportService
 
     // Invoice number patterns (e.g., IN161765, INV12345, CN010662, etc.)
     private static readonly Regex InvoicePattern = new(@"^(IN|INV|SI|TAX|CN|CR|DN|IMP)[\-\s]?\d+$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    // Trip sheets frequently carry the column label inside the cell: "INV NO.140340",
+    // "INV NO: 140340", "INVOICE 140340", "INV#140340". Strip that noise so the real
+    // reference ("140340" / "IN140340") is what we detect, display and match on.
+    private static readonly Regex InvoiceCellNoise = new(
+        @"^\s*(?:TAX\s+)?(?:INVOICE|INV\s*(?:NO|NUM|NUMBER|#))\s*[.:#\-]*\s*(?=\S)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    // A bare number in the invoice column ("140340") is still an invoice reference.
+    private static readonly Regex BareInvoiceDigits = new(@"^\d{4,}$", RegexOptions.Compiled);
+
+    // Never scan more than this many columns — stray cells in XFD make LastColumnUsed() = 16384.
+    private const int MaxScanColumns = 64;
+
+    // Address cues used to split "CUSTOMER NAME <address>" cells.
+    private static readonly Regex AddressCue = new(
+        @"\s+(?=(?:\d{1,5}[A-Z]?\s+[A-Z][A-Z'\.]+\s|STAND\s+NO|ERF\s+\d|PLOT\s+\d|CNR\.?\s|CORNER\s|C/O\s|UNIT\s+\d|SHOP\s+\d|PORTION\s+\d|FARM\s|P\.?O\.?\s*BOX|PRIVATE\s+BAG|OFF\s+[A-Z]+\s+(?:ROAD|RD|STREET|ST)\b))",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
     
     // Footer/summary markers that signal end of data
     private static readonly string[] FooterMarkers = new[]
@@ -57,10 +75,24 @@ public class TripSheetImportService
         {
             using var workbook = new XLWorkbook(fileStream);
             
-            // Select worksheet
-            var worksheet = string.IsNullOrEmpty(sheetName) 
-                ? workbook.Worksheets.FirstOrDefault(ws => !IsEmptySheet(ws))
-                : workbook.Worksheets.FirstOrDefault(ws => ws.Name.Equals(sheetName, StringComparison.OrdinalIgnoreCase));
+            // Select worksheet. Drivers' workbooks often have a near-empty first sheet
+            // (one stray value) ahead of the real trip sheet, so prefer the first sheet
+            // that actually contains the INV NO / CUSTOMER header row.
+            IXLWorksheet? worksheet;
+            if (!string.IsNullOrEmpty(sheetName))
+            {
+                worksheet = workbook.Worksheets.FirstOrDefault(ws => ws.Name.Equals(sheetName, StringComparison.OrdinalIgnoreCase));
+            }
+            else
+            {
+                worksheet = workbook.Worksheets.FirstOrDefault(ws =>
+                {
+                    if (IsEmptySheet(ws)) return false;
+                    var lr = ws.LastRowUsed()?.RowNumber() ?? 0;
+                    var lc = Math.Min(ws.LastColumnUsed()?.ColumnNumber() ?? 0, MaxScanColumns);
+                    return FindHeaderRow(ws, lr, lc).RowIndex > 0;
+                }) ?? workbook.Worksheets.FirstOrDefault(ws => !IsEmptySheet(ws));
+            }
 
             if (worksheet == null)
             {
@@ -102,6 +134,15 @@ public class TripSheetImportService
                     Data = row,
                     ValidationErrors = new List<string>()
                 };
+
+                // Before validating, fill gaps from the Sales-imported invoice. Trip sheets
+                // regularly carry only the invoice number (customer/address blank, or the
+                // name typed in a column we don't recognise) — the invoice already knows
+                // who it is for, so use it rather than rejecting the row.
+                if (!skipMatching)
+                {
+                    BackfillFromKnownInvoice(row, existingInvoices);
+                }
 
                 // Validate required fields
                 ValidateRow(previewRow);
@@ -825,7 +866,8 @@ public class TripSheetImportService
         var rows = new List<TripSheetImportRowDto>();
         
         var lastRow = worksheet.LastRowUsed()?.RowNumber() ?? 0;
-        var lastCol = worksheet.LastColumnUsed()?.ColumnNumber() ?? 0;
+        // Sheets often have a stray value in column XFD (16384) — don't scan 16k columns.
+        var lastCol = Math.Min(worksheet.LastColumnUsed()?.ColumnNumber() ?? 0, MaxScanColumns);
 
         if (lastRow < 2 || lastCol < 1)
         {
@@ -841,6 +883,19 @@ public class TripSheetImportService
             // Fallback: try first row as header
             columnMap = BuildColumnMapFromRow(worksheet.Row(1), lastCol);
             headerRowIndex = 1;
+        }
+
+        // The drivers' template sometimes loses the "CUSTOMER NAME" header cell (the
+        // column is still filled in). Infer it from the data so the import doesn't
+        // reject every row with "Customer name is required".
+        if (!columnMap.ContainsKey("CustomerName"))
+        {
+            var inferred = InferCustomerColumn(worksheet, headerRowIndex, lastRow, lastCol, columnMap);
+            if (inferred > 0)
+            {
+                columnMap["CustomerName"] = inferred;
+                _logger.LogInformation("No CUSTOMER NAME header in {FileName}; inferred customer column {Col}", fileName, inferred);
+            }
         }
 
         _logger.LogInformation("Found header at row {Row} with {ColCount} mapped columns", headerRowIndex, columnMap.Count);
@@ -860,20 +915,33 @@ public class TripSheetImportService
             }
 
             // Try to extract invoice number
-            var invoiceNumber = GetCellValue(row, columnMap, "InvoiceNumber");
+            var invoiceNumber = CleanInvoiceCell(GetCellValue(row, columnMap, "InvoiceNumber"));
             var customerName = GetCellValue(row, columnMap, "CustomerName");
             var address = GetCellValue(row, columnMap, "DeliveryAddress");
             
             // Check if this is an invoice row (has invoice number matching pattern).
             // In relaxed (DN Tripsheet) mode, accept ANY non-empty, non-label reference
             // (e.g. "PIN056") so custom numbering schemes are imported as-is.
-            var isInvoiceRow = !string.IsNullOrEmpty(invoiceNumber) &&
+            // In strict mode we also accept a non-standard reference ("DN - NM147",
+            // "PP SLIP - NM059", "PIN056") when the row carries its own customer name —
+            // otherwise those lines were silently folded into the previous invoice.
+            var trimmedRef = invoiceNumber?.Trim() ?? string.Empty;
+            var isInvoiceRow = trimmedRef.Length > 0 && !IsLabelRow(trimmedRef) &&
                 (relaxedInvoiceDetection
-                    ? !IsLabelRow(invoiceNumber.Trim())
-                    : InvoicePattern.IsMatch(invoiceNumber.Trim()));
+                    || LooksLikeInvoiceNumber(trimmedRef)
+                    || (!string.IsNullOrWhiteSpace(customerName) && Regex.IsMatch(trimmedRef, @"\d") && trimmedRef.Length <= 40));
             
             if (isInvoiceRow)
             {
+                // Sheets without an address column type "NAME - address" / "NAME 1 STREET TOWN"
+                // into the customer cell. Separate them so matching sees just the name.
+                var (splitName, splitAddress) = SplitCustomerAndAddress(customerName);
+                if (string.IsNullOrWhiteSpace(address) && !string.IsNullOrWhiteSpace(splitAddress))
+                {
+                    customerName = splitName;
+                    address = splitAddress;
+                }
+
                 // This is a new invoice row
                 var dto = new TripSheetImportRowDto
                 {
@@ -924,8 +992,21 @@ public class TripSheetImportService
                 bool hasQuantity = ParseTripsheetQuantity(continuationQtyStr).HasValue;
                 bool hasAmount = ParseLocaleNumber(continuationAmountStr).HasValue;
 
-                if (hasQuantity || hasAmount)
+                // An amount on its own (no product, no quantity, no customer) is the sheet's
+                // unlabelled grand-total row — never fold it into the previous invoice.
+                bool amountOnly = hasAmount && !hasQuantity &&
+                                  string.IsNullOrWhiteSpace(continuationProduct) &&
+                                  string.IsNullOrWhiteSpace(customerName);
+
+                if ((hasQuantity || hasAmount) && !amountOnly)
                 {
+                    var (contName, contAddress) = SplitCustomerAndAddress(customerName);
+                    if (string.IsNullOrWhiteSpace(address) && !string.IsNullOrWhiteSpace(contAddress))
+                    {
+                        customerName = contName;
+                        address = contAddress;
+                    }
+
                     // This is an additional line item for the same invoice (same invoice number, different product/qty/amount)
                     var continuationDto = new TripSheetImportRowDto
                     {
@@ -1094,15 +1175,236 @@ public class TripSheetImportService
         return null;
     }
 
+    /// <summary>
+    /// Strip the column label people type into the invoice cell itself
+    /// ("INV NO.140340" → "140340", "INV NO: IN140340" → "IN140340").
+    /// </summary>
+    internal static string? CleanInvoiceCell(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var s = NormalizeSpaces(raw).Trim();
+        // Only strip when something meaningful follows the label.
+        var stripped = InvoiceCellNoise.Replace(s, string.Empty).Trim();
+        if (stripped.Length > 0 && stripped.Length < s.Length) s = stripped;
+        // Excel sometimes stores the number as a double → "140340" via GetCellValue, fine;
+        // but a text cell can carry "140340.0" — drop a trailing .0
+        if (Regex.IsMatch(s, @"^\d+\.0+$")) s = s.Substring(0, s.IndexOf('.'));
+        return s.Length == 0 ? null : s;
+    }
+
+    /// <summary>
+    /// Invoice column detection: prefixed references (IN140340, INV-140340, CN010662)
+    /// or a bare number of at least 4 digits (the sheet's "INV NO." column holding 140340).
+    /// </summary>
+    private static bool LooksLikeInvoiceNumber(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return false;
+        var v = value.Trim();
+        return InvoicePattern.IsMatch(v) || BareInvoiceDigits.IsMatch(v);
+    }
+
+    /// <summary>
+    /// If the invoice number on the sheet is already known from Sales, copy the
+    /// customer/address details we don't have from that invoice onto the row.
+    /// Never overwrites values the sheet actually supplied.
+    /// </summary>
+    private void BackfillFromKnownInvoice(TripSheetImportRowDto row, List<ImportedInvoice> invoices)
+    {
+        if (string.IsNullOrWhiteSpace(row.InvoiceNumber)) return;
+        var match = FindInvoice(row.InvoiceNumber, invoices);
+        if (match == null) return;
+
+        var sheetName = row.CustomerName?.Trim();
+        var salesName = match.CustomerName?.Trim();
+        if (string.IsNullOrEmpty(sheetName) || IsLabelRow(sheetName))
+        {
+            if (!string.IsNullOrEmpty(salesName)) row.CustomerName = salesName;
+        }
+        else if (!string.IsNullOrEmpty(salesName) && !sheetName.Equals(salesName, StringComparison.OrdinalIgnoreCase))
+        {
+            // The invoice is authoritative for who the customer is. If the sheet's cell was
+            // "SALES NAME <address>", keep the remainder as the delivery address.
+            var idx = sheetName.IndexOf(salesName, StringComparison.OrdinalIgnoreCase);
+            if (idx >= 0)
+            {
+                var remainder = (sheetName.Substring(0, idx) + " " + sheetName.Substring(idx + salesName.Length))
+                    .Trim(' ', '-', ',', '–', '|');
+                if (string.IsNullOrWhiteSpace(row.DeliveryAddress) && remainder.Length >= 4)
+                    row.DeliveryAddress = remainder;
+                row.CustomerName = salesName;
+            }
+            else if (CalculateSimilarity(NormalizeName(sheetName), NormalizeName(salesName)) >= 0.80)
+            {
+                row.CustomerName = salesName;
+            }
+            // Otherwise the names genuinely differ (e.g. deliver-to site vs. account holder):
+            // keep what the driver's sheet says for the stop.
+        }
+        if (string.IsNullOrWhiteSpace(row.CustomerNumber) && !string.IsNullOrWhiteSpace(match.CustomerNumber))
+            row.CustomerNumber = match.CustomerNumber.Trim();
+        if (string.IsNullOrWhiteSpace(row.DeliveryAddress) && !string.IsNullOrWhiteSpace(match.DeliveryAddress))
+            row.DeliveryAddress = match.DeliveryAddress.Trim();
+        if (string.IsNullOrWhiteSpace(row.City) && !string.IsNullOrWhiteSpace(match.DeliveryCity))
+            row.City = match.DeliveryCity.Trim();
+        if (string.IsNullOrWhiteSpace(row.Province) && !string.IsNullOrWhiteSpace(match.DeliveryProvince))
+            row.Province = match.DeliveryProvince.Trim();
+        if (string.IsNullOrWhiteSpace(row.ContactPerson) && !string.IsNullOrWhiteSpace(match.ContactPerson))
+            row.ContactPerson = match.ContactPerson.Trim();
+        if (string.IsNullOrWhiteSpace(row.ContactPhone) && !string.IsNullOrWhiteSpace(match.ContactPhone))
+            row.ContactPhone = match.ContactPhone.Trim();
+
+        // Use the canonical Sales transaction number ("IN140340") when the sheet only
+        // had the digits, so stops/commodities link cleanly to the invoice later.
+        if (!string.IsNullOrWhiteSpace(match.TransactionNumber) &&
+            !match.TransactionNumber.Equals(row.InvoiceNumber, StringComparison.OrdinalIgnoreCase) &&
+            BareInvoiceDigits.IsMatch(row.InvoiceNumber.Trim()))
+        {
+            row.InvoiceNumber = match.TransactionNumber.Trim();
+        }
+    }
+
+    /// <summary>
+    /// Locate a Sales invoice for a sheet reference: exact → normalised → digits-only
+    /// ("140340" vs "IN140340") → contains. Prefers rows that already carry a customer.
+    /// </summary>
+    private static ImportedInvoice? FindInvoice(string invoiceNo, List<ImportedInvoice> invoices)
+    {
+        var trimmed = invoiceNo.Trim();
+        if (trimmed.Length == 0) return null;
+        var normalized = NormalizeInvoiceNumber(trimmed);
+        var digits = DigitsOnly(trimmed);
+
+        IEnumerable<ImportedInvoice> Prefer(IEnumerable<ImportedInvoice> src) =>
+            src.OrderByDescending(i => i.CustomerId.HasValue)
+               .ThenByDescending(i => !string.IsNullOrWhiteSpace(i.CustomerName));
+
+        var hit = Prefer(invoices.Where(i => i.TransactionNumber.Equals(trimmed, StringComparison.OrdinalIgnoreCase))).FirstOrDefault();
+        if (hit != null) return hit;
+
+        if (!string.IsNullOrEmpty(normalized))
+        {
+            hit = Prefer(invoices.Where(i => NormalizeInvoiceNumber(i.TransactionNumber).Equals(normalized, StringComparison.OrdinalIgnoreCase))).FirstOrDefault();
+            if (hit != null) return hit;
+        }
+
+        // Digit-only comparison: "140340" ↔ "IN140340" / "INV-140340"
+        if (digits.Length >= 4)
+        {
+            hit = Prefer(invoices.Where(i => DigitsOnly(i.TransactionNumber) == digits)).FirstOrDefault();
+            if (hit != null) return hit;
+        }
+
+        // Contains (only for sufficiently long references, to avoid "12" matching everything)
+        if (trimmed.Length >= 5)
+        {
+            hit = Prefer(invoices.Where(i =>
+                i.TransactionNumber.Contains(trimmed, StringComparison.OrdinalIgnoreCase) ||
+                trimmed.Contains(i.TransactionNumber, StringComparison.OrdinalIgnoreCase))).FirstOrDefault();
+        }
+        return hit;
+    }
+
+    private static string DigitsOnly(string? s) =>
+        string.IsNullOrEmpty(s) ? string.Empty : new string(s.Where(char.IsDigit).ToArray()).TrimStart('0');
+
+    /// <summary>
+    /// Find the customer column when its header cell is missing: the unmapped column
+    /// (preferably between INV NO and PRODUCT) whose data cells are mostly text.
+    /// </summary>
+    private int InferCustomerColumn(IXLWorksheet ws, int headerRow, int lastRow, int lastCol, Dictionary<string, int> columnMap)
+    {
+        var mapped = new HashSet<int>(columnMap.Values);
+        columnMap.TryGetValue("InvoiceNumber", out var invCol);
+        columnMap.TryGetValue("ProductDescription", out var prodCol);
+
+        var sampleEnd = Math.Min(lastRow, headerRow + 25);
+        int bestCol = 0; double bestScore = 0;
+
+        for (int col = 1; col <= lastCol; col++)
+        {
+            if (mapped.Contains(col)) continue;
+            int textCells = 0, total = 0, longText = 0;
+            for (int r = headerRow + 1; r <= sampleEnd; r++)
+            {
+                var cell = ws.Cell(r, col);
+                var v = cell.GetValue<string>()?.Trim();
+                if (string.IsNullOrEmpty(v)) continue;
+                total++;
+                if (cell.DataType == XLDataType.Text && Regex.IsMatch(v, @"[A-Za-z]{3,}") && !LooksLikeInvoiceNumber(v) && !IsLabelRow(v))
+                {
+                    textCells++;
+                    if (v.Length >= 8) longText++;
+                }
+            }
+            if (total == 0 || longText == 0) continue;
+            double score = (double)textCells / total * longText;
+            // Prefer the column sitting between invoice number and product description.
+            if (invCol > 0 && prodCol > 0 && col > invCol && col < prodCol) score *= 3;
+            if (score > bestScore) { bestScore = score; bestCol = col; }
+        }
+        return bestCol;
+    }
+
+    /// <summary>
+    /// "MOSES KOTANE HOSPITAL - STAND NO:00004 PATSIMA ROAD" → ("MOSES KOTANE HOSPITAL", "STAND NO:00004 PATSIMA ROAD")
+    /// "PORT SHEPSTONE HOSPITAL 1 BRAZLEY STREET PORT SHEPSTONE" → ("PORT SHEPSTONE HOSPITAL", "1 BRAZLEY STREET PORT SHEPSTONE")
+    /// Returns the original text with a null address when no split is found.
+    /// </summary>
+    internal static (string? Name, string? Address) SplitCustomerAndAddress(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return (raw, null);
+        var s = Regex.Replace(NormalizeSpaces(raw), @"\s{2,}", " ").Trim();
+
+        // Explicit separator: " - " / " – " / " | " / " , "
+        var sep = Regex.Match(s, @"\s+[-\u2013|]\s+|\s*,\s+(?=\S)");
+        if (sep.Success && sep.Index >= 3)
+        {
+            var name = s.Substring(0, sep.Index).Trim();
+            var addr = s.Substring(sep.Index + sep.Length).Trim();
+            if (name.Length >= 3 && addr.Length >= 3 && !Regex.IsMatch(name, @"^\d"))
+                return (name, addr);
+        }
+
+        // Address cue inside the text ("1 BRAZLEY STREET", "CNR …", "STAND NO…").
+        var cue = AddressCue.Match(s);
+        if (cue.Success && cue.Index >= 3)
+        {
+            var name = s.Substring(0, cue.Index).Trim();
+            var addr = s.Substring(cue.Index).Trim();
+            // Don't split names that are themselves numeric-led ("3RD AVENUE CLINIC") or too short.
+            if (name.Length >= 3 && addr.Length >= 4 && Regex.IsMatch(name, @"[A-Za-z]{3,}"))
+                return (name, addr);
+        }
+
+        // Last resort: "… UMZUMBE MAGISTRATES COURT ROAD WARD 19" — take the two words before a
+        // street-type word as the start of the address, as long as the name keeps ≥ 2 words.
+        var street = Regex.Match(s, @"\b(?:[A-Z][A-Z'\.]*\s+){1,2}(?:ROAD|RD|STREET|STR|AVENUE|AVE|DRIVE|DR|LANE|CRESCENT|CRES|BOULEVARD|BLVD|HIGHWAY|HWY)\b", RegexOptions.IgnoreCase);
+        if (street.Success && street.Index >= 3)
+        {
+            var name = s.Substring(0, street.Index).Trim();
+            var addr = s.Substring(street.Index).Trim();
+            if (name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= 2 && addr.Length >= 4)
+                return (name, addr);
+        }
+
+        return (s, null);
+    }
+
     private string? NormalizeColumnHeader(string header)
     {
-        var normalized = header.ToLower()
+        // Treat "No"/"Nr" only as whole words ("ORDER NO", "INV NO.") — the old blanket
+        // Replace("no","number") mangled words like "phone"/"notes"/"consignee".
+        var lowered = Regex.Replace(header.ToLower(), @"\b(no|nr|nos)\b\.?", "number");
+        var normalized = lowered
             .Replace(" ", "")
             .Replace("_", "")
             .Replace("-", "")
             .Replace(".", "")
             .Replace("#", "")
-            .Replace("no", "number");
+            .Replace("/", "")
+            .Replace("(", "")
+            .Replace(")", "")
+            .Replace(":", "");
 
         return normalized switch
         {
@@ -1114,7 +1416,11 @@ public class TripSheetImportService
 
             // Customer name variations  
             var h when h.Contains("customer") && h.Contains("name") => "CustomerName",
+            var h when h.Contains("client") && h.Contains("name") => "CustomerName",
+            var h when h.Contains("consignee") || h.Contains("deliveredto") || h.Contains("deliverto") || h.Contains("shipto") => "CustomerName",
             "customername" or "customer" or "companyname" or "company" or "accountname" or "name" or "recipient" or "client"
+                or "customers" or "clients" or "facility" or "facilityname" or "hospital" or "institution" or "site" or "sitename"
+                or "deliveryname" or "receivername"
                 => "CustomerName",
 
             // Customer number variations
@@ -1234,27 +1540,7 @@ public class TripSheetImportService
         // Step 1: Try invoice matching first (highest priority)
         if (!string.IsNullOrEmpty(data.InvoiceNumber))
         {
-            var trimmedInvoiceNo = data.InvoiceNumber.Trim();
-            var normalizedImportInvoice = NormalizeInvoiceNumber(trimmedInvoiceNo);
-
-            // Try exact match first, then normalized match
-            var invoiceMatch = invoices.FirstOrDefault(i => 
-                i.TransactionNumber.Equals(trimmedInvoiceNo, StringComparison.OrdinalIgnoreCase));
-
-            // If no exact match, try normalized comparison (strips prefixes, spaces, hyphens)
-            if (invoiceMatch == null && !string.IsNullOrEmpty(normalizedImportInvoice))
-            {
-                invoiceMatch = invoices.FirstOrDefault(i => 
-                    NormalizeInvoiceNumber(i.TransactionNumber).Equals(normalizedImportInvoice, StringComparison.OrdinalIgnoreCase));
-            }
-
-            // Also try contains match for partial invoice numbers
-            if (invoiceMatch == null)
-            {
-                invoiceMatch = invoices.FirstOrDefault(i => 
-                    i.TransactionNumber.Contains(trimmedInvoiceNo, StringComparison.OrdinalIgnoreCase) ||
-                    trimmedInvoiceNo.Contains(i.TransactionNumber, StringComparison.OrdinalIgnoreCase));
-            }
+            var invoiceMatch = FindInvoice(data.InvoiceNumber, invoices);
 
             if (invoiceMatch != null)
             {
@@ -1266,7 +1552,37 @@ public class TripSheetImportService
                 if (invoiceMatch.CustomerId.HasValue)
                 {
                     row.MatchedCustomerId = invoiceMatch.CustomerId;
+                    return;
                 }
+
+                // Invoice known but not yet linked to a customer record: resolve the
+                // customer by account code / name so the stop gets a CustomerId too.
+                var lookupCode = !string.IsNullOrWhiteSpace(data.CustomerNumber) ? data.CustomerNumber.Trim()
+                               : !string.IsNullOrWhiteSpace(invoiceMatch.CustomerNumber) ? invoiceMatch.CustomerNumber.Trim() : null;
+                var lookupName = !string.IsNullOrWhiteSpace(data.CustomerName) ? data.CustomerName.Trim()
+                               : !string.IsNullOrWhiteSpace(invoiceMatch.CustomerName) ? invoiceMatch.CustomerName.Trim() : null;
+
+                Customer? cust = null;
+                if (!string.IsNullOrEmpty(lookupCode))
+                {
+                    cust = customers.FirstOrDefault(c => !string.IsNullOrEmpty(c.CustomerCode) &&
+                        c.CustomerCode.Equals(lookupCode, StringComparison.OrdinalIgnoreCase));
+                }
+                if (cust == null && !string.IsNullOrEmpty(lookupName))
+                {
+                    var norm = NormalizeName(lookupName);
+                    cust = customers.FirstOrDefault(c => NormalizeName(c.Name).Equals(norm, StringComparison.OrdinalIgnoreCase));
+                    if (cust == null)
+                    {
+                        var best = customers
+                            .Select(c => new { C = c, S = CalculateSimilarity(norm, NormalizeName(c.Name)) })
+                            .Where(x => x.S >= 0.92)
+                            .OrderByDescending(x => x.S)
+                            .FirstOrDefault();
+                        cust = best?.C;
+                    }
+                }
+                if (cust != null) row.MatchedCustomerId = cust.Id;
                 return;
             }
 

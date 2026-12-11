@@ -11,12 +11,15 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { FlowCatalog, FlowDefinition, FlowWidget, FlowsService, SaveWidgetRequest } from '../../services/flows.service';
 import { ToastService } from '../../ui/toast.service';
-import { WIDGETS, WidgetMeta, WidgetSize, SIZE_LABEL } from '../../services/home-layout.service';
+import { WIDGETS, WIDGET_GROUPS, WidgetMeta, WidgetSize, SIZE_LABEL } from '../../services/home-layout.service';
 import { FlowKpiWidgetComponent, FlowRunsWidgetComponent, FlowStartWidgetComponent, FlowTasksWidgetComponent, FLOW_KPI_METRICS } from '../home/widgets/flow-widgets.component';
 
 export interface WidgetEditorData { widget?: FlowWidget; flows: FlowDefinition[]; catalog: FlowCatalog; asTemplate?: boolean }
 
-const ICONS = ['pin', 'hourglass_top', 'error_outline', 'account_tree', 'play_circle', 'approval', 'link', 'sticky_note_2', 'insights', 'local_shipping', 'receipt_long', 'payments', 'inventory_2', 'gavel', 'groups', 'bolt', 'widgets', 'fact_check', 'speed', 'star'];
+const ICONS = Array.from(new Set([
+  'pin', 'hourglass_top', 'error_outline', 'account_tree', 'play_circle', 'approval', 'link', 'sticky_note_2', 'insights', 'local_shipping', 'receipt_long', 'payments', 'inventory_2', 'gavel', 'groups', 'bolt', 'widgets', 'fact_check', 'speed', 'star',
+  ...WIDGETS.map(w => w.icon)
+]));
 
 /**
  * Designer for a shared Home widget: pick the widget kind, point it at a flow (or links), name it,
@@ -33,13 +36,16 @@ const ICONS = ['pin', 'hourglass_top', 'error_outline', 'account_tree', 'play_ci
       <div class="we">
         <div class="we-form">
           <h3>What it shows</h3>
-          <div class="kinds">
-            @for (k of kinds; track k.type) {
-              <button type="button" class="kind" [class.on]="type === k.type" (click)="setType(k)" [matTooltip]="k.description">
-                <mat-icon>{{ k.icon }}</mat-icon><span>{{ k.name }}</span>
-              </button>
-            }
-          </div>
+          @for (g of kindGroups; track g.group) {
+            <div class="kind-group">{{ g.group }}</div>
+            <div class="kinds">
+              @for (k of g.kinds; track k.type) {
+                <button type="button" class="kind" [class.on]="type === k.type" (click)="setType(k)" [matTooltip]="k.description">
+                  <mat-icon>{{ k.icon }}</mat-icon><span>{{ k.name }}</span>
+                </button>
+              }
+            </div>
+          }
 
           @if (type === 'flow-kpi' || type === 'flow-runs') {
             <mat-form-field appearance="outline" class="full">
@@ -133,7 +139,7 @@ const ICONS = ['pin', 'hourglass_top', 'error_outline', 'account_tree', 'play_ci
                 @for (l of parsedLinks(); track l.url) { <div class="lnk"><mat-icon>arrow_forward</mat-icon><span>{{ l.label }}<small>{{ l.url }}</small></span></div> }
                 @empty { <p class="muted">Add some links on the left.</p> }
               }
-              @default { <p class="muted">This widget shows the person's own {{ meta()?.name?.toLowerCase() }} — nothing to configure.</p> }
+              @default { <p class="muted">{{ meta()?.description }}<br><small>Live data shows once it is on a Home page.</small></p> }
             }
           </section>
           <p class="muted">Shown here at “{{ sizeLabel[size] }}” width. People can resize it on their Home.</p>
@@ -150,6 +156,7 @@ const ICONS = ['pin', 'hourglass_top', 'error_outline', 'account_tree', 'play_ci
     .we { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(300px, .9fr); gap: var(--space-5); }
     h3 { margin: var(--space-3) 0 var(--space-2); font-size: var(--text-xs); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-3); }
     .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; margin-bottom: var(--space-3); }
+    .kind-group { margin: var(--space-2) 0 4px; font-size: 11px; font-weight: 700; color: var(--color-text-3); }
     .kind { display: grid; justify-items: center; gap: 4px; padding: 10px 6px; border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); font: 700 var(--text-xs) var(--font-body); color: var(--color-text-2); cursor: pointer; }
     .kind mat-icon { color: var(--color-text-3); }
     .kind.on { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-primary); }
@@ -177,7 +184,10 @@ export class FlowWidgetEditorDialogComponent {
   private readonly api = inject(FlowsService);
   private readonly toast = inject(ToastService);
 
-  readonly kinds: WidgetMeta[] = WIDGETS.filter(w => ['flow-kpi', 'flow-runs', 'flow-start', 'flow-tasks', 'links'].includes(w.type));
+  readonly kinds: WidgetMeta[] = WIDGETS;
+  readonly kindGroups: { group: string; kinds: WidgetMeta[] }[] = WIDGET_GROUPS
+    .map(g => ({ group: g, kinds: WIDGETS.filter(w => w.group === g) }))
+    .filter(g => g.kinds.length > 0);
   readonly metrics = FLOW_KPI_METRICS;
   readonly icons = ICONS;
   readonly sizeLabel = SIZE_LABEL;
@@ -206,7 +216,12 @@ export class FlowWidgetEditorDialogComponent {
   setType(k: WidgetMeta): void {
     this.type = k.type;
     if (!this.sizes().includes(this.size)) this.size = k.defaultSize;
-    if (!this.data.widget) this.icon = k.icon;
+    if (!this.data.widget) {
+      this.icon = k.icon;
+      if (!this.name.trim()) this.name = k.name;
+      const cat: Record<string, string> = { Work: 'General', Sales: 'Sales', Logistics: 'Logistics', Stock: 'Operations', Finance: 'Finance', Tenders: 'Compliance', People: 'HR', IT: 'IT', Business: 'General', Flows: 'Flows', Personal: 'Personal' };
+      this.category = cat[k.group] ?? 'General';
+    }
   }
 
   parsedLinks(): { label: string; url: string }[] {

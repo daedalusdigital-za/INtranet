@@ -76,6 +76,21 @@ namespace ProjectTracker.API.Services.Flows
             return Mustache.Replace(template, m => encode(ResolveString(context, m.Groups[1].Value) ?? ""));
         }
 
+        /// <summary>
+        /// For HTML email bodies: values are HTML-escaped, except <c>{{entity.html.*}}</c>, which built-in data sources
+        /// fill with ready-made markup (they escape their own values). Nothing a user types can reach entity.html.
+        /// </summary>
+        public static string RenderHtml(string? template, JsonNode? context)
+        {
+            if (string.IsNullOrEmpty(template)) return template ?? "";
+            return Mustache.Replace(template, m =>
+            {
+                var path = m.Groups[1].Value.Trim();
+                var value = ResolveString(context, path) ?? "";
+                return path.StartsWith("entity.html.", StringComparison.Ordinal) ? value : HtmlEscape(value);
+            });
+        }
+
         /// <summary>Escape a value for use inside a JSON string literal. Brackets are escaped too so a value can never close or open an [ACTION] block.</summary>
         public static string JsonStringEscape(string value)
         {

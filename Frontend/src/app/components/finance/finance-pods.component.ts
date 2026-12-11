@@ -79,7 +79,7 @@ interface PodSummary {
       </div>
       <select [ngModel]="region()" (ngModelChange)="region.set($event); reload()" aria-label="Region">
         <option value="">All regions</option>
-        @for (r of regions(); track r) { <option [value]="r">{{ r }}</option> }
+        @for (r of regions(); track r.code) { <option [value]="r.code">{{ r.label }} ({{ r.count }})</option> }
       </select>
       <select [ngModel]="driver()" (ngModelChange)="driver.set($event); reload()" aria-label="Driver">
         <option value="">All drivers</option>
@@ -93,9 +93,9 @@ interface PodSummary {
       </select>
       <span class="fp-spacer"></span>
       <button mat-stroked-button class="fp-welly" (click)="wellyScanUnlinked()" [disabled]="wellyRunning()"
-              matTooltip="Welly reads every unlinked POD, finds the invoice numbers on the page and links the ones it reads exactly">
-        <mat-icon>{{ wellyRunning() ? 'hourglass_top' : 'auto_awesome' }}</mat-icon>
-        {{ wellyRunning() ? 'Welly scanning…' : 'Welly: scan unlinked' }}
+              matTooltip="Claude reads every unlinked POD, finds the invoice numbers on the page and links the ones it reads exactly">
+        <mat-icon>{{ wellyRunning() ? 'hourglass_top' : 'smart_toy' }}</mat-icon>
+        {{ wellyRunning() ? 'Claude scanning…' : 'Claude: scan unlinked' }}
       </button>
       <button mat-stroked-button (click)="reconcile()" matTooltip="Match PODs to tripsheets and invoices by number">
         <mat-icon>sync</mat-icon> Reconcile
@@ -105,13 +105,13 @@ interface PodSummary {
       </button>
     </div>
 
-    <!-- Welly scan panel -->
+    <!-- Claude scan panel -->
     @if (wellyRunning() || wellyResults().length) {
       <div class="fp-welly-panel">
         <div class="head">
           <mat-icon>auto_awesome</mat-icon>
           <div class="txt">
-            <b>{{ wellyRunning() ? 'Welly is reading the unlinked PODs' : 'Welly finished' }}</b>
+            <b>{{ wellyRunning() ? 'Claude is reading the unlinked PODs' : 'Claude finished' }}</b>
             <small>{{ wellyStatus() }}</small>
           </div>
           @if (wellyRunning()) {
@@ -186,7 +186,7 @@ interface PodSummary {
                 </td>
                 <td><span class="nowrap">{{ p.deliveryDate | date:'dd MMM yyyy' }}</span></td>
                 <td>{{ p.driverName || '—' }}</td>
-                <td>{{ p.region || '—' }}</td>
+                <td>{{ regionLabel(p.region) }}</td>
                 <td>
                   @if (invoiceNumbers(p).length) {
                     <div class="fp-chips">
@@ -304,7 +304,13 @@ export class FinancePodsComponent implements OnInit {
   monthKey = signal('');
   linkStatus = signal<'' | 'linked' | 'not-linked'>('');
 
-  regions = computed(() => (this.summary()?.byRegion ?? []).map(r => r.region).filter(Boolean).sort());
+  /** Business order first (KZN, GP, CPT, EC), then anything else; legacy "POD"/"OTHER" buckets are shown as "Unmatched". */
+  private static readonly REGION_ORDER = ['KZN', 'GP', 'CPT', 'EC'];
+  private static readonly REGION_LABELS: Record<string, string> = { KZN: 'KZN', GP: 'GP (Gauteng)', CPT: 'CPT (Western Cape)', EC: 'EC (Eastern Cape)', OTHER: 'Unmatched region', POD: 'Unmatched region' };
+  regions = computed(() => (this.summary()?.byRegion ?? []).filter(r => r.region)
+    .map(r => ({ code: r.region, label: this.regionLabel(r.region), count: r.count }))
+    .sort((a, b) => { const ia = FinancePodsComponent.REGION_ORDER.indexOf(a.code), ib = FinancePodsComponent.REGION_ORDER.indexOf(b.code); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.code.localeCompare(b.code); }));
+  regionLabel(code?: string | null): string { return code ? (FinancePodsComponent.REGION_LABELS[code] ?? code) : '—'; }
 
   ngOnInit(): void { this.loadSummary(); this.reload(); }
 
@@ -377,7 +383,7 @@ export class FinancePodsComponent implements OnInit {
     });
   }
 
-  // ── Welly: scan unlinked PODs on the server and link the invoice numbers it reads exactly ──
+  // ── Claude: scan unlinked PODs on the server and link the invoice numbers it reads exactly ──
   wellyRunning = signal(false);
   wellyStatus = signal('');
   wellyProgress = signal(0);
@@ -388,7 +394,7 @@ export class FinancePodsComponent implements OnInit {
     const unlinked = this.summary()?.unlinked ?? 0;
     if (unlinked === 0) { this.toast.info('There are no unlinked PODs to scan.'); return; }
     const scoped = !!(this.region() || this.driver());
-    if (!window.confirm(`Welly will read ${scoped ? 'the unlinked PODs in the current region/driver filter' : `all ${unlinked} unlinked POD(s)`}, find the invoice numbers on each page and link the ones it reads exactly.\n\nNumbers it had to guess at are shown for you to confirm. Continue?`)) return;
+    if (!window.confirm(`Claude will read ${scoped ? 'the unlinked PODs in the current region/driver filter' : `all ${unlinked} unlinked POD(s)`}, find the invoice numbers on each page and link the ones it reads exactly.\n\nNumbers it had to guess at are shown for you to confirm. Continue?`)) return;
 
     this.wellyRunning.set(true);
     this.wellyStop = false;
@@ -398,12 +404,33 @@ export class FinancePodsComponent implements OnInit {
 
     const excludeIds: number[] = [];
     let done = 0, linked = 0, remaining = unlinked;
+    let engine: 'claude' | 'tesseract' = 'claude';
+    let consecutiveFailures = 0;
+    let lastError = '';
     try {
       while (!this.wellyStop) {
-        const body: any = { limit: 5, autoLink: true, excludeIds };
+        const body: any = { limit: engine === 'claude' ? 3 : 5, autoLink: true, excludeIds, engine };
         if (this.region()) body.region = this.region();
         if (this.driver()) body.driverName = this.driver();
-        const r: any = await this.http.post(`${this.api}/PodDocuments/welly-scan-unlinked`, body).toPromise();
+        let r: any;
+        try {
+          r = await this.http.post(`${this.api}/PodDocuments/claude-scan-unlinked`, body).toPromise();
+          consecutiveFailures = 0;
+        } catch (e: any) {
+          lastError = e?.error?.error || e?.error?.message || e?.message || 'unknown error';
+          consecutiveFailures++;
+          if (engine === 'claude') {
+            // Claude failed or timed out — hand the job to Welly (server OCR) and keep going.
+            engine = 'tesseract';
+            this.wellyStatus.set(`Claude stopped (${lastError}) · Welly is continuing…`);
+            this.toast.info('Claude stopped — Welly is continuing the scan');
+            continue;
+          }
+          if (consecutiveFailures >= 3) throw e;
+          this.wellyStatus.set(`Welly retrying after error: ${lastError}`);
+          await new Promise(res => setTimeout(res, 2000));
+          continue;
+        }
         const results: any[] = r?.results ?? [];
         if (results.length === 0) break;
         for (const x of results) excludeIds.push(x.podId);
@@ -413,15 +440,16 @@ export class FinancePodsComponent implements OnInit {
         this.wellyResults.set([...this.wellyResults(), ...results]);
         const total = done + remaining;
         this.wellyProgress.set(total ? Math.round((done / total) * 100) : 100);
-        this.wellyStatus.set(`${done} POD(s) read · ${linked} invoice(s) linked · ${remaining} to go`);
+        const who = engine === 'claude' ? 'Claude' : 'Welly';
+        this.wellyStatus.set(`${who} · ${done} POD(s) read · ${linked} invoice(s) linked · ${remaining} to go`);
         if (remaining === 0) break;
       }
-      this.wellyStatus.set(`${done} POD(s) read · ${linked} invoice(s) linked` + (this.wellyStop && remaining > 0 ? ` · stopped with ${remaining} left` : ''));
-      this.toast.done(`Welly linked ${linked} invoice(s) across ${done} POD(s)`);
+      this.wellyStatus.set(`${done} POD(s) read · ${linked} invoice(s) linked` + (this.wellyStop && remaining > 0 ? ` · stopped with ${remaining} left` : '') + (engine === 'tesseract' ? ' · Welly finished after Claude stopped' : ''));
+      this.toast.done(`${engine === 'claude' ? 'Claude' : 'Claude + Welly'} linked ${linked} invoice(s) across ${done} POD(s)`);
     } catch (e: any) {
-      const msg = e?.error?.error || e?.error?.message || e?.message || 'unknown error';
-      this.wellyStatus.set('Welly stopped: ' + msg);
-      this.toast.error('Welly could not scan: ' + msg);
+      const msg = e?.error?.error || e?.error?.message || e?.message || lastError || 'unknown error';
+      this.wellyStatus.set(`Scan stopped after ${done} POD(s): ` + msg);
+      this.toast.error('Scan could not continue: ' + msg);
     } finally {
       this.wellyRunning.set(false);
       this.loadSummary(); this.reload();

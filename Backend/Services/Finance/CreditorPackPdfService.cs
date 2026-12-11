@@ -143,7 +143,8 @@ th{{width:32%;background:#f3f4f6;font-weight:bold}} .amt{{font-size:14pt;font-we
         {
             var merger = new PdfMerger(dest);
             using (var src = new PdfDocument(new PdfReader(new MemoryStream(sheet)).SetUnethicalReading(true))) merger.Merge(src, 1, src.GetNumberOfPages());
-            var docs = b.Documents.Where(d => d.StoragePath != null && !d.IsNotApplicable && (d.ContentType ?? "").Contains("pdf", StringComparison.OrdinalIgnoreCase)
+            var docs = b.Documents.Where(d => d.StoragePath != null && !d.IsNotApplicable
+                                              && ((d.ContentType ?? "").Contains("pdf", StringComparison.OrdinalIgnoreCase) || (d.ContentType ?? "").StartsWith("image/", StringComparison.OrdinalIgnoreCase))
                                               && (itemId == null || d.ItemId == itemId))
                 .OrderBy(d => d.ItemId ?? 0).ThenBy(d => d.Id);
             foreach (var d in docs)
@@ -152,7 +153,10 @@ th{{width:32%;background:#f3f4f6;font-weight:bold}} .amt{{font-size:14pt;font-we
                 if (!File.Exists(path)) continue;
                 try
                 {
-                    var stamped = stamp ? Stamp(File.ReadAllBytes(path), b, slots, d) : File.ReadAllBytes(path);
+                    // Proof-of-work photos become a single page each so they travel with the signed pack. Videos stay in the ZIP.
+                    var raw = (d.ContentType ?? "").StartsWith("image/", StringComparison.OrdinalIgnoreCase) ? ImageToPdf(File.ReadAllBytes(path), d.OriginalFileName ?? d.FileName ?? "photo") : File.ReadAllBytes(path);
+                    if (raw == null) continue;
+                    var stamped = stamp ? Stamp(raw, b, slots, d) : raw;
                     using var src = new PdfDocument(new PdfReader(new MemoryStream(stamped)).SetUnethicalReading(true));
                     merger.Merge(src, 1, src.GetNumberOfPages());
                 }
@@ -160,6 +164,23 @@ th{{width:32%;background:#f3f4f6;font-weight:bold}} .amt{{font-size:14pt;font-we
             }
         }
         return outMs.ToArray();
+    }
+
+    /// <summary>Wraps a photo in a one-page A4 PDF (fit, centred, file name captioned). Returns null for formats iText can't decode (e.g. HEIC).</summary>
+    private static byte[]? ImageToPdf(byte[] image, string caption)
+    {
+        ImageData data;
+        try { data = ImageDataFactory.Create(image); } catch { return null; }
+        using var ms = new MemoryStream();
+        using (var pdf = new PdfDocument(new PdfWriter(ms)))
+        using (var doc = new iText.Layout.Document(pdf, PageSize.A4))
+        {
+            doc.SetMargins(28, 28, 40, 28);
+            var img = new iText.Layout.Element.Image(data).SetAutoScale(true).SetHorizontalAlignment(iText.Layout.Properties.HorizontalAlignment.CENTER);
+            doc.Add(img);
+            doc.Add(new iText.Layout.Element.Paragraph(caption).SetFontSize(8).SetFontColor(ColorConstants.GRAY).SetTextAlignment(iText.Layout.Properties.TextAlignment.CENTER));
+        }
+        return ms.ToArray();
     }
 
     /// <summary>Draws the signature block (names, dates, images, hash) at the bottom of the last page of an existing PDF.</summary>

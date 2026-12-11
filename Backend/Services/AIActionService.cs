@@ -67,6 +67,8 @@ namespace ProjectTracker.API.Services
     ///   [ACTION:CREATE_ANNOUNCEMENT] { "title": "...", "content": "...", "priority": "Normal", "category": "General" } [/ACTION]
     ///   [ACTION:BACKUP_DATABASE] { "notes": "Weekly manual backup" } [/ACTION]
     ///   [ACTION:SEARCH_WEB] { "query": "current weather in Johannesburg" } [/ACTION]
+    ///   [ACTION:ENQUEUE_AI_JOB] { "title": "...", "prompt": "...", "when": "overnight|now", "department": "Logistics" } [/ACTION]
+    ///   [ACTION:AI_JOBS_STATUS] {} [/ACTION]
     /// </summary>
     public class AIActionService : IAIActionService
     {
@@ -171,6 +173,8 @@ namespace ProjectTracker.API.Services
                         "CONTROLLER_NIGHT_WATCH" => await ControllerNightWatchAsync(),
                         "CONTROLLER_MOVEMENT_HISTORY" => await ControllerMovementHistoryAsync(jsonPayload),
                         "CONTROLLER_GEOFENCES" => await ControllerGeofencesAsync(),
+                        "ENQUEUE_AI_JOB" => await EnqueueAiJobAsync(jsonPayload, user),
+                        "AI_JOBS_STATUS" => await AiJobsStatusAsync(user),
                         _ => new AIActionResult
                         {
                             Success = false,
@@ -2541,6 +2545,78 @@ namespace ProjectTracker.API.Services
                     ActionType = "BACKUP_DATABASE",
                     Message = $"❌ Database backup failed: {ex.Message}"
                 };
+            }
+        }
+
+        #endregion
+
+        #region AI worker jobs
+
+        /// <summary>"Welly, tonight summarise…" — queue work for a background model (the night worker) and tell the user when it will run.</summary>
+        private async Task<AIActionResult> EnqueueAiJobAsync(string json, ChatUserContext user)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                var prompt = root.TryGetProperty("prompt", out var p) ? p.GetString() ?? "" : "";
+                var title = root.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "";
+                var when = root.TryGetProperty("when", out var w) && (w.GetString() ?? "").Equals("now", StringComparison.OrdinalIgnoreCase) ? "now" : "overnight";
+                var dept = root.TryGetProperty("department", out var d) ? d.GetString() : null;
+                if (string.IsNullOrWhiteSpace(prompt)) return new AIActionResult { Success = false, ActionType = "ENQUEUE_AI_JOB", Message = "Tell me what the job should do." };
+
+                using var scope = _scopeFactory.CreateScope();
+                var jobs = scope.ServiceProvider.GetRequiredService<Services.AI.IAiJobService>();
+                var router = scope.ServiceProvider.GetRequiredService<Services.AI.IAiModelRouter>();
+                var job = await jobs.EnqueueAsync(new Services.AI.AiJobRequest
+                {
+                    TaskKey = Services.AI.AiTaskCatalog.AdHoc, Title = title, Prompt = prompt, When = when, Source = "chat",
+                    Department = string.IsNullOrWhiteSpace(dept) ? (string.IsNullOrWhiteSpace(user.Department) ? null : user.Department) : dept,
+                    RequestedByUserId = user.UserId, RequestedByName = user.FullName, NotifyUserId = user.UserId
+                });
+                var model = await router.ResolveAsync(job.TaskKey);
+                var eta = model == null ? "⚠️ no AI model is set up for background jobs yet — an admin needs to add one under Admin settings → AI models"
+                    : when == "now" ? $"{model.Name} will pick it up as soon as it is free"
+                    : router.InWindow(model) ? $"{model.Name} is in its working window — starting shortly"
+                    : $"{model.Name} will run it when its window opens ({model.Window ?? "any time"})";
+                return new AIActionResult { Success = true, ActionType = "ENQUEUE_AI_JOB", EntityId = job.Id, Message = $"✅ Queued job #{job.Id} \"{job.Title}\". {eta}. You'll get a notification when it's done, and it will appear under Overnight findings." };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "ENQUEUE_AI_JOB failed");
+                return new AIActionResult { Success = false, ActionType = "ENQUEUE_AI_JOB", Message = $"Couldn't queue the job: {ex.Message}" };
+            }
+        }
+
+        /// <summary>"What did you do overnight?" — queue + worker status and the latest finished jobs the user may see.</summary>
+        private async Task<AIActionResult> AiJobsStatusAsync(ChatUserContext user)
+        {
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var jobs = scope.ServiceProvider.GetRequiredService<Services.AI.IAiJobService>();
+                var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
+                var s = await jobs.StatusAsync();
+                var isAdmin = IsAdminRole(user.Role);
+                var recent = await db.AiJobs.AsNoTracking()
+                    .Where(j => j.Status == Models.AI.AiJobStatus.Done && (isAdmin || j.RequestedByUserId == user.UserId || j.NotifyUserId == user.UserId || j.Department == user.Department))
+                    .OrderByDescending(j => j.FinishedAt).Take(8).Select(j => new { j.Id, j.Title, j.Summary, j.RanOnModelName, j.FinishedAt }).ToListAsync();
+                var sb = new System.Text.StringBuilder();
+                sb.AppendLine($"**Background AI** — {s.Queued} queued · {s.Running} running · {s.DoneToday} done today · {s.FailedToday} failed today");
+                foreach (var wk in s.Workers.Where(x => x.Enabled))
+                    sb.AppendLine($"- {wk.Name} ({wk.ModelId}): {(wk.Online == true ? "online" : wk.Online == false ? "offline" : "not checked")}{(wk.Window != null ? $", window {wk.Window}{(wk.InWindow ? " (open)" : wk.WindowOpensIn != null ? $" opens in {wk.WindowOpensIn}" : "")}" : "")}, {wk.QueuedFor} waiting");
+                if (s.RunningTitle != null) sb.AppendLine($"- Now working on: {s.RunningTitle}");
+                if (recent.Count > 0)
+                {
+                    sb.AppendLine().AppendLine("**Latest results**");
+                    foreach (var r in recent) sb.AppendLine($"- #{r.Id} {r.Title} — {r.Summary} _(by {r.RanOnModelName}, {r.FinishedAt:dd MMM HH:mm})_");
+                }
+                return new AIActionResult { Success = true, ActionType = "AI_JOBS_STATUS", Message = sb.ToString() };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "AI_JOBS_STATUS failed");
+                return new AIActionResult { Success = false, ActionType = "AI_JOBS_STATUS", Message = $"Couldn't read the job status: {ex.Message}" };
             }
         }
 

@@ -26,13 +26,16 @@ namespace ProjectTracker.API.Controllers.Admin
         private readonly GeocodingService _geocoding;
         private readonly ILogger<ClientLocationsController> _logger;
         private readonly IHttpClientFactory _httpFactory;
+        private readonly Services.Integrations.DbSettingsConfigurationSource? _dbSettings;
 
-        public ClientLocationsController(ApplicationDbContext context, GeocodingService geocoding, ILogger<ClientLocationsController> logger, IHttpClientFactory httpFactory)
+        public ClientLocationsController(ApplicationDbContext context, GeocodingService geocoding, ILogger<ClientLocationsController> logger, IHttpClientFactory httpFactory,
+            Services.Integrations.DbSettingsConfigurationSource? dbSettings = null)
         {
             _context = context;
             _geocoding = geocoding;
             _logger = logger;
             _httpFactory = httpFactory;
+            _dbSettings = dbSettings;
         }
 
         private string CurrentUserName =>
@@ -338,6 +341,7 @@ namespace ProjectTracker.API.Controllers.Admin
                 s.Value = key; s.UpdatedAt = DateTime.UtcNow; s.UpdatedBy = CurrentUserName;
             }
             await _context.SaveChangesAsync();
+            _dbSettings?.Provider?.Reload();
             GoogleMapsConfig.SetApiKey(string.IsNullOrEmpty(key) ? null : key);
             _logger.LogInformation("Google Maps API key {Action} by {User}", string.IsNullOrEmpty(key) ? "reset to default" : "updated", CurrentUserName);
             return await GetGoogleKey();

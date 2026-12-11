@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using ProjectTracker.API.Data;
+using System.Text.Json.Nodes;
 using ProjectTracker.API.Models.Cortex;
+using ProjectTracker.API.Services.Welly;
 
 namespace ProjectTracker.API.Services.Cortex
 {
@@ -15,9 +17,11 @@ namespace ProjectTracker.API.Services.Cortex
     {
         private readonly ApplicationDbContext _db;
         private readonly ILogger<CortexGraphBuilder> _log;
+        private readonly ISystemMapService _map;
+        private readonly IWellySkillRegistry _skills;
         private static readonly JsonSerializerOptions J = new(JsonSerializerDefaults.Web);
 
-        public CortexGraphBuilder(ApplicationDbContext db, ILogger<CortexGraphBuilder> log) { _db = db; _log = log; }
+        public CortexGraphBuilder(ApplicationDbContext db, ILogger<CortexGraphBuilder> log, ISystemMapService map, IWellySkillRegistry skills) { _db = db; _log = log; _map = map; _skills = skills; }
 
         public record RebuildResult(int Nodes, int Edges, int Created, int Updated, int Deactivated, int Reactivated, TimeSpan Took);
 
@@ -55,6 +59,12 @@ namespace ProjectTracker.API.Services.Cortex
             new() { Key = "workflow", Label = "Workflow node", Layer = "knowledge", Icon = "schema", Color = "#fde68a", ZoomLevel = 3, SortOrder = 92 },
             new() { Key = "context_scope", Label = "Context scope", Layer = "ai", Icon = "shield", Color = "#f0abfc", ZoomLevel = 2, SortOrder = 93 },
             new() { Key = "authority", Label = "Authority limits", Layer = "organisation", Icon = "rule", Color = "#fde68a", ZoomLevel = 3, SortOrder = 94 },
+            // the intranet itself, from the generated system map (kept out of the 3D view; shown as a drill-down list)
+            new() { Key = "page", Label = "Page", Layer = "interface", Icon = "web", Color = "#5eead4", ZoomLevel = 4, SortOrder = 55, DefaultSource = "system-map.json (routes)" },
+            new() { Key = "control", Label = "Button / field / dialog", Layer = "interface", Icon = "ads_click", Color = "#99f6e4", ZoomLevel = 5, SortOrder = 56, DefaultSource = "system-map.json (templates)" },
+            new() { Key = "action", Label = "Welly chat action", Layer = "ai", Icon = "bolt", Color = "#f5d0fe", ZoomLevel = 3, SortOrder = 65, DefaultSource = "ai-data/prompts/system.txt" },
+            new() { Key = "skill", Label = "Welly skill", Layer = "ai", Icon = "auto_fix_high", Color = "#f0abfc", ZoomLevel = 3, SortOrder = 66, DefaultSource = "WellySkills" },
+            new() { Key = "recording", Label = "Recorded task", Layer = "ai", Icon = "videocam", Color = "#fbcfe8", ZoomLevel = 4, SortOrder = 67, DefaultSource = "RecordedTasks" },
             new() { Key = "type", Label = "Node type", Layer = "config", Icon = "category", Color = "#64748b", ZoomLevel = 5, SortOrder = 99 },
         };
 
@@ -332,6 +342,9 @@ namespace ProjectTracker.API.Services.Cortex
                 E(k, $"report:{k}", "produces", "Feeds the dashboard", source: "ManagementController.cs");
             }
 
+            // Interface: the system map (pages and their controls), and what Welly does on them
+            await AddSystemMapAsync(N, E, ct);
+
             // Gaps derived from the graph itself
             foreach (var h in Handoffs.Where(h => h.How == CortexHandoff.NotBuilt))
                 N($"gap:handoff:{h.From}>{h.To}", "gap", $"Not built: {h.From} → {h.To}", h.To, h.Label, "derived", data: new { kind = "not_built", from = h.From, to = h.To, codeRef = h.Ref, cost = "unknown", priority = 2 });
@@ -398,6 +411,100 @@ namespace ProjectTracker.API.Services.Cortex
             sw.Stop();
             _log.LogInformation("Cortex rebuilt: {Nodes} nodes, {Edges} edges (+{Created} / ~{Updated} / -{Deactivated}) in {Ms} ms", result.Nodes, result.Edges, result.Created, result.Updated, result.Deactivated, sw.ElapsedMilliseconds);
             return result with { Took = sw.Elapsed };
+        }
+
+        // ── System map: pages, controls, Welly's actions, skills and recorded tasks ─────
+        /// <summary>Welly chat actions and the page each one does its work on (actions in ai-data/prompts/system.txt).</summary>
+        private static readonly (string Key, string Label, string Route, bool Changes)[] ChatActions =
+        {
+            ("CREATE_TICKET", "Log a support ticket", "/support-ticket", true), ("CREATE_MEETING", "Book a meeting", "/calendar", true),
+            ("SEND_EMAIL", "Send an email", "/emails", true), ("ASSIGN_TODO", "Assign a to-do", "/dashboard", true),
+            ("CREATE_ANNOUNCEMENT", "Post an announcement", "/settings/announcements", true), ("UPDATE_CUSTOMER", "Edit a customer", "/customers", true),
+            ("EDIT_EMPLOYEE", "Edit an employee", "/settings/users", true), ("RESET_PASSWORD", "Reset a password", "/settings/users", true),
+            ("BACKUP_DATABASE", "Back up the database", "/settings/database", true), ("TRIPSHEET_CREATE", "Create a trip sheet", "/logistics/trip-sheets", true),
+            ("TRIPSHEET_GET_INVOICES", "Trip sheet lookups (warehouses, invoices, route, drivers, vehicles)", "/logistics/trip-sheets", false),
+            ("TRACK_VEHICLE", "Track a vehicle", "/logistics/fleet", false), ("FLEET_STATUS", "Fleet status", "/logistics/fleet", false),
+            ("CONTROLLER_NIGHT_WATCH", "Night watch", "/logistics/controller", false), ("CONTROLLER_MOVEMENT_HISTORY", "Movement history", "/logistics/controller", false),
+            ("CONTROLLER_GEOFENCES", "Geofences", "/logistics/controller", false), ("LOOKUP_ADDRESS", "Look up an address", "/settings/client-locations", false),
+            ("SYSTEM_OVERVIEW", "System overview", "/dashboard", false), ("SEARCH_WEB", "Search the web", "", false),
+        };
+        /// <summary>Pages each flow skill reads, so a change there shows which skills it touches.</summary>
+        private static readonly Dictionary<string, string[]> SkillPages = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["invoice.check_pod"] = new[] { "/logistics/pods", "/sales/pods", "/sales/invoices" },
+            ["invoice.check_payment"] = new[] { "/finance/debtors", "/sales/invoices" },
+            ["invoice.draft_send"] = new[] { "/sales/invoices", "/emails" },
+        };
+
+        private async Task AddSystemMapAsync(
+            Action<string, string, string, string?, string?, string?, string?, string?, string?, object?, int?, string?, string?> N,
+            Action<string, string, string, string?, string?, string?, string?, int?, object?, StepMetrics?> E, CancellationToken ct)
+        {
+            var map = _map.Map;
+            if (map == null) { _log.LogWarning("Cortex: no system map, skipping the Page and Control layers"); return; }
+            string ModuleKey(MapPage p)
+            {
+                var byPerm = Modules.Where(x => x.Perm != null && x.Perm == p.Permission).Select(x => x.Key);
+                var byRoute = Modules.Where(x => x.Route != null && (p.Route == x.Route || p.Route.StartsWith(x.Route + "/"))).OrderByDescending(x => x.Route!.Length).Select(x => x.Key);
+                return byPerm.Concat(byRoute).FirstOrDefault() ?? "group";
+            }
+            foreach (var p in map.Pages.Where(p => p.Route != "/**" && p.Route != "/404"))
+            {
+                var parent = p.Parent ?? ModuleKey(p);
+                var count = map.ControlsByPage[p.Key].Count();
+                N(p.Key, "page", p.Label, parent, p.Summary, "system-map.json", null, p.Route, p.Permission,
+                  new { route = p.Route, component = p.Component, file = p.File, controls = count, adminOnly = p.AdminOnly, dynamic = p.Dynamic, generatedAt = map.GeneratedAt }, null, null, null);
+                if (p.Parent == null && parent != "group") E(parent, p.Key, "has_page", null, null, null, "system-map.json", null, null, null);
+            }
+            foreach (var c in map.Controls)
+            {
+                if (!map.PageByKey.TryGetValue(c.Page, out var pg)) continue;
+                var summary = c.Guard != null ? $"Only shown when: {c.Guard}" : null;
+                N(c.Key, "control", c.Label, c.Dialog ?? c.Page, summary, "system-map.json", c.Welly, pg.Route, pg.Permission,
+                  new { kind = c.Kind, fixedName = c.Welly, icon = c.Icon, guard = c.Guard, component = c.Component, file = c.File, line = c.Line }, null, null, SystemMapService.KindWord(c.Kind));
+            }
+
+            // Welly chat actions → the page each one works on
+            foreach (var a in ChatActions)
+            {
+                N($"action:{a.Key}", "action", a.Label, "agent:assistant", a.Changes ? "Asks the person to confirm first." : "A lookup: runs straight away.", "ai-data/prompts/system.txt", a.Key, null, null,
+                  new { action = a.Key, changesData = a.Changes }, null, null, null);
+                var page = map.Pages.FirstOrDefault(p => p.Route == a.Route);
+                if (page != null) E($"action:{a.Key}", page.Key, "acts_on", a.Changes ? "Does this for the person" : "Reads what this page shows", null, "AIActionService.cs", "system.txt", null, null, null);
+            }
+            // flow skills → the pages they read
+            foreach (var sk in _skills.All)
+            {
+                N($"skill:{sk.Key}", "skill", sk.Title, "agent:assistant", sk.Description, "WellySkills", sk.Key, null, sk.Module,
+                  new { key = sk.Key, kind = sk.Kind.ToString(), module = sk.Module }, null, null, null);
+                if (SkillPages.TryGetValue(sk.Key, out var routes))
+                    foreach (var r in routes) { var page = map.Pages.FirstOrDefault(p => p.Route == r); if (page != null) E($"skill:{sk.Key}", page.Key, "reads", "Reads what this page shows", null, "WellySkills.cs", "WellySkills", null, null, null); }
+            }
+            // recorded tasks → the pages and controls they use, plus a health check for each
+            var recs = await _db.RecordedTasks.AsNoTracking().Where(t => !t.IsDeleted).Select(t => new { t.Id, t.Name, t.Description, t.StepsJson, t.Visibility, t.CreatedByUserId, t.CreatedByName, t.RunCount }).ToListAsync(ct);
+            foreach (var t in recs)
+            {
+                JsonArray? steps = null;
+                try { steps = JsonNode.Parse(t.StepsJson ?? "[]") as JsonArray; } catch { }
+                var issues = _map.CheckRecording(steps);
+                var key = $"recording:{t.Id}";
+                // private recordings are only visible to admins in Cortex; shared ones to anyone with Welly
+                var perm = t.Visibility == "shared" ? "ai" : "recording_private";
+                N(key, "recording", t.Name, "agent:assistant", t.Description, "RecordedTasks", t.Id.ToString(), null, perm,
+                  new { steps = steps?.Count ?? 0, visibility = t.Visibility, runs = t.RunCount, issues = issues.Count }, t.CreatedByUserId, t.CreatedByName, null);
+                string? page = null; var linked = new HashSet<string>();
+                foreach (var s in steps ?? new JsonArray())
+                {
+                    if (s == null) continue;
+                    if (s["kind"]?.GetValue<string>() == "navigate") { page = _map.MatchPage(s["url"]?.GetValue<string>())?.Key; if (page != null && linked.Add(page)) E(key, page, "visits", null, null, null, "RecordedTasks", null, null, null); continue; }
+                    var c = _map.MatchControl(page, s["target"]);
+                    if (c != null && linked.Add(c.Key)) E(key, c.Key, "uses", s["label"]?.GetValue<string>(), null, null, "RecordedTasks", null, null, null);
+                }
+                if (issues.Count > 0)
+                    N($"gap:recording:{t.Id}", "gap", $"Recorded task may break: {t.Name}", key,
+                      $"{issues.Count} step{(issues.Count == 1 ? "" : "s")} point at something that isn't in the system map any more. Run it once with Welly and fix or re-record the step.",
+                      "derived", null, null, perm, new { kind = "recording_health", priority = 2, issues = issues.Select(i => new { i.Step, i.StepLabel, i.Problem }) }, t.CreatedByUserId, t.CreatedByName, null);
+            }
         }
 
         // ── Upsert with change log ────────────────────────────────────────────────
@@ -538,6 +645,11 @@ namespace ProjectTracker.API.Services.Cortex
             return raw.Select(p => p.Trim().ToLowerInvariant().Split('.')[0]).Where(p => p.Length > 0).Distinct().ToArray();
         }
         private static string Norm(string? s) => (s ?? "").Trim().ToLowerInvariant();
+
+        /// <summary>Departments that a flow's steps are assigned to (by id or name), for coverage.</summary>
+        public static IEnumerable<(int? Id, string? Name)> AssignedDepartments(string? graphJson) =>
+            ParseSteps(graphJson).Where(s => s.Assign != null && (s.Assign.DepartmentId != null || !string.IsNullOrWhiteSpace(s.Assign.DepartmentName)))
+                .Select(s => (s.Assign!.DepartmentId, s.Assign.DepartmentName));
         private static string NameKey(string s) { var w = Norm(s).Split(' ', StringSplitOptions.RemoveEmptyEntries); return w.Length > 1 ? $"{w[0]} {w[^1]}" : (w.Length == 1 ? w[0] : ""); }
         private static string Slug(string s) => System.Text.RegularExpressions.Regex.Replace(Norm(s), "[^a-z0-9]+", "-").Trim('-');
         private static string? Trunc(string? s, int n) => s == null ? null : (s.Length <= n ? s : s[..n]);

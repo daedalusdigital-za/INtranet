@@ -175,7 +175,12 @@ namespace ProjectTracker.API.Controllers
             if (await IsModuleBlockedAsync()) return Forbid();
             var designer = await IsDesignerAsync();
             var userRows = await _db.Users.AsNoTracking().Where(u => u.IsActive).OrderBy(u => u.Name).ThenBy(u => u.Surname)
-                .Select(u => new { id = u.UserId, name = u.Name + " " + u.Surname, email = u.Email, role = u.Role, departmentId = u.DepartmentId, u.Permissions, u.Title }).ToListAsync();
+                .Select(u => new { id = u.UserId, name = u.Name + " " + u.Surname, email = u.Email, role = u.Role, departmentId = u.DepartmentId, u.Permissions, u.Title, u.LinkedEmpId }).ToListAsync();
+            // Which operating companies each user works for (primary first), for the Cortex map
+            var staffCompanies = await _db.StaffOperatingCompanies.AsNoTracking().Where(s => s.IsActive && s.OperatingCompany.IsActive)
+                .Select(s => new { s.StaffMemberId, s.IsPrimaryCompany, s.OperatingCompany.Code, s.OperatingCompany.Name }).ToListAsync();
+            var companiesOf = staffCompanies.GroupBy(s => s.StaffMemberId)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.IsPrimaryCompany).ThenBy(x => x.Code).Select(x => x.Code).Distinct().ToArray());
             // Module keys each person works in (the Cortex map links departments to modules through these).
             // Permissions are a JSON array or a comma list, entries like "logistics" or "logistics.view" — parsed as auth.service does.
             static string[] ModulesOf(string? perms)
@@ -188,7 +193,8 @@ namespace ProjectTracker.API.Controllers
             }
             var users = userRows.Select(u => new
             {
-                u.id, u.name, u.email, u.role, u.departmentId, title = u.Title,
+                u.id, u.name, u.email, u.role, u.departmentId, title = u.Title, empId = u.LinkedEmpId,
+                companies = companiesOf.GetValueOrDefault(u.id) ?? Array.Empty<string>(),
                 modules = u.role is "Admin" or "Super Admin" ? new[] { "all" } : ModulesOf(u.Permissions)
             }).ToList();
             var departments = await _db.Departments.AsNoTracking().OrderBy(d => d.Name).Select(d => new { id = d.DepartmentId, name = d.Name, manager = d.ManagerName }).ToListAsync();
@@ -202,12 +208,16 @@ namespace ProjectTracker.API.Controllers
             {
                 isDesigner = designer,
                 users, departments, roles, employees,
+                companies = staffCompanies.Where(s => users.Any(u => u.id == s.StaffMemberId)).GroupBy(s => new { s.Code, s.Name })
+                    .Select(g => new { code = g.Key.Code, name = g.Key.Name, people = g.Select(x => x.StaffMemberId).Distinct().Count() })
+                    .OrderByDescending(c => c.people).ThenBy(c => c.name),
                 events = _events.KnownEvents.Select(e => new { key = e.Key, description = e.Description }),
                 dataSources = _sources.Catalog,
                 stepTypes = new[]
                 {
                     new { type = "condition", name = "Decision", icon = "call_split", description = "Branch on an expression, e.g. inputs.amount > 20000 or ai.priority == \"Urgent\"" },
                     new { type = "ai_analyze", name = "Welly analyses", icon = "psychology", description = "Ask Welly to read the data and return structured fields (category, priority, summary…)" },
+                    new { type = "ai_job", name = "Queue for AI", icon = "bedtime", description = "Hand the data to a background model (the night worker) without waiting; the result comes back as an Overnight finding and the ai.job.completed event" },
                     new { type = "task", name = "Task", icon = "assignment_ind", description = "Assign work to a person, role or department with a deadline and optional form" },
                     new { type = "approval", name = "Approval", icon = "fact_check", description = "Approve / reject gate with separate next steps" },
                     new { type = "notify", name = "Notify", icon = "notifications_active", description = "In-app notification to people, a role or a department" },
@@ -367,7 +377,7 @@ namespace ProjectTracker.API.Controllers
                 if (string.IsNullOrWhiteSpace(id)) return "Every step needs an id.";
                 if (!ids.Add(id!)) return $"Duplicate step id '{id}'.";
                 var type = s.TryGetProperty("type", out var t) ? t.GetString() : null;
-                if (type is not ("condition" or "ai_analyze" or "task" or "approval" or "notify" or "email" or "welly_action" or "set" or "wait" or "end"))
+                if (type is not ("condition" or "ai_analyze" or "ai_job" or "task" or "approval" or "notify" or "email" or "welly_action" or "set" or "wait" or "end"))
                     return $"Step '{id}' has unknown type '{type}'.";
             }
             if (req.TriggerType == FlowTriggerType.Event)
@@ -791,7 +801,14 @@ namespace ProjectTracker.API.Controllers
             public bool? IsTemplate { get; set; }
         }
 
-        private static readonly string[] WidgetTypes = { "flow-kpi", "flow-runs", "flow-start", "flow-tasks", "links", "note", "waiting", "tasks", "today", "announcements", "deliveries", "around", "payment-tracker", "currency", "sales-graph", "sales-vs-stock", "early-birds", "late-birds" };
+        private static readonly string[] WidgetTypes =
+        {
+            "flow-kpi", "flow-runs", "flow-start", "flow-tasks", "links", "note",
+            "waiting", "tasks", "today", "announcements", "deliveries", "around",
+            "act-invoices-unplanned", "act-pod-missing", "act-fleet", "act-transfers", "act-debtors-risk", "act-remittances",
+            "act-tenders-closing", "act-compliance", "act-contracts", "act-cases", "act-tickets", "act-welly-help",
+            "payment-tracker", "currency", "sales-graph", "sales-vs-stock", "early-birds", "late-birds"
+        };
         private static readonly string[] WidgetSizes = { "sm", "md", "lg", "xl" };
 
         private object WidgetDto(FlowWidget w)

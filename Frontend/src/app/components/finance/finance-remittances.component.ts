@@ -6,6 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { ActivatedRoute } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { ToastService } from '../../ui/toast.service';
 import { ZarPipe } from '../../ui/zar.pipe';
@@ -15,6 +16,7 @@ interface Remit {
   id: number; mailbox: string; fromName?: string; fromEmail?: string; subject?: string; receivedAt: string; matchedOn?: string;
   customerCode?: string; customerName?: string; invoiceCount: number; matchedCount: number; totalAmount?: number; matchedBalance?: number;
   status: 'New' | 'Reviewed' | 'Allocated' | 'Ignored'; notes?: string; reviewedAt?: string; attachments: Attachment[];
+  paymentDate?: string; bankedOn?: string | null;
 }
 interface Inv { invoiceNumber: string; amount?: number; source: string; inAging: boolean; customerCode?: string; customerName?: string; agingBalance?: number; daysOver?: number; company?: string; hasPod: boolean; shortPaid: boolean; }
 interface Detail extends Remit { bodyText?: string; messageId?: string; extraction: { paymentDate?: string; paymentReference?: string; amounts: number[]; invoices: Inv[] }; }
@@ -78,7 +80,7 @@ interface ListResp { mailboxes: string[]; keywords: string[]; lastScan?: Scan; c
                 <td class="r nowrap">
                   @if (r.invoiceCount) { <span [class.ok]="r.matchedCount === r.invoiceCount" [class.warn]="r.matchedCount < r.invoiceCount">{{ r.matchedCount }}/{{ r.invoiceCount }}</span> } @else { <span class="muted">—</span> }
                 </td>
-                <td class="r nowrap">{{ r.totalAmount ? (r.totalAmount | zar:2) : '—' }}</td>
+                <td class="r nowrap">{{ r.totalAmount ? (r.totalAmount | zar:2) : '—' }}@if (r.bankedOn) { <div class="sub banked" matTooltip="Matched to a deposit on the bank statement">banked {{ r.bankedOn | date:'d MMM' }}</div> }</td>
                 <td><span class="st" [ngClass]="r.status.toLowerCase()">{{ r.status }}</span></td>
               </tr>
             }
@@ -173,6 +175,7 @@ interface ListResp { mailboxes: string[]; keywords: string[]; lastScan?: Scan; c
     }
   `,
   styles: [`
+    .banked { color: var(--color-success, #1b7f3b); font-weight: 600; }
     :host { display:block; }
     .rm-toolbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
     .rm-status { display:flex; gap:6px; flex-wrap:wrap; }
@@ -238,7 +241,12 @@ export class FinanceRemittancesComponent implements OnInit {
   detail = signal<Detail | null>(null);
   notesDraft = '';
 
-  ngOnInit(): void { this.load(); }
+  private route = inject(ActivatedRoute);
+  ngOnInit(): void {
+    this.load();
+    const id = Number(this.route.snapshot.queryParamMap.get('id'));
+    if (id) this.open({ id } as Remit);
+  }
   @HostListener('document:keydown.escape') onEsc(): void { if (this.detail()) this.detail.set(null); }
 
   load(): void {

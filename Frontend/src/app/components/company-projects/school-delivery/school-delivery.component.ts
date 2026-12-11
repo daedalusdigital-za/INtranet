@@ -1,5 +1,6 @@
 import { Component, OnInit, Output, EventEmitter, Inject } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
+import { timeout } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
@@ -65,6 +66,11 @@ import { StatusChipComponent, ChipTone } from '../../../ui/status-chip/status-ch
                   @if (statusMap[p.code].reachable && !statusMap[p.code].authenticated) {
                     <span class="warn-pill" matTooltip="{{ statusMap[p.code].message }}">No credentials</span>
                   }
+                } @else if (statusError) {
+                  <!-- Design review Dec 2026: "Checking…" used to spin forever when the check failed -->
+                  <span class="dot bad"></span>
+                  <span [matTooltip]="statusError">Couldn't check{{ lastStatus[p.code] ? ' · ' + (lastStatus[p.code].reachable ? 'online' : 'offline') + ' at ' + (lastStatusAt | date:'d MMM HH:mm') : '' }}</span>
+                  <button mat-button class="retry-check" (click)="checkStatus(); $event.stopPropagation()"><mat-icon>refresh</mat-icon> Retry</button>
                 } @else {
                   <span class="dot"></span><span>Checking…</span>
                 }
@@ -210,6 +216,7 @@ import { StatusChipComponent, ChipTone } from '../../../ui/status-chip/status-ch
     </div>
   `,
   styles: [`
+    .retry-check { height: 26px; line-height: 26px; padding: 0 8px; font-size: var(--text-xs); mat-icon { font-size: 16px; width: 16px; height: 16px; } }
     .sdm-wrap { padding-bottom: 40px; }
     .sdm-hero {
       display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap;
@@ -314,10 +321,31 @@ export class SchoolDeliveryComponent implements OnInit {
 
   constructor(public svc: SchoolDeliveryService, private toast: ToastService, private dialog: MatDialog) {}
 
+  /** Why the status check failed, and the last answer it gave (kept in localStorage). */
+  statusError: string | null = null;
+  lastStatus: Record<string, SdmStatus> = {};
+  lastStatusAt: Date | null = null;
+
   ngOnInit(): void {
-    this.svc.getStatus().subscribe({
-      next: (list) => list.forEach(s => this.statusMap[s.regionCode] = s),
-      error: () => {}
+    try {
+      const saved = JSON.parse(localStorage.getItem('sdm.status.last') || 'null');
+      if (saved) { this.lastStatus = saved.map; this.lastStatusAt = new Date(saved.at); }
+    } catch { /* ignore */ }
+    this.checkStatus();
+  }
+
+  checkStatus(): void {
+    this.statusError = null;
+    this.svc.getStatus().pipe(timeout(20000)).subscribe({
+      next: (list) => {
+        list.forEach(s => this.statusMap[s.regionCode] = s);
+        try { localStorage.setItem('sdm.status.last', JSON.stringify({ at: Date.now(), map: this.statusMap })); } catch { /* ignore */ }
+      },
+      error: (err) => {
+        this.statusError = err?.name === 'TimeoutError'
+          ? 'The school delivery system did not answer within 20 seconds.'
+          : (err?.error?.message || err?.message || 'The school delivery system could not be reached.');
+      }
     });
   }
 

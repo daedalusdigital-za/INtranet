@@ -13,17 +13,45 @@ namespace ProjectTracker.API.Services
         IAsyncEnumerable<string> ChatStreamingAsync(string userMessage, CancellationToken cancellationToken = default);
         IAsyncEnumerable<string> ChatStreamingWithSessionAsync(string sessionId, string userMessage, CancellationToken cancellationToken = default);
         Task<string> AnalyzeDocumentAsync(string systemPrompt, string userPrompt, CancellationToken cancellationToken = default);
+        /// <summary>Vision: send one or more page images (PNG/JPEG bytes) with a text prompt.</summary>
+        Task<string> AnalyzeImagesAsync(string systemPrompt, string userPrompt, IReadOnlyList<(byte[] Data, string MediaType)> images, CancellationToken cancellationToken = default);
+        /// <summary>
+        /// Structured extraction from one file: a PDF (document block), an image, or text (e.g. a spreadsheet rendered as rows).
+        /// The reply is constrained to <paramref name="jsonSchema"/> and returned as the raw JSON string.
+        /// </summary>
+        /// <remarks>Use <paramref name="stream"/> with a large <paramref name="maxTokens"/> for long replies (e.g. every line of a statement): it avoids HTTP timeouts.</remarks>
+        Task<string> ExtractJsonAsync(string systemPrompt, string userPrompt, ClaudeAttachment attachment, object jsonSchema, CancellationToken cancellationToken = default, int maxTokens = 16000, bool stream = false);
+        /// <summary>Same as the single-file overload, for several files read together (e.g. an email body and its PDF attachments).</summary>
+        Task<string> ExtractJsonAsync(string systemPrompt, string userPrompt, IReadOnlyList<ClaudeAttachment> attachments, object jsonSchema, CancellationToken cancellationToken = default, int maxTokens = 16000, bool stream = false);
         Task<bool> IsAvailableAsync();
+        /// <summary>True when an API key is configured (no network call).</summary>
+        bool IsConfigured { get; }
     }
 
     public class ClaudeAIService : IClaudeAIService
     {
+        /// <summary>Stamps the current Claude API key onto every outgoing request.</summary>
+        private sealed class ApiKeyHandler : DelegatingHandler
+        {
+            private readonly IConfiguration _cfg;
+            public ApiKeyHandler(IConfiguration cfg) => _cfg = cfg;
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+            {
+                request.Headers.Remove("x-api-key");
+                request.Headers.TryAddWithoutValidation("x-api-key", _cfg["Claude:ApiKey"] ?? "");
+                return base.SendAsync(request, ct);
+            }
+        }
+
         private readonly HttpClient _httpClient;
         private readonly ILogger<ClaudeAIService> _logger;
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly IConversationMemoryService _conversationMemory;
-        private readonly string _apiKey;
-        private readonly string _model;
+        private readonly IConfiguration _configuration;
+        // Read live so a key/model saved on Admin settings → Integrations applies without a restart.
+        private string _apiKey => _configuration["Claude:ApiKey"] ?? "";
+        public bool IsConfigured => !string.IsNullOrWhiteSpace(_apiKey);
+        private string _model => _configuration["Claude:Model"] ?? "claude-sonnet-5-5";
         private string _systemPrompt = string.Empty;
         private const string ApiUrl = "https://api.anthropic.com/v1/messages";
         private const string ApiVersion = "2023-06-01";
@@ -42,14 +70,13 @@ namespace ProjectTracker.API.Services
             _logger = logger;
             _scopeFactory = scopeFactory;
             _conversationMemory = conversationMemory;
-            _apiKey = configuration["Claude:ApiKey"] ?? "";
-            _model = configuration["Claude:Model"] ?? "claude-sonnet-4-20250514";
+            _configuration = configuration;
 
-            _httpClient = new HttpClient
+            // The x-api-key header is attached per request (see ApiKeyHandler) so key changes take effect immediately.
+            _httpClient = new HttpClient(new ApiKeyHandler(configuration) { InnerHandler = new HttpClientHandler() })
             {
                 Timeout = TimeSpan.FromMinutes(3)
             };
-            _httpClient.DefaultRequestHeaders.Add("x-api-key", _apiKey);
             _httpClient.DefaultRequestHeaders.Add("anthropic-version", ApiVersion);
 
             // Load system prompt from file - check multiple paths (local dev + Docker)
@@ -203,7 +230,7 @@ Guidelines:
                 var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
                 var claudeResponse = JsonSerializer.Deserialize<ClaudeResponse>(responseBody, ClaudeJsonOptions);
 
-                return claudeResponse?.Content?.FirstOrDefault()?.Text ?? "";
+                return ClaudeResponseText.Of(claudeResponse);
             }
             catch (Exception ex)
             {
@@ -490,7 +517,117 @@ Guidelines:
             var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
             var claudeResponse = JsonSerializer.Deserialize<ClaudeResponse>(responseBody, ClaudeJsonOptions);
 
-            return claudeResponse?.Content?.FirstOrDefault()?.Text ?? "";
+            return ClaudeResponseText.Of(claudeResponse);
+        }
+
+        public async Task<string> AnalyzeImagesAsync(string systemPrompt, string userPrompt, IReadOnlyList<(byte[] Data, string MediaType)> images, CancellationToken cancellationToken = default)
+        {
+            // Content blocks: images first, then the instruction — Anthropic's recommended ordering for vision.
+            var blocks = new List<object>();
+            foreach (var (data, mediaType) in images)
+                blocks.Add(new { type = "image", source = new { type = "base64", media_type = mediaType, data = Convert.ToBase64String(data) } });
+            blocks.Add(new { type = "text", text = userPrompt });
+
+            var request = new
+            {
+                model = _model,
+                max_tokens = MaxResponseTokens,
+                system = systemPrompt,
+                messages = new[] { new { role = "user", content = blocks } }
+            };
+
+            var json = JsonSerializer.Serialize(request);
+            var content = new StringContent(json, Encoding.UTF8, "application/json");
+            var response = await _httpClient.PostAsync(ApiUrl, content, cancellationToken);
+            var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (!response.IsSuccessStatusCode)
+                throw new HttpRequestException($"Claude vision request failed ({(int)response.StatusCode}): {responseBody}");
+
+            var claudeResponse = JsonSerializer.Deserialize<ClaudeResponse>(responseBody, ClaudeJsonOptions);
+            return ClaudeResponseText.Of(claudeResponse);
+        }
+
+        // Extraction runs on its own model setting so the chat model can stay cheaper; Opus 5.5 reads statements best.
+        private string _extractModel => _configuration["Claude:ExtractModel"] is { Length: > 0 } m ? m : "claude-opus-5-5";
+
+        public Task<string> ExtractJsonAsync(string systemPrompt, string userPrompt, ClaudeAttachment attachment, object jsonSchema, CancellationToken cancellationToken = default, int maxTokens = 16000, bool stream = false)
+            => ExtractJsonAsync(systemPrompt, userPrompt, new[] { attachment }, jsonSchema, cancellationToken, maxTokens, stream);
+
+        public async Task<string> ExtractJsonAsync(string systemPrompt, string userPrompt, IReadOnlyList<ClaudeAttachment> attachments, object jsonSchema, CancellationToken cancellationToken = default, int maxTokens = 16000, bool stream = false)
+        {
+            if (!IsConfigured) throw new InvalidOperationException("The Claude API key is not configured (Admin settings → Integrations).");
+
+            // Files first, then the instruction.
+            var blocks = attachments.Select(a => a.Kind switch
+            {
+                ClaudeAttachmentKind.Pdf => (object)new { type = "document", title = a.FileName, source = new { type = "base64", media_type = "application/pdf", data = Convert.ToBase64String(a.Data!) } },
+                ClaudeAttachmentKind.Image => new { type = "image", source = new { type = "base64", media_type = a.MediaType, data = Convert.ToBase64String(a.Data!) } },
+                _ => new { type = "text", text = $"<file name=\"{a.FileName}\">\n{a.Text}\n</file>" },
+            }).ToList();
+            blocks.Add(new { type = "text", text = userPrompt });
+            var request = new Dictionary<string, object>
+            {
+                ["model"] = _extractModel,
+                ["max_tokens"] = maxTokens,
+                ["system"] = systemPrompt,
+                ["messages"] = new[] { new { role = "user", content = blocks } },
+                ["output_config"] = new Dictionary<string, object> { ["effort"] = "medium", ["format"] = new { type = "json_schema", schema = jsonSchema } },
+            };
+            if (stream) request["stream"] = true;
+            else request["fallbacks"] = "default"; // a declined request is retried on the model the API picks instead of returning a refusal
+
+            using var msg = new HttpRequestMessage(HttpMethod.Post, ApiUrl) { Content = new StringContent(JsonSerializer.Serialize(request), Encoding.UTF8, "application/json") };
+            if (!stream) msg.Headers.TryAddWithoutValidation("anthropic-beta", "server-side-fallback-2026-07-01");
+            if (stream) return await ReadExtractStreamAsync(msg, cancellationToken);
+            using var response = await _httpClient.SendAsync(msg, cancellationToken);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (!response.IsSuccessStatusCode)
+                throw new HttpRequestException($"Claude request failed ({(int)response.StatusCode}): {body}");
+
+            using var doc = JsonDocument.Parse(body);
+            var root = doc.RootElement;
+            var stop = root.TryGetProperty("stop_reason", out var sr) ? sr.GetString() : null;
+            if (stop == "refusal") throw new InvalidOperationException("Claude declined to read this file.");
+            if (stop == "max_tokens") throw new InvalidOperationException("Claude's reply was cut off before it finished.");
+            // Thinking blocks come first on current models; the JSON is in the text block.
+            foreach (var block in root.GetProperty("content").EnumerateArray())
+                if (block.TryGetProperty("type", out var t) && t.GetString() == "text")
+                    return block.GetProperty("text").GetString() ?? "";
+            throw new InvalidOperationException("Claude returned no text.");
+        }
+
+        /// <summary>Server-sent events: collect the text blocks only (thinking blocks come first and are skipped).</summary>
+        private async Task<string> ReadExtractStreamAsync(HttpRequestMessage msg, CancellationToken ct)
+        {
+            using var response = await _httpClient.SendAsync(msg, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!response.IsSuccessStatusCode)
+                throw new HttpRequestException($"Claude request failed ({(int)response.StatusCode}): {await response.Content.ReadAsStringAsync(ct)}");
+            using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(ct));
+            var text = new StringBuilder(); var textBlocks = new HashSet<int>(); string? stop = null;
+            while (await reader.ReadLineAsync(ct) is { } line)
+            {
+                if (!line.StartsWith("data:")) continue;
+                using var ev = JsonDocument.Parse(line[5..].Trim());
+                var e = ev.RootElement;
+                switch (e.GetProperty("type").GetString())
+                {
+                    case "content_block_start":
+                        if (e.GetProperty("content_block").GetProperty("type").GetString() == "text") textBlocks.Add(e.GetProperty("index").GetInt32());
+                        break;
+                    case "content_block_delta":
+                        if (textBlocks.Contains(e.GetProperty("index").GetInt32()) && e.GetProperty("delta").TryGetProperty("text", out var t)) text.Append(t.GetString());
+                        break;
+                    case "message_delta":
+                        if (e.GetProperty("delta").TryGetProperty("stop_reason", out var sr) && sr.ValueKind == JsonValueKind.String) stop = sr.GetString();
+                        break;
+                    case "error":
+                        throw new HttpRequestException("Claude stream error: " + e.GetRawText());
+                }
+            }
+            if (stop == "refusal") throw new InvalidOperationException("Claude declined to read this file.");
+            if (stop == "max_tokens") throw new InvalidOperationException("The statement is too long for one read: Claude's reply was cut off.");
+            if (text.Length == 0) throw new InvalidOperationException("Claude returned no text.");
+            return text.ToString();
         }
 
         /// <summary>
@@ -549,6 +686,11 @@ Guidelines:
         };
     }
 
+    public enum ClaudeAttachmentKind { Pdf, Image, Text }
+
+    /// <summary>One file for <see cref="IClaudeAIService.ExtractJsonAsync"/>: raw bytes for PDF/image, or text for everything else.</summary>
+    public sealed record ClaudeAttachment(ClaudeAttachmentKind Kind, string FileName, string MediaType, byte[]? Data, string? Text);
+
     // Claude API request/response models
     public class ClaudeRequest
     {
@@ -585,5 +727,15 @@ Guidelines:
     {
         public int InputTokens { get; set; }
         public int OutputTokens { get; set; }
+    }
+}
+
+namespace ProjectTracker.API.Services
+{
+    /// <summary>The reply's text: every text block joined (a reply can start with a non-text block, e.g. thinking).</summary>
+    internal static class ClaudeResponseText
+    {
+        public static string Of(ClaudeResponse? r) =>
+            r?.Content == null ? "" : string.Concat(r.Content.Where(b => b.Type == null || b.Type == "text").Select(b => b.Text ?? ""));
     }
 }

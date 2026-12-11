@@ -341,7 +341,7 @@ type View = 'pending' | 'ready' | 'tripsheets' | 'support' | 'logins';
     .tabs button[role=tab].active { color: var(--color-primary, var(--color-brand)); border-bottom-color: var(--color-primary, #033142); }
     .spacer { flex: 1; }
     .count { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--color-surface-2, #eef1f4); font-size: var(--text-xs); line-height: 18px; text-align: center; }
-    .count.hot { background: var(--color-warn, #e8a317); color: #fff; }
+    .count.hot { background: var(--color-warn, #e8a317); color: var(--color-on-primary); }
     .card { background: var(--color-surface, var(--color-surface)); border: 1px solid var(--color-border, var(--color-line)); border-radius: 12px; padding: 12px 16px; }
     .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
     .toolbar input, .toolbar select { height: 36px; border: 1px solid var(--color-border, #cfd5db); border-radius: 8px; padding: 0 10px; font: inherit; }
@@ -378,7 +378,7 @@ type View = 'pending' | 'ready' | 'tripsheets' | 'support' | 'logins';
     .msg { display: grid; gap: 2px; justify-items: start; max-width: 75%; }
     .msg.agent { justify-self: end; justify-items: end; }
     .msg .bubble { padding: 8px 12px; border-radius: 12px; background: var(--color-surface-2, #eef1f4); white-space: pre-wrap; }
-    .msg.agent .bubble { background: var(--color-primary, #033142); color: #fff; }
+    .msg.agent .bubble { background: var(--color-primary, #033142); color: var(--color-on-primary); }
     .msg.system .bubble { background: var(--color-warn-soft); font-style: italic; }
     .reply { display: flex; gap: 8px; align-items: flex-end; }
     .reply textarea { flex: 1; border: 1px solid var(--color-border, #cfd5db); border-radius: 8px; padding: 8px 10px; font: inherit; resize: vertical; }

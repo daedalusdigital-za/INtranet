@@ -16,6 +16,7 @@
 [data-module='people']    { --accent: var(--acc-people);    --accent-soft: var(--acc-people-soft); }
 [data-module='finance']   { --accent: var(--acc-finance);   --accent-soft: var(--acc-finance-soft); }
 [data-module='admin']     { --accent: var(--acc-admin);     --accent-soft: var(--acc-admin-soft); }
+[data-module='cortex']    { --accent: var(--acc-cortex);    --accent-soft: var(--acc-cortex-soft); }
 
 // ---- Surfaces: soft blue-grey page with a faint glow of the module tint at the top ----
 body.has-shell {

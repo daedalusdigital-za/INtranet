@@ -235,6 +235,10 @@ namespace ProjectTracker.API.Models.Flows
         public string? TitleTemplate { get; set; }
         /// <summary>Don't start a new run if an open run exists for the same entity key.</summary>
         public bool DedupeByEntity { get; set; } = true;
+        /// <summary>schedule: run once a day at this South African time ("HH:mm") instead of every IntervalMinutes.</summary>
+        public string? DailyAt { get; set; }
+        /// <summary>schedule: with DailyAt, skip Saturdays and Sundays.</summary>
+        public bool WeekdaysOnly { get; set; }
     }
 
     public class FlowGraph

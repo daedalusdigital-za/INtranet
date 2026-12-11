@@ -76,7 +76,7 @@ namespace ProjectTracker.API.Controllers
             }
             else if (claudeAvailable)
             {
-                model = _configuration["Claude:Model"] ?? "claude-sonnet-4-20250514";
+                model = _configuration["Claude:Model"] ?? "claude-sonnet-5-5";
                 provider = "claude";
             }
             else

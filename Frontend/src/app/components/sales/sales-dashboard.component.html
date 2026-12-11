@@ -884,12 +884,12 @@
                 <div class="section-actions">
                   <mat-form-field appearance="outline" class="search-field">
                     <mat-label>Search invoices</mat-label>
-                    <input matInput [value]="invoiceSearch()" (input)="invoiceSearch.set($any($event.target).value); invoicePageIndex.set(0)">
+                    <input data-welly="sales.invoices.search" matInput [value]="invoiceSearch()" (input)="invoiceSearch.set($any($event.target).value); invoicePageIndex.set(0)">
                     <mat-icon matSuffix>search</mat-icon>
                   </mat-form-field>
                   <mat-form-field appearance="outline" class="filter-field">
                     <mat-label>Status</mat-label>
-                    <mat-select [value]="invoiceStatusFilter()" (selectionChange)="invoiceStatusFilter.set($event.value); invoicePageIndex.set(0)">
+                    <mat-select data-welly="sales.invoices.status" [value]="invoiceStatusFilter()" (selectionChange)="invoiceStatusFilter.set($event.value); invoicePageIndex.set(0)">
                       <mat-option value="all">All Status</mat-option>
                       <mat-option value="Pending">Pending</mat-option>
                       <mat-option value="Assigned">Assigned</mat-option>
@@ -897,10 +897,10 @@
                     </mat-select>
                   </mat-form-field>
                   <!-- Import invoices hidden until implemented -->
-                  <button mat-stroked-button (click)="importInvoices()" style="display:none">
+                  <button data-welly="sales.invoices.import" mat-stroked-button (click)="importInvoices()" style="display:none">
                     <mat-icon>upload</mat-icon> Import
                   </button>
-                  <button mat-flat-button color="primary" (click)="showDeliveryPasswordPrompt()">
+                  <button data-welly="sales.invoices.request-delivery" mat-flat-button color="primary" (click)="showDeliveryPasswordPrompt()">
                     <mat-icon>local_shipping</mat-icon> Request Delivery
                   </button>
                 </div>
@@ -1048,14 +1048,14 @@
                         <button aria-label="Request Delivery" mat-icon-button matTooltip="Request Delivery" (click)="showDeliveryPasswordPrompt(inv)" class="req-delivery-icon">
                           <mat-icon>local_shipping</mat-icon>
                         </button>
-                        <button aria-label="More actions" mat-icon-button [matMenuTriggerFor]="invoiceMenu">
+                        <button data-welly="sales.invoices.more" aria-label="More actions" mat-icon-button [matMenuTriggerFor]="invoiceMenu">
                           <mat-icon>more_vert</mat-icon>
                         </button>
                         <mat-menu #invoiceMenu="matMenu">
                           <button mat-menu-item (click)="printInvoice(inv)">
                             <mat-icon>print</mat-icon> Print
                           </button>
-                          <button mat-menu-item (click)="emailInvoice(inv)">
+                          <button data-welly="sales.invoices.email" mat-menu-item (click)="emailInvoice(inv)">
                             <mat-icon>email</mat-icon> Email to Customer
                           </button>
                           <button mat-menu-item (click)="duplicateInvoice(inv)">
@@ -1496,7 +1496,7 @@
                     <mat-form-field appearance="outline" class="pod-filter-field pod-search-field">
                       <mat-label>Search PODs</mat-label>
                       <mat-icon matPrefix>search</mat-icon>
-                      <input matInput [(ngModel)]="podSearch" (ngModelChange)="podSearchChanged()" (keyup.enter)="podFilterChanged()" placeholder="Invoice #, POD #, tripsheet, driver, file…" />
+                      <input data-welly="sales.pods.search" matInput [(ngModel)]="podSearch" (ngModelChange)="podSearchChanged()" (keyup.enter)="podFilterChanged()" placeholder="Invoice #, POD #, tripsheet, driver, file…" />
                       @if (podSearch) { <button matSuffix mat-icon-button aria-label="Clear search" (click)="podSearch = ''; podFilterChanged()"><mat-icon>close</mat-icon></button> }
                     </mat-form-field>
 
@@ -1531,7 +1531,7 @@
 
                     <mat-form-field appearance="outline" class="pod-filter-field">
                       <mat-label>Link Status</mat-label>
-                      <mat-select [(ngModel)]="podLinkFilter" (selectionChange)="podFilterChanged()">
+                      <mat-select data-welly="sales.pods.link-status" [(ngModel)]="podLinkFilter" (selectionChange)="podFilterChanged()">
                         <mat-option value="">All</mat-option>
                         <mat-option value="linked">Linked</mat-option>
                         <mat-option value="not-linked">Not Linked</mat-option>
@@ -1540,10 +1540,10 @@
                   </div>
 
                   <div class="pod-actions">
-                    <button mat-stroked-button class="pod-welly-btn" (click)="wellyScanAllUnlinked()" matTooltip="Welly reads invoice numbers off unlinked POD images and auto-links exact matches">
+                    <button data-welly="sales.pods.scan-unlinked" mat-stroked-button class="pod-welly-btn" (click)="wellyScanAllUnlinked()" matTooltip="Welly reads invoice numbers off unlinked POD images and auto-links exact matches">
                       <mat-icon>auto_awesome</mat-icon> Welly: Scan Unlinked
                     </button>
-                    <button mat-stroked-button class="pod-upload-btn" (click)="openSalesPodUploadDialog()">
+                    <button data-welly="sales.pods.upload" mat-stroked-button class="pod-upload-btn" (click)="openSalesPodUploadDialog()">
                       <mat-icon>upload_file</mat-icon> Upload POD
                     </button>
                     <div class="pod-view-toggle">
@@ -1606,7 +1606,7 @@
                 } @else if (podDocuments.length === 0) {
                   <app-empty-state icon="verified" title="No POD documents found"
                                    message="Adjust your filters or upload new POD documents.">
-                    <button mat-stroked-button (click)="openSalesPodUploadDialog()">
+                    <button data-welly="sales.pods.upload-empty" mat-stroked-button (click)="openSalesPodUploadDialog()">
                       <mat-icon>upload_file</mat-icon> Upload POD
                     </button>
                   </app-empty-state>
@@ -1660,7 +1660,7 @@
                             <button aria-label="Download" mat-icon-button (click)="downloadPodDocument(pod); $event.stopPropagation()" matTooltip="Download">
                               <mat-icon>download</mat-icon>
                             </button>
-                            <button aria-label="Actions" mat-icon-button [matMenuTriggerFor]="podActionMenu" (click)="$event.stopPropagation()" matTooltip="Actions">
+                            <button data-welly="sales.pods.actions" aria-label="Actions" mat-icon-button [matMenuTriggerFor]="podActionMenu" (click)="$event.stopPropagation()" matTooltip="Actions">
                               <mat-icon>more_vert</mat-icon>
                             </button>
                             <mat-menu #podActionMenu="matMenu" class="modern-menu">
@@ -1677,7 +1677,7 @@
                                 </button>
                               }
                               @if (!pod.invoiceId) {
-                                <button mat-menu-item (click)="openLinkInvoiceDialog(pod)">
+                                <button data-welly="sales.pods.link-invoice" mat-menu-item (click)="openLinkInvoiceDialog(pod)">
                                   <mat-icon>receipt</mat-icon> Link to Invoice
                                 </button>
                               } @else {
@@ -1749,7 +1749,7 @@
                             <button aria-label="Download" mat-icon-button (click)="downloadPodDocument(pod); $event.stopPropagation()" matTooltip="Download">
                               <mat-icon>download</mat-icon>
                             </button>
-                            <button aria-label="Actions" mat-icon-button [matMenuTriggerFor]="podListMenu" (click)="$event.stopPropagation()" matTooltip="Actions">
+                            <button data-welly="sales.pods.actions" aria-label="Actions" mat-icon-button [matMenuTriggerFor]="podListMenu" (click)="$event.stopPropagation()" matTooltip="Actions">
                               <mat-icon>more_vert</mat-icon>
                             </button>
                             <mat-menu #podListMenu="matMenu" class="modern-menu">
@@ -1766,7 +1766,7 @@
                                 </button>
                               }
                               @if (!pod.invoiceId) {
-                                <button mat-menu-item (click)="openLinkInvoiceDialog(pod)">
+                                <button data-welly="sales.pods.link-invoice" mat-menu-item (click)="openLinkInvoiceDialog(pod)">
                                   <mat-icon>receipt</mat-icon> Link to Invoice
                                 </button>
                               } @else {
@@ -1977,6 +1977,16 @@
                   </table>
                 </div>
               }
+            </div>
+          }
+
+          <!-- Invoice packs (filed by Finance; view / download only here) -->
+          @case ('packs') {
+            <div class="tab-content">
+              <div class="section-header">
+                <h3><mat-icon style="vertical-align: middle; margin-right: 8px;">inventory_2</mat-icon> Invoice packs <span style="font-weight: 400; color: var(--color-text-3); font-size: var(--text-sm);">(tax invoice, delivery note and order filed together — maintained by Finance)</span></h3>
+              </div>
+              <app-finance-packs [readOnly]="true"></app-finance-packs>
             </div>
           }
 

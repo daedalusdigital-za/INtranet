@@ -11,6 +11,7 @@ import { TenderService, ComplianceDocument, ComplianceSummary } from '../../serv
 import { ToastService } from '../../ui/toast.service';
 import { FinanceAccessService } from '../../services/finance-access.service';
 import { ComplianceDialogComponent } from '../tenders/compliance-dialog.component';
+import { VaultBankStatementsComponent } from './vault-bank-statements.component';
 
 interface VaultCompany { code: string; name: string; color: string; }
 interface VaultDocType { value: string; label: string; icon: string; }
@@ -47,7 +48,7 @@ type VaultFilter = '' | 'Valid' | 'Expiring' | 'Warning' | 'Expired' | 'Missing'
 @Component({
   selector: 'app-finance-vault',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule, MatDialogModule, MatMenuModule],
+  imports: [CommonModule, FormsModule, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule, MatDialogModule, MatMenuModule, VaultBankStatementsComponent],
   template: `
     <!-- KPIs (click to filter) -->
     <div class="fv-kpis">
@@ -157,6 +158,9 @@ type VaultFilter = '' | 'Valid' | 'Expiring' | 'Warning' | 'Expired' | 'Missing'
         }
       </div>
     }
+
+    <!-- Bank statements filed from Cashflow -->
+    <app-vault-bank-statements></app-vault-bank-statements>
   `,
   styles: [`
     :host { display: block; }

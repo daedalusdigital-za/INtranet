@@ -30,8 +30,98 @@ namespace ProjectTracker.API.Services.Flows
             var opsNames = await db.FlowDefinitions.Where(d => d.DepartmentName != null).Select(d => d.Name).ToListAsync(ct);
             foreach (var o in FlowOperationalSeeds.All())
                 if (!opsNames.Contains(o.Name)) db.FlowDefinitions.Add(o);
+            // Admin automations: created once, then edited by admins on the Flows page — never overwritten.
+            var liveNames = await db.FlowDefinitions.Where(d => !d.IsTemplate).Select(d => d.Name).ToListAsync(ct);
+            foreach (var a in AdminAutomations())
+                if (!liveNames.Contains(a.Name)) db.FlowDefinitions.Add(a);
             await db.SaveChangesAsync(ct);
         }
+
+        /// <summary>Body of the "Auto email" stock warning. Email-safe HTML (tables, inline styles). Editable afterwards on the Flows page.</summary>
+        private const string StockWarningEmailHtml =
+            "<div style=\"margin:0;padding:24px 12px;background:#f3f4f6;font-family:Segoe UI,Arial,sans-serif;color:#111827;\">" +
+            "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:680px;margin:0 auto;background:#ffffff;border-radius:10px;overflow:hidden;border:1px solid #e5e7eb;\">" +
+            // red bar + header
+            "<tr><td style=\"height:8px;background:#dc2626;font-size:0;line-height:0;\">&nbsp;</td></tr>" +
+            "<tr><td style=\"padding:26px 30px 8px;\">" +
+              "<span style=\"display:inline-block;padding:4px 12px;border-radius:999px;background:#dc2626;color:#ffffff;font-size:12px;font-weight:700;letter-spacing:.08em;\">&#9888; URGENT · ACTION NEEDED</span>" +
+              "<h1 style=\"margin:16px 0 6px;font-size:24px;line-height:1.3;color:#991b1b;\">Stock hasn't been updated on the intranet</h1>" +
+              "<p style=\"margin:0;color:#6b7280;font-size:14px;\">Automatic stock check · {{entity.checkedOn}}</p>" +
+            "</td></tr>" +
+            "<tr><td style=\"padding:18px 30px 0;\"><div style=\"height:2px;background:#dc2626;font-size:0;line-height:0;\">&nbsp;</div></td></tr>" +
+            // alert
+            "<tr><td style=\"padding:20px 30px 4px;font-size:15px;line-height:1.6;\">" +
+              "<p style=\"margin:0 0 14px;\">Hi Stock team,</p>" +
+              "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td style=\"padding:14px 18px;background:#fef2f2;border-left:5px solid #dc2626;border-radius:6px;color:#7f1d1d;\">" +
+                "<strong style=\"font-size:16px;\">{{entity.overdueCount}} of {{entity.warehouseCount}} warehouses</strong> have gone <strong>{{entity.days}} or more weekdays</strong> without a stock update:<br>" +
+                "<strong style=\"color:#dc2626;\">{{entity.overdueNames}}</strong>" +
+              "</td></tr></table>" +
+            "</td></tr>" +
+            // table
+            "<tr><td style=\"padding:22px 30px 6px;\">" +
+              "<p style=\"margin:0 0 10px;font-size:13px;font-weight:700;color:#dc2626;letter-spacing:.06em;text-transform:uppercase;\">When each warehouse was last updated</p>" +
+              "{{entity.html.table}}" +
+              "<p style=\"margin:10px 0 0;font-size:12px;color:#6b7280;\">Weekdays = full working days with no stock update. Weekends are not counted.</p>" +
+            "</td></tr>" +
+            "<tr><td style=\"padding:20px 30px 0;\"><div style=\"height:1px;background:#fca5a5;font-size:0;line-height:0;\">&nbsp;</div></td></tr>" +
+            // actions
+            "<tr><td style=\"padding:22px 30px 8px;font-size:15px;line-height:1.6;\">" +
+              "<p style=\"margin:0 0 18px;\">Please update the stock on the intranet so the figures stay correct.</p>" +
+              "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\"><tr>" +
+                "<td style=\"border-radius:8px;background:#dc2626;\"><a href=\"{{entity.stockUrl}}\" style=\"display:inline-block;padding:12px 22px;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;\">Update stock now &rarr;</a></td>" +
+                "<td style=\"width:12px;\">&nbsp;</td>" +
+                "<td style=\"border-radius:8px;border:2px solid #dc2626;\"><a href=\"{{entity.intranetUrl}}\" style=\"display:inline-block;padding:10px 20px;color:#dc2626;font-weight:700;font-size:15px;text-decoration:none;\">Open the intranet</a></td>" +
+              "</tr></table>" +
+              "<p style=\"margin:14px 0 0;font-size:12px;color:#6b7280;\">Stock module: <a href=\"{{entity.stockUrl}}\" style=\"color:#dc2626;\">{{entity.stockUrl}}</a></p>" +
+            "</td></tr>" +
+            // footer
+            "<tr><td style=\"padding:22px 30px 0;\"><div style=\"height:2px;background:#dc2626;font-size:0;line-height:0;\">&nbsp;</div></td></tr>" +
+            "<tr><td style=\"padding:16px 30px 24px;font-size:12px;line-height:1.6;color:#6b7280;\">" +
+              "This warning is sent automatically at midnight on weekdays while any warehouse is {{entity.days}} weekdays behind, and stops once stock is updated.<br>" +
+              "Intranet · Auto email (Flows)" +
+            "</td></tr>" +
+            "</table></div>";
+
+        /// <summary>Live, enabled scheduled flows for admins (not templates).</summary>
+        public static List<FlowDefinition> AdminAutomations() => new()
+        {
+            new FlowDefinition
+            {
+                Name = "Auto email",
+                Description = "Every weekday at midnight, checks when each warehouse last had its stock updated on the intranet. If any warehouse has gone 3 weekdays without an update (weekends don't count), it emails the Stock department a warning listing every warehouse and when it was last updated.",
+                Category = "Admin", Level = 3, TriggerType = FlowTriggerType.Schedule, IsTemplate = false, IsEnabled = true,
+                StartPermissions = "role:Admin,role:Super Admin",
+                LastScheduledRunAt = DateTime.UtcNow,   // first automatic check is the next weekday midnight, not the moment it's deployed
+                TriggerJson = J(new
+                {
+                    dataSource = "stock_not_updated",
+                    @params = new Dictionary<string, string> { ["days"] = "3" },
+                    dailyAt = "00:00",
+                    weekdaysOnly = true,
+                    dedupeByEntity = true,
+                    titleTemplate = "Stock not updated · {{entity.overdueNames}}"
+                }),
+                InputsJson = "[]",
+                GraphJson = J(new
+                {
+                    startStepId = "mail",
+                    steps = new object[]
+                    {
+                        new { id = "mail", type = "email", name = "Warn the Stock department", x = 80, y = 60, nextStepId = "done",
+                              config = new
+                              {
+                                  to = "Mandy@promedtechnologies.co.za, Stock@promedtechnologies.co.za, Trishen@promedtechnologies.co.za",
+                                  cc = "welcome@promedtechnologies.co.za",
+                                  subject = "URGENT: Stock not updated on the intranet: {{entity.overdueNames}}",
+                                  urgent = true,
+                                  format = "html",
+                                  body = StockWarningEmailHtml
+                              } },
+                        new { id = "done", type = "end", name = "Warning sent", x = 400, y = 60, config = new { outcome = "warned" } }
+                    }
+                })
+            }
+        };
 
         private static string J(object o) => JsonSerializer.Serialize(o, FlowExpressions.JsonOpts);
 

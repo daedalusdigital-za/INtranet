@@ -207,6 +207,42 @@ public class ServerOcrService
     private static readonly int Parallelism = Math.Clamp(Environment.ProcessorCount, 2, 12);
 
     /// <summary>
+    /// Render a document to page images for a vision model (Claude). PDFs go through pdftoppm (150 DPI keeps the
+    /// payload small); images are passed through as-is. Returns (bytes, mediaType) per page, in order.
+    /// Does not require tesseract.
+    /// </summary>
+    public async Task<List<(byte[] Data, string MediaType)>> RenderPageImagesAsync(string filePath, string? contentType, int maxPages = 6, int dpi = 150)
+    {
+        var isPdf = (contentType?.Contains("pdf", StringComparison.OrdinalIgnoreCase) ?? false)
+                    || filePath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+        if (!isPdf)
+        {
+            var ext = Path.GetExtension(filePath).ToLowerInvariant();
+            var media = ext switch
+            {
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".png" => "image/png",
+                ".gif" => "image/gif",
+                ".webp" => "image/webp",
+                _ => contentType != null && contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) ? contentType : "image/jpeg"
+            };
+            return new() { (await File.ReadAllBytesAsync(filePath), media) };
+        }
+
+        if (!_pdftoppmAvailable) throw new InvalidOperationException("pdftoppm (poppler-utils) is required to render PDFs but is not installed.");
+        var workDir = Path.Combine(Path.GetTempPath(), "pod-vision-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(workDir);
+        try
+        {
+            var pages = await RenderPdfAsync(filePath, workDir, dpi, maxPages);
+            var list = new List<(byte[], string)>(pages.Count);
+            foreach (var p in pages) list.Add((await File.ReadAllBytesAsync(p), "image/png"));
+            return list;
+        }
+        finally { try { Directory.Delete(workDir, true); } catch { } }
+    }
+
+    /// <summary>
     /// Render a PDF to grayscale PNGs. pdftoppm is single-threaded (~1.3 s per A4 page at 300 DPI), so the page range
     /// is split into chunks that render concurrently. Returns the page images in order.
     /// </summary>

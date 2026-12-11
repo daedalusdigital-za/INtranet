@@ -13,7 +13,8 @@
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
   <!-- Visual refresh: outline icons. Every mat-icon / .material-icons renders in this set (styles/_refresh.scss). -->
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..24,300..500,0..1,0&display=block" rel="stylesheet">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- defer: a blocking CDN script held up the first paint (design review Dec 2026: blank screen on load). -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <!-- Apply the saved light/dark, density, text size and font before the app starts, so pages don't
        flash white (AppearanceService keeps it up to date afterwards). -->
   <script>
@@ -37,10 +38,34 @@
         l.setAttribute('data-font-sheet', font);
         document.head.appendChild(l);
       }
+      // Signed-in pages show a skeleton of the app shell until Angular replaces it (no blank screen).
+      var path = location.pathname;
+      if ((localStorage.getItem('currentUser') || localStorage.getItem('user')) && path !== '/' && path !== '/login' && path !== '/reset-password' && path.indexOf('/public') !== 0) {
+        document.documentElement.classList.add('boot-shell');
+      }
     } catch (e) {}
   </script>
+  <style>
+    .boot { display: none; }
+    html.boot-shell .boot { display: block; }
+    .boot-sb { position: fixed; inset: 0 auto 0 0; width: 232px; background: var(--sidebar-top, #1e1b4b); }
+    .boot-tb { position: fixed; top: 0; left: 232px; right: 0; height: 56px; background: var(--color-surface, #fff); border-bottom: 1px solid var(--color-line, #dcdfeb); }
+    .boot-main { margin-left: 232px; padding: 80px 24px 24px; display: grid; gap: 16px; }
+    .boot-main i { display: block; border-radius: 12px; background: var(--color-surface-2, #eef0f7); animation: boot-pulse 1.2s ease-in-out infinite alternate; }
+    .boot-main i:nth-child(1) { height: 44px; width: 320px; }
+    .boot-main i:nth-child(2) { height: 120px; }
+    .boot-main i:nth-child(3) { height: 320px; }
+    @keyframes boot-pulse { from { opacity: 1; } to { opacity: 0.55; } }
+    @media (max-width: 900px) { .boot-sb { display: none; } .boot-tb { left: 0; } .boot-main { margin-left: 0; } }
+    @media (prefers-reduced-motion: reduce) { .boot-main i { animation: none; } }
+  </style>
 </head>
 <body class="mat-typography">
-  <app-root></app-root>
+  <app-root>
+    <div class="boot" aria-busy="true" aria-label="Loading">
+      <div class="boot-sb"></div><div class="boot-tb"></div>
+      <div class="boot-main"><i></i><i></i><i></i></div>
+    </div>
+  </app-root>
 </body>
 </html>

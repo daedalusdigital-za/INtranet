@@ -75,6 +75,15 @@ export const executiveGuard: CanActivateFn = () => {
   return router.createUrlTree([authService.hasModulePermission('finance' as any) ? '/finance' : '/dashboard']);
 };
 
+/** Cortex: admins only. */
+export const cortexGuard: CanActivateFn = () => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+  if (!authService.isAuthenticated) return router.createUrlTree(['/login']);
+  if (authService.canOpenCortex) return true;
+  return router.createUrlTree(['/dashboard']);
+};
+
 /** Flows: admins only. */
 export const flowsGuard: CanActivateFn = () => {
   const authService = inject(AuthService);

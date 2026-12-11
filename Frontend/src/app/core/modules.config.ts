@@ -12,7 +12,7 @@
  */
 
 import { Routes } from '@angular/router';
-import { authGuard, moduleGuard, adminGuard, executiveGuard, flowsGuard } from '../guards/auth.guard';
+import { authGuard, moduleGuard, adminGuard, executiveGuard, flowsGuard, cortexGuard } from '../guards/auth.guard';
 import { subPageRoutes } from '../ui/sub-pages';
 import { LOGISTICS_SECTIONS } from '../components/logistics/logistics-sections';
 import { SALES_SECTIONS } from '../components/sales/sales-sections';
@@ -613,6 +613,13 @@ export function getModuleRoutes(): Routes {
       loadComponent: () => import('../components/archives/archives.component').then(m => m.ArchivesComponent),
       canActivate: [authGuard]
     },
+    // Admin: review Overseer's archive-to-owner links
+    {
+      path: 'archives/owners',
+      title: 'Email archive owners',
+      loadComponent: () => import('../components/archives/archive-owners.component').then(m => m.ArchiveOwnersComponent),
+      canActivate: [authGuard, adminGuard]
+    },
     
     // Settings
     { 
@@ -623,6 +630,14 @@ export function getModuleRoutes(): Routes {
       children: subPageRoutes(SETTINGS_SECTIONS, 'Admin settings')
     },
     
+    // Cortex: the company map (Overview, Map, System map, …), admins and directors only
+    {
+      path: 'cortex',
+      title: 'Cortex',
+      loadChildren: () => import('../components/cortex/cortex.routes').then(m => m.CORTEX_ROUTES),
+      canActivate: [authGuard, cortexGuard]
+    },
+
     // Management / Executive Oversight Module
     {
       path: 'management',
@@ -634,6 +649,13 @@ export function getModuleRoutes(): Routes {
 
     // Flows — automated business processes. Open to staff (to see/complete tasks assigned to them)
     // except accountants and clerks; designing flows is gated server-side by the 'flows' permission.
+    // Welly inbox: what the AI workers prepared for approval / did themselves (filtered by module server-side).
+    {
+      path: 'welly/prepared',
+      title: 'Welly inbox',
+      loadComponent: () => import('../components/welly-inbox/welly-inbox.component').then(m => m.WellyInboxComponent),
+      canActivate: [authGuard]
+    },
     {
       path: 'flows',
       title: 'Flows',

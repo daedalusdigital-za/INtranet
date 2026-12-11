@@ -41,6 +41,12 @@ namespace ProjectTracker.API.Authorization
             if (context.ActionDescriptor.EndpointMetadata.OfType<IAllowAnonymous>().Any())
                 return;
 
+            // When both the controller and the action carry [RequireModule], the action's (more specific) one wins.
+            // Endpoint metadata lists controller attributes before action attributes, so only the last instance enforces.
+            var declared = context.ActionDescriptor.EndpointMetadata.OfType<RequireModuleAttribute>().ToList();
+            if (declared.Count > 1 && !ReferenceEquals(declared[^1], this))
+                return;
+
             var user = context.HttpContext.User;
             if (user.Identity?.IsAuthenticated != true)
             {

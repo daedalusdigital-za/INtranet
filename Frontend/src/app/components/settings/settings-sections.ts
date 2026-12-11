@@ -5,7 +5,7 @@ export type SettingsSlug =
   | 'users' | 'payment-approvers' | 'cashflow' | 'clock-in' | 'email-accounts'
   | 'announcements' | 'gallery' | 'company-branding' | 'document-templates'
   | 'pod-uploader' | 'client-locations' | 'assets' | 'data-import'
-  | 'project-checker' | 'flows' | 'health' | 'integrity' | 'logs' | 'database';
+  | 'project-checker' | 'flows' | 'cortex' | 'ai-workers' | 'archive-owners' | 'integrations' | 'pbx' | 'health' | 'integrity' | 'logs' | 'database';
 
 export interface SettingsSection extends SubPage<SettingsSlug> {
   group: string;
@@ -30,6 +30,11 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { group: 'Operations data', slug: 'data-import', label: 'Data import', icon: 'upload_file', hint: 'Import invoices and other data from Excel or CSV' },
   { group: 'Tools', slug: 'project-checker', label: 'Project checker', icon: 'checklist', hint: 'Break a Word project document down into architecture, a timeline and a price estimate' },
   { group: 'Automation', slug: 'flows', label: 'Flows', icon: 'account_tree', hint: 'Business processes, human flows, runs and Home widgets — admins only', route: '/flows' },
+  { group: 'Automation', slug: 'cortex', label: 'Cortex', icon: 'hub', hint: 'The company map: teams, people, systems and hand-offs — admins only', route: '/cortex' },
+  { group: 'Automation', slug: 'ai-workers', label: 'AI models & tasks', icon: 'psychology', hint: 'Every model Welly can use (server, Claude, the overnight worker PC), which one does which job, the night window and the job queue' },
+  { group: 'Automation', slug: 'archive-owners', label: 'Email archive owners', icon: 'manage_accounts', hint: 'Which NAS email archive belongs to whom: what Overseer linked, what still needs review, and scan progress' },
+  { group: 'System', slug: 'integrations', label: 'Integrations & API keys', icon: 'vpn_key', hint: 'Claude, Google Maps, CarTrack, WhatsApp, TFN, SMS, email and every other external service — keys, test and status' },
+  { group: 'System', slug: 'pbx', label: 'Phone system', icon: 'call', hint: 'The Grandstream UCM: every extension, who is calling, IPs, call times and the full call history' },
   { group: 'System', slug: 'health', label: 'Health check', icon: 'monitor_heart', hint: 'Every API, container, storage mount, external service and module: up, slow or down' },
   { group: 'System', slug: 'integrity', label: 'Data integrity', icon: 'fact_check', hint: 'Is every feed synced and do the numbers agree across modules — what is wrong, why, and where to fix it' },
   { group: 'System', slug: 'logs', label: 'System logs', icon: 'history', hint: 'Activity and error logs' },

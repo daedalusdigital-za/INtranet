@@ -337,7 +337,7 @@ interface DepartmentOption {
     .up-btn { display:inline-flex; align-items:center; gap:6px; padding:10px 16px; border:1px solid var(--color-line); border-radius:10px;
       background:var(--color-surface); color:var(--color-text-2); font-weight:600; font-size:0.85rem; cursor:pointer; }
     .up-btn:hover { background:var(--color-canvas); }
-    .up-btn--primary { background:linear-gradient(120deg,var(--color-primary),var(--color-primary)); border-color:transparent; color:#fff; }
+    .up-btn--primary { background:linear-gradient(120deg,var(--color-primary),var(--color-primary)); border-color:transparent; color: var(--color-on-primary); }
     .up-btn[disabled] { opacity:0.5; cursor:not-allowed; }
     .up-btn mat-icon { font-size:18px; width:18px; height:18px; }
     .up-btn mat-icon.progress_activity, .up-btn [class*="progress"] { animation:up-spin 1s linear infinite; }

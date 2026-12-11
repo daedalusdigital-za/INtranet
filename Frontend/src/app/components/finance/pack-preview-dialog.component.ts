@@ -28,6 +28,7 @@ export interface PackPreviewData { url: string; title: string; subtitle?: string
       @if (loading()) { <div class="pv__state"><mat-spinner diameter="32"></mat-spinner></div> }
       @else if (error()) { <div class="pv__state pv__state--err"><mat-icon>error_outline</mat-icon><p>{{ error() }}</p></div> }
       @else if (isImage()) { <img [src]="safeUrl()!" alt="" /> }
+      @else if (isVideo()) { <video [src]="safeUrl()!" controls autoplay playsinline></video> }
       @else { <iframe [src]="safeUrl()!" title="Preview"></iframe> }
     </div>
   </div>
@@ -39,7 +40,7 @@ export interface PackPreviewData { url: string; title: string; subtitle?: string
     .pv__icon { color:var(--color-danger); }
     .pv__title { flex:1; min-width:0; display:flex; flex-direction:column; b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } small { color: var(--color-text-3); font-size:var(--text-xs); } }
     .pv__body { flex:1; min-height:0; background:#525659; display:flex; align-items:center; justify-content:center;
-      iframe { width:100%; height:100%; border:0; } img { max-width:100%; max-height:100%; object-fit:contain; } }
+      iframe { width:100%; height:100%; border:0; } img, video { max-width:100%; max-height:100%; object-fit:contain; } }
     .pv__state { display:flex; flex-direction:column; align-items:center; gap:8px; color:var(--color-on-dark); &--err { mat-icon { font-size:40px; width:40px; height:40px; } p { margin:0; } } }
   `]
 })
@@ -58,14 +59,16 @@ export class PackPreviewDialogComponent implements OnDestroy {
   blobUrl = signal<string | null>(null);
   safeUrl = signal<SafeResourceUrl | null>(null);
   isImage = signal(false);
+  isVideo = signal(false);
 
   constructor() {
     this.http.get(this.data.url, { responseType: 'blob' }).subscribe({
       next: b => {
         const url = URL.createObjectURL(b);
         this.isImage.set(b.type.startsWith('image/'));
+        this.isVideo.set(b.type.startsWith('video/'));
         this.blobUrl.set(url);
-        this.safeUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.isImage() ? url : `${url}#toolbar=1&navpanes=0`));
+        this.safeUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.isImage() || this.isVideo() ? url : `${url}#toolbar=1&navpanes=0`));
         this.loading.set(false);
       },
       error: e => { this.loading.set(false); this.error.set(e?.status === 404 ? 'The file is missing on the server.' : "Couldn't load the file."); },

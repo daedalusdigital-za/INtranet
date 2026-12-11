@@ -1,4 +1,5 @@
 import { Component, OnInit, OnDestroy, HostListener, ElementRef, ViewChild, inject } from '@angular/core';
+import { MaskSecretsPipe } from '../../../ui/mask-secrets/mask-secrets';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -17,6 +18,7 @@ import { MessageService, User, Conversation } from '../../../services/message.se
 import { NotificationService, UnifiedNotification } from '../../../services/notification.service';
 import { WellyActivityService } from '../../../services/welly-activity.service';
 import { PaperlessService } from '../../../services/paperless.service';
+import { ToastService } from '../../../ui/toast.service';
 import { ChatBubbleComponent } from '../../chat-bubble/chat-bubble.component';
 import { UserSearchPopupComponent } from '../../user-search-popup/user-search-popup.component';
 import { TodoDialogComponent } from '../../todo-dialog/todo-dialog.component';
@@ -44,7 +46,7 @@ interface NavItem {
   query?: Record<string, string>;
   perm?: string;
   /** Extra gate beyond the module permission. */
-  gate?: 'executive' | 'flows';
+  gate?: 'executive' | 'flows' | 'cortex';
   exact?: boolean;
   sub?: boolean;
   action?: 'paperless';
@@ -60,6 +62,7 @@ interface NavGroup {
   selector: 'app-navbar',
   standalone: true,
   imports: [
+    MaskSecretsPipe,
     CommonModule,
     FormsModule,
     RouterModule,
@@ -222,7 +225,7 @@ interface NavGroup {
                     </div>
                     <div class="dd-item-body">
                       <div class="dd-item-title">{{ getOtherParticipantName(conv) }}</div>
-                      <div class="dd-item-subtitle">{{ conv.lastMessage?.content || 'No messages' }}</div>
+                      <div class="dd-item-subtitle">{{ (conv.lastMessage?.content | maskSecrets) || 'No messages' }}</div>
                     </div>
                     <div class="dd-item-time">{{ formatMessageTime(conv.lastMessageAt) }}</div>
                   </div>
@@ -540,11 +543,11 @@ interface NavGroup {
     .sb-item { position: relative; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
     .sb-item mat-icon { font-size: 20px; width: 20px; height: 20px; flex: none; color: color-mix(in srgb, var(--accent) 62%, #ffffff); opacity: 0.8; transition: opacity var(--fast) var(--ease), color var(--fast) var(--ease); }
     .sb-item:hover mat-icon { opacity: 1; }
-    .sb-item.active { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--color-on-dark);
-      box-shadow: 0 0 18px -6px color-mix(in srgb, var(--accent) 70%, transparent); }
+    /* One highlight for every section (design review Dec 2026: it changed colour per module); the icons keep their module colour. */
+    .sb-item.active { background: var(--nav-active); color: var(--color-on-dark); }
     .sb-item.active mat-icon { color: color-mix(in srgb, var(--accent) 45%, #ffffff); opacity: 1; font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
     .sb-item.active:not(.sb-sub)::after { content: ''; position: absolute; left: -10px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0;
-      background: color-mix(in srgb, var(--accent) 55%, #ffffff); animation: refresh-bar-in var(--base) var(--ease) both; }
+      background: var(--color-focus); animation: refresh-bar-in var(--base) var(--ease) both; }
     @keyframes refresh-bar-in { from { transform: scaleY(0.2); opacity: 0; } to { transform: none; opacity: 1; } }
     .sb-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .sb-count {
@@ -922,7 +925,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
   visibleNavGroups(): NavGroup[] {
     // Same order for everyone: People and money, then Oversight, then Executive, just above Admin settings.
     return this.navGroups
-      .map(g => ({ ...g, items: g.items.filter(i => (!i.perm || this.hasPermission(i.perm)) && this.passesGate(i)) }))
+      .map(g => ({ ...g, items: g.items.filter(i => (!i.perm || this.hasPermission(i.perm)) && this.passesGate(i) && this.subVisible(i)) }))
       .filter(g => g.items.length > 0);
   }
 
@@ -944,6 +947,17 @@ export class NavbarComponent implements OnInit, OnDestroy {
     return side !== 'debtors' && side !== 'creditors';
   }
 
+  /**
+   * Sub-items (Condoms, Sanitary pads, HBA1C; Debtors, Creditors) only open out while you are in
+   * their section, so the sidebar fits without scrolling (design review Dec 2026: Finance sat below
+   * the fold). The collapsed sidebar hides them anyway.
+   */
+  private subVisible(i: NavItem): boolean {
+    if (!i.sub || !i.route) return true;
+    const path = this.router.url.split(/[?#]/)[0];
+    return path === i.route || path.startsWith(i.route + '/');
+  }
+
   /** A sidebar link closes the phone drawer and the Paperless drawer, so one click navigates. */
   onNavClick(): void {
     this.mobileOpen = false;
@@ -958,6 +972,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
   private passesGate(i: NavItem): boolean {
     if (i.gate === 'executive') return this.authService.isExecutive;
     if (i.gate === 'flows') return this.authService.canOpenFlows;
+    if (i.gate === 'cortex') return this.authService.canOpenCortex;
     return true;
   }
 
@@ -1242,7 +1257,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
         setTimeout(() => this.openTodoDialog(), 300);
       }
       if (params['open'] === 'paperless') {
-        setTimeout(() => this.paperless.open('right'), 300);
+        setTimeout(() => params['doc'] ? this.openPaperlessDoc(params['doc']) : this.paperless.open('right'), 300);
       }
     });
   }
@@ -1380,7 +1395,19 @@ export class NavbarComponent implements OnInit, OnDestroy {
     } else if (notification.type === 'announcement') {
       this.showNotifications = false;
       this.router.navigate(['/dashboard']);
+    } else if (notification.id.startsWith('paperless-')) {
+      this.showNotifications = false;
+      this.openPaperlessDoc(notification.data?.documentId);
     }
+  }
+
+  /** Open a Paperless document from a notification / deep link, falling back to the inbox when it's gone. */
+  private readonly toast = inject(ToastService);
+  private openPaperlessDoc(documentId?: string | null): void {
+    if (!documentId) { this.paperless.open('right'); return; }
+    void this.paperless.openShared(documentId).then(found => {
+      if (!found) this.toast.error("That document is no longer available — it may have been deleted or your access removed.");
+    });
   }
 
   handleNotificationAction(notification: UnifiedNotification, action: string): void {

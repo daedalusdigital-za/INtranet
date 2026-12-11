@@ -5,12 +5,16 @@ import { MatIconModule } from '@angular/material/icon';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { sanitizeUntrustedHtml } from '../../utils/sanitize-html';
+import { RouterLink } from '@angular/router';
 import { NavbarComponent } from '../shared/navbar/navbar.component';
+import { AuthService } from '../../services/auth.service';
 import { environment } from '../../../environments/environment';
 import { ArchiveHit, ArchiveQuery, ArchiveSearchOutcome, ArchiveSearchResult, ArchiveWellyBridge, parseArchiveQuery } from './archive-search';
 
 interface CompanyInfo { key: string; label: string; exists: boolean; archiveCount: number; }
 interface ArchiveFile { name: string; relativePath: string; sizeBytes: number; modified?: string; }
+/** An archive Overseer (or an admin) linked to the signed-in user. Opened with company=mine, file=id. */
+interface MyArchive { id: number; fileName: string; company?: string; sizeBytes: number; fileModifiedAt?: string; status: string; detectedOwnerEmail?: string; }
 interface FolderNode { name: string; path: string; count: number; unread: number; children: FolderNode[]; }
 interface MessageSummary { index: number; subject: string; from: string; to: string; date?: string; isRead: boolean; hasAttachments: boolean; }
 interface MessagePage { total: number; page: number; pageSize: number; totalPages: number; items: MessageSummary[]; }
@@ -20,7 +24,7 @@ interface MessageDetail { index: number; subject: string; from: string; to: stri
 @Component({
   selector: 'app-archives',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, NavbarComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, NavbarComponent, RouterLink],
   templateUrl: './archives.component.html',
   styleUrls: ['./archives.component.scss']
 })
@@ -29,6 +33,13 @@ export class ArchivesComponent implements OnInit, OnDestroy {
   private sanitizer = inject(DomSanitizer);
   private api = `${environment.apiUrl}/archives`;
   private bridge = inject(ArchiveWellyBridge);
+  private auth = inject(AuthService);
+  isAdmin = this.auth.isAdmin;
+
+  /** 'mine' = the archives linked to me (default, no code); 'all' = every archive behind the shared code. */
+  mode = signal<'mine' | 'all'>('mine');
+  myArchives = signal<MyArchive[]>([]);
+  myLoaded = signal(false);
 
   // State machine: locked -> companies -> files -> browse
   password = signal('');
@@ -65,7 +76,8 @@ export class ArchivesComponent implements OnInit, OnDestroy {
   /** Live read of the box, so people see how Welly understood it before searching. */
   wellyPreview = computed(() => this.wellyText().trim() ? parseArchiveQuery(this.wellyText()) : null);
 
-  view = computed<'locked' | 'companies' | 'files' | 'browse'>(() => {
+  view = computed<'mine' | 'locked' | 'companies' | 'files' | 'browse'>(() => {
+    if (this.mode() === 'mine') return this.selectedFile() ? 'browse' : 'mine';
     if (!this.unlocked()) return 'locked';
     if (!this.selectedCompany()) return 'companies';
     if (!this.selectedFile()) return 'files';
@@ -76,12 +88,29 @@ export class ArchivesComponent implements OnInit, OnDestroy {
     // While an archive is open, Welly in the chat can search it (through this page, so the password gate holds).
     effect(() => {
       const c = this.selectedCompany(), f = this.selectedFile();
-      if (this.unlocked() && c && f) this.bridge.register(`${c.label} · ${f.name}`, q => this.runWellySearch(q));
+      if ((this.unlocked() || this.mode() === 'mine') && c && f) this.bridge.register(`${c.label} · ${f.name}`, q => this.runWellySearch(q));
       else this.bridge.unregister();
     }, { allowSignalWrites: true });
   }
 
-  ngOnInit(): void {}
+  ngOnInit(): void { this.loadMine(); }
+
+  loadMine(): void {
+    this.loading.set(true); this.error.set('');
+    this.http.get<MyArchive[]>(`${environment.apiUrl}/archive-links/mine`).subscribe({
+      next: list => { this.myArchives.set(list); this.myLoaded.set(true); this.loading.set(false); },
+      error: () => { this.error.set('Could not load your archives.'); this.myLoaded.set(true); this.loading.set(false); }
+    });
+  }
+
+  pickMine(a: MyArchive): void {
+    this.selectedCompany.set({ key: 'mine', label: 'My archives', exists: true, archiveCount: this.myArchives().length });
+    this.pickFile({ name: a.fileName, relativePath: String(a.id), sizeBytes: a.sizeBytes, modified: a.fileModifiedAt });
+  }
+
+  /** Switch to the full archive browser (asks for the shared archives code). */
+  browseAll(): void { this.backToCompanies(); this.mode.set('all'); }
+  backToMine(): void { this.backToCompanies(); this.mode.set('mine'); }
 
   ngOnDestroy(): void { this.bridge.unregister(); }
 
@@ -261,7 +290,7 @@ export class ArchivesComponent implements OnInit, OnDestroy {
   prevPage(): void { if (this.page() > 1) { this.page.update(p => p - 1); this.loadMessages(); } }
 
   backToCompanies(): void { this.clearWelly(); this.selectedCompany.set(null); this.selectedFile.set(null); this.files.set([]); this.folders.set([]); this.messages.set(null); this.selectedMessage.set(null); }
-  backToFiles(): void { this.clearWelly(); this.selectedFile.set(null); this.folders.set([]); this.messages.set(null); this.selectedMessage.set(null); }
+  backToFiles(): void { if (this.mode() === 'mine') this.selectedCompany.set(null); this.clearWelly(); this.selectedFile.set(null); this.folders.set([]); this.messages.set(null); this.selectedMessage.set(null); }
 
   /** Archived (external) mail HTML: purified with DOMPurify before being marked trusted. */
   safeHtml(html: string): SafeHtml { return this.sanitizer.bypassSecurityTrustHtml(sanitizeUntrustedHtml(html)); }

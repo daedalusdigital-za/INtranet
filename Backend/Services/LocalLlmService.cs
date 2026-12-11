@@ -193,6 +193,20 @@ Be concise, professional, and friendly. Use the provided database context when a
                     }
                 }
 
+                // 2b. System map: where pages and buttons are, for "where / how do I …" questions
+                var mapBudget = maxContextChars - sb.Length;
+                if (mapBudget > 600 && LooksLikeWhereOrHow(query))
+                {
+                    var mapService = scope.ServiceProvider.GetService<ProjectTracker.API.Services.Welly.ISystemMapService>();
+                    var mapContext = mapService?.ContextFor(query);
+                    if (!string.IsNullOrEmpty(mapContext) && mapContext.Length < mapBudget)
+                    {
+                        if (sb.Length > 0) sb.AppendLine();
+                        sb.Append(mapContext);
+                        _logger.LogInformation("LocalLLM: system map context {Length} chars", mapContext.Length);
+                    }
+                }
+
                 // 3. Welly Memory recall (past tasks/analyses Welly has performed)
                 var memoryBudget = maxContextChars - sb.Length;
                 if (memoryBudget > 400)
@@ -234,6 +248,12 @@ Be concise, professional, and friendly. Use the provided database context when a
         /// thanks, and very short small-talk are skipped so Welly doesn't recite
         /// its own capability guides during ordinary conversation.
         /// </summary>
+        /// <summary>A question about where something is or how to do it in the intranet.</summary>
+        private static bool LooksLikeWhereOrHow(string query) =>
+            !string.IsNullOrWhiteSpace(query) && System.Text.RegularExpressions.Regex.IsMatch(query,
+                @"(where|how (do|can|would|should) (i|we|you)|how to|which (page|screen|button|tab)|find the|can'?t find|button|screen|menu|tab)",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
         private static bool ShouldSearchKnowledgeBase(string query)
         {
             if (string.IsNullOrWhiteSpace(query)) return false;

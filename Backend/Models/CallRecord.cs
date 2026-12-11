@@ -92,5 +92,13 @@ namespace ProjectTracker.API.Models
 
         [MaxLength(200)]
         public string? DestinationTrunkName { get; set; }
+
+        /// <summary>The UCM's recording file(s) for this leg (CDR recordfiles, '@'-separated), e.g. 2026-12/auto-…-706-101.wav@.</summary>
+        [MaxLength(500)]
+        public string? RecordingFile { get; set; }
+
+        /// <summary>Where the recording was filed on the NAS (relative to the share), once copied.</summary>
+        [MaxLength(500)]
+        public string? RecordingNasPath { get; set; }
     }
 }

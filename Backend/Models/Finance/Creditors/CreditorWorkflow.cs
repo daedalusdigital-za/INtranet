@@ -175,7 +175,7 @@ public static class CreditorDocTypes
         (CreditorsRecon, "Creditors recon", "batch"),
         (SupplierStatement, "Supplier statement", "item"),
         (TaxInvoice, "Tax invoice", "item"),
-        (SupplierRecon, "Supplier recon (Excel or PDF)", "item"),
+        (SupplierRecon, "Supplier / creditors recon (Excel or PDF)", "item"),
         (Quote, "Quote (3 where possible)", "item"),
         (PurchaseOrder, "Purchase order", "item"),
         (Grv, "GRV / delivery note / POD", "item"),
@@ -198,6 +198,18 @@ public static class CreditorDocTypes
     public static bool IsBatchLevel(string docType) => docType is PaymentSchedule or CreditorsRecon;
     /// <summary>Document slots that accept spreadsheets as well as PDFs.</summary>
     public static bool AllowsSpreadsheet(string docType) => docType is SupplierRecon or CreditorsRecon or PaymentSchedule;
+    /// <summary>Document slots that accept photos and video clips as well as PDFs (site / fitment / job-card evidence).</summary>
+    public static bool AllowsMedia(string docType) => docType is ProofOfWork;
+
+    public static readonly string[] ImageExtensions = { ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".heic", ".heif", ".tif", ".tiff" };
+    public static readonly string[] VideoExtensions = { ".mp4", ".mov", ".m4v", ".webm", ".avi", ".mkv", ".3gp" };
+    public static string MediaContentType(string ext) => ext.ToLowerInvariant() switch
+    {
+        ".jpg" or ".jpeg" => "image/jpeg", ".png" => "image/png", ".gif" => "image/gif", ".webp" => "image/webp", ".bmp" => "image/bmp",
+        ".heic" => "image/heic", ".heif" => "image/heif", ".tif" or ".tiff" => "image/tiff",
+        ".mp4" or ".m4v" => "video/mp4", ".mov" => "video/quicktime", ".webm" => "video/webm", ".avi" => "video/x-msvideo", ".mkv" => "video/x-matroska", ".3gp" => "video/3gpp",
+        _ => "application/octet-stream"
+    };
 }
 
 /// <summary>
@@ -222,9 +234,9 @@ public static class CreditorDocRules
             new Rule(CreditorDocTypes.Quote, false), new Rule(CreditorDocTypes.PurchaseOrder, false), new Rule(CreditorDocTypes.Grv, false),
             new Rule(CreditorDocTypes.ProofOfWork, false), new Rule(CreditorDocTypes.BankLetter, false), Sage,
         },
+        // Monthly: the creditors recon IS the supplier recon — it is asked for once, on each payment (no separate pack-level slot).
         [CreditorPaymentTypes.MonthlyCreditor] = new[]
         {
-            new Rule(CreditorDocTypes.CreditorsRecon, true),
             new Rule(CreditorDocTypes.SupplierStatement, true),
             new Rule(CreditorDocTypes.TaxInvoice, true), new Rule(CreditorDocTypes.SupplierRecon, true),
             new Rule(CreditorDocTypes.PurchaseOrder, false), new Rule(CreditorDocTypes.Grv, false), new Rule(CreditorDocTypes.BankLetter, false), Sage,
@@ -239,21 +251,22 @@ public static class CreditorDocRules
             Sage,
         },
         // Intercompany: the supplier recon, supplier statement and Sage aged payables are required for every payment.
-        // Everything else (tax invoice, GRV, bank letter, pack-level creditors recon) is optional.
+        // Everything else (tax invoice, GRV, bank letter) is optional. The creditors recon is the supplier recon — no second slot.
         [CreditorPaymentTypes.Intercompany] = new[]
         {
             new Rule(CreditorDocTypes.SupplierRecon, true),
             new Rule(CreditorDocTypes.SupplierStatement, true),
             new Rule(CreditorDocTypes.SageAgedPayables, true),
             new Rule(CreditorDocTypes.TaxInvoice, false), new Rule(CreditorDocTypes.Grv, false), new Rule(CreditorDocTypes.BankLetter, false),
-            new Rule(CreditorDocTypes.CreditorsRecon, false),
         },
         [CreditorPaymentTypes.Utility] = new[]
         {
             new Rule(CreditorDocTypes.CreditorsRecon, true),
-            new Rule(CreditorDocTypes.SupplierStatement, true),
-            // The pack-level creditors recon already covers the utility accounts, so the tax invoice is uploaded on its own — no per-invoice supplier recon.
-            new Rule(CreditorDocTypes.TaxInvoice, true), Sage,
+            // Utilities: the supplier statement is optional — shown as a slot, a missing one is a REVIEW note for the approvers, never a block.
+            new Rule(CreditorDocTypes.SupplierStatement, false),
+            // The pack-level creditors recon covers the utility accounts, so the tax invoice is uploaded on its own.
+            // A per-account recon (Excel or PDF) is still welcome — optional slot on each payment, never a block.
+            new Rule(CreditorDocTypes.TaxInvoice, true), new Rule(CreditorDocTypes.SupplierRecon, false), Sage,
         },
         // Staff payment: no invoice. The requisition (uploaded, or filled in on the intranet and generated as a PDF) carries it;
         // the staff member's bank statement backs up EFT bank details. Deliberately lenient: the statement is only recommended
@@ -290,12 +303,11 @@ public static class CreditorDocRules
     /// <summary>
     /// Per-company exceptions: (company code, payment type) → document types that are optional there even though the matrix requires them.
     /// Pharmatech (PHC) prepayments: the supplier recon is optional when closing — tax invoice + GRV still close it.
-    /// Pharmatech (PHC) utilities: the supplier statement is optional (still shown as a slot, warns when missing).
+    /// (Utilities' supplier statement used to be a PHC-only exception here; it is now optional for every company in the matrix.)
     /// </summary>
     private static readonly Dictionary<(string Company, string PaymentType), HashSet<string>> OptionalFor = new()
     {
         [("PHC", CreditorPaymentTypes.Prepayment)] = new() { CreditorDocTypes.SupplierRecon },
-        [("PHC", CreditorPaymentTypes.Utility)] = new() { CreditorDocTypes.SupplierStatement },
     };
 
     public static bool IsOptionalFor(string? companyCode, string paymentType, string docType) =>

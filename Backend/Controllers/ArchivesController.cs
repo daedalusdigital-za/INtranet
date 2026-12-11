@@ -1,5 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using ProjectTracker.API.Data;
+using ProjectTracker.API.Models.Archives;
+using ProjectTracker.API.Services.Archives;
 using XstReader;
 
 namespace ProjectTracker.API.Controllers
@@ -18,6 +22,10 @@ namespace ProjectTracker.API.Controllers
     {
         private readonly IConfiguration _config;
         private readonly ILogger<ArchivesController> _logger;
+        private readonly ApplicationDbContext _db;
+
+        /// <summary>Pseudo company for the signed-in user's linked archives: company=mine&amp;file={EmailArchiveLink id}. No archives code needed.</summary>
+        public const string MineCompany = "mine";
 
         // The six companies exposed, mapped to their on-disk folder names.
         private static readonly (string Key, string Label, string Folder)[] Companies = new[]
@@ -30,10 +38,11 @@ namespace ProjectTracker.API.Controllers
             ("sharpeyesecurity",   "Sharpeye Security",    "Sharpeye Security"),
         };
 
-        public ArchivesController(IConfiguration config, ILogger<ArchivesController> logger)
+        public ArchivesController(IConfiguration config, ILogger<ArchivesController> logger, ApplicationDbContext db)
         {
             _config = config;
             _logger = logger;
+            _db = db;
         }
 
         private string ArchivesRoot => _config["Archives:Path"] ?? "/app/archives";
@@ -111,10 +120,8 @@ namespace ProjectTracker.API.Controllers
         [HttpGet("folders")]
         public IActionResult GetFolders([FromQuery] string company, [FromQuery] string file)
         {
-            if (!PasswordOk()) return Unauthorized(new { error = "Archives locked." });
-
-            var pstPath = ResolvePstPath(company, file, out var err);
-            if (pstPath == null) return BadRequest(new { error = err });
+            var pstPath = ResolveAccess(company, file, null, out var denied);
+            if (pstPath == null) return denied!;
 
             try
             {
@@ -135,10 +142,8 @@ namespace ProjectTracker.API.Controllers
             [FromQuery] string folder, [FromQuery] int page = 1, [FromQuery] int pageSize = 50,
             [FromQuery] string? search = null)
         {
-            if (!PasswordOk()) return Unauthorized(new { error = "Archives locked." });
-
-            var pstPath = ResolvePstPath(company, file, out var err);
-            if (pstPath == null) return BadRequest(new { error = err });
+            var pstPath = ResolveAccess(company, file, null, out var denied);
+            if (pstPath == null) return denied!;
 
             if (page < 1) page = 1;
             if (pageSize < 1 || pageSize > 200) pageSize = 50;
@@ -204,15 +209,14 @@ namespace ProjectTracker.API.Controllers
         public IActionResult Search([FromQuery] string company, [FromQuery] string file,
             [FromQuery] string? subject = null, [FromQuery] string? from = null, [FromQuery] int max = 100)
         {
-            if (!PasswordOk()) return Unauthorized(new { error = "Archives locked." });
 
             var subjectWords = (subject ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             var sender = (from ?? "").Trim();
             if (subjectWords.Length == 0 && sender.Length == 0)
                 return BadRequest(new { error = "Give a subject or a sender to search for." });
 
-            var pstPath = ResolvePstPath(company, file, out var err);
-            if (pstPath == null) return BadRequest(new { error = err });
+            var pstPath = ResolveAccess(company, file, null, out var denied);
+            if (pstPath == null) return denied!;
 
             if (max < 1 || max > 300) max = 100;
             var ct = HttpContext.RequestAborted;
@@ -293,48 +297,18 @@ namespace ProjectTracker.API.Controllers
             }
         }
 
-        private static IEnumerable<XstFolder> AllFolders(IEnumerable<XstFolder> folders)
-        {
-            foreach (var f in folders)
-            {
-                yield return f;
-                if (f.HasSubFolders)
-                    foreach (var c in AllFolders(f.Folders)) yield return c;
-            }
-        }
-
-        private static readonly XstReader.ElementProperties.PropertyCanonicalName[] SenderAddressTags =
-        {
-            XstReader.ElementProperties.PropertyCanonicalName.PidTagSenderSmtpAddress,
-            XstReader.ElementProperties.PropertyCanonicalName.PidTagSenderEmailAddress,
-            XstReader.ElementProperties.PropertyCanonicalName.PidTagSentRepresentingSmtpAddress,
-            XstReader.ElementProperties.PropertyCanonicalName.PidTagSentRepresentingEmailAddress,
-        };
+        private static IEnumerable<XstFolder> AllFolders(IEnumerable<XstFolder> folders) => PstArchiveReader.AllFolders(folders);
 
         /// <summary>The sender's SMTP address when the PST has one (Exchange senders may only carry an X500 DN).</summary>
-        private static string SenderAddress(XstMessage m)
-        {
-            foreach (var tag in SenderAddressTags)
-            {
-                try
-                {
-                    var v = m.PropertyValue(tag) as string;
-                    if (!string.IsNullOrWhiteSpace(v) && v.Contains('@')) return v.Trim();
-                }
-                catch { }
-            }
-            return "";
-        }
+        private static string SenderAddress(XstMessage m) => PstArchiveReader.SenderAddress(m);
 
         // GET: api/archives/message?company=..&file=..&folder=Path&index=N
         [HttpGet("message")]
         public IActionResult GetMessage([FromQuery] string company, [FromQuery] string file,
             [FromQuery] string folder, [FromQuery] int index)
         {
-            if (!PasswordOk()) return Unauthorized(new { error = "Archives locked." });
-
-            var pstPath = ResolvePstPath(company, file, out var err);
-            if (pstPath == null) return BadRequest(new { error = err });
+            var pstPath = ResolveAccess(company, file, null, out var denied);
+            if (pstPath == null) return denied!;
 
             try
             {
@@ -404,11 +378,8 @@ namespace ProjectTracker.API.Controllers
             [FromQuery] string? pw = null)
         {
             // Allow password via header OR query param (browser downloads/new tabs can't set headers).
-            if (!PasswordOk() && !string.Equals(pw, ArchivePassword, StringComparison.Ordinal))
-                return Unauthorized(new { error = "Archives locked." });
-
-            var pstPath = ResolvePstPath(company, file, out var err);
-            if (pstPath == null) return BadRequest(new { error = err });
+            var pstPath = ResolveAccess(company, file, pw, out var denied);
+            if (pstPath == null) return denied!;
 
             try
             {
@@ -440,14 +411,8 @@ namespace ProjectTracker.API.Controllers
 
         // ── Helpers ──────────────────────────────────────────────────────────
 
-        /// <summary>
-        /// Open a PST for one request. Deliberately NOT disposed: XstReader 1.0.6's Dispose starts a
-        /// background thread (XstElement.ClearContents) that re-reads the file after it is closed and
-        /// throws "magic cookie is missing" on that thread, which kills the whole backend process
-        /// (seen 2 Dec 2026, reproduced locally). Dropping the reference lets GC release the memory
-        /// and close the file handle instead.
-        /// </summary>
-        private static XstFile OpenPst(string path) => new XstFile(path);
+        /// <summary>Open a PST for one request. Never disposed: see <see cref="PstArchiveReader.Open"/>.</summary>
+        private static XstFile OpenPst(string path) => PstArchiveReader.Open(path);
 
         private static string GetContentType(string fileName)
         {
@@ -507,18 +472,36 @@ namespace ProjectTracker.API.Controllers
             return null;
         }
 
-        /// <summary>Recursively list real .pst files, excluding temp/backup artefacts.</summary>
-        private static IEnumerable<string> EnumeratePstFiles(string root)
+        private static IEnumerable<string> EnumeratePstFiles(string root) => PstArchiveReader.EnumeratePstFiles(root);
+
+        /// <summary>
+        /// Who may open this archive. company=mine: the signed-in user's own linked archive (file = link id;
+        /// auto-matched or confirmed), no archives code needed. Any other company: the shared archives code
+        /// (header, or ?pw= for downloads), as before.
+        /// </summary>
+        private string? ResolveAccess(string company, string file, string? pw, out IActionResult? denied)
         {
-            return Directory.EnumerateFiles(root, "*.pst", SearchOption.AllDirectories)
-                .Where(f =>
-                {
-                    var name = Path.GetFileName(f);
-                    return !name.StartsWith("~") &&
-                           !name.EndsWith(".bak", StringComparison.OrdinalIgnoreCase) &&
-                           !name.EndsWith(".log", StringComparison.OrdinalIgnoreCase) &&
-                           !name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase);
-                });
+            denied = null;
+            if (string.Equals(company, MineCompany, StringComparison.OrdinalIgnoreCase))
+            {
+                var uid = int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var u) ? u : 0;
+                if (!int.TryParse(file, out var linkId) || uid == 0) { denied = NotFound(new { error = "Archive not found." }); return null; }
+                var rel = _db.EmailArchiveLinks
+                    .Where(l => l.Id == linkId && l.UserId == uid && ArchiveLinkStatus.Visible.Contains(l.Status))
+                    .Select(l => l.RelativePath).FirstOrDefault();
+                if (rel == null) { denied = NotFound(new { error = "This archive is not linked to you." }); return null; }
+                var root = Path.GetFullPath(ArchivesRoot);
+                var full = Path.GetFullPath(Path.Combine(root, rel));
+                if (!full.StartsWith(root, StringComparison.Ordinal) || !full.EndsWith(".pst", StringComparison.OrdinalIgnoreCase) || !System.IO.File.Exists(full))
+                { denied = NotFound(new { error = "Archive not found on the NAS." }); return null; }
+                return full;
+            }
+
+            if (!PasswordOk() && !(pw != null && string.Equals(pw, ArchivePassword, StringComparison.Ordinal)))
+            { denied = Unauthorized(new { error = "Archives locked." }); return null; }
+            var pstPath = ResolvePstPath(company, file, out var err);
+            if (pstPath == null) { denied = BadRequest(new { error = err }); return null; }
+            return pstPath;
         }
 
         private string? ResolveCompanyFolder(string? company)

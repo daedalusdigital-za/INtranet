@@ -1,6 +1,43 @@
 <app-navbar></app-navbar>
 <div class="archives-root">
 
+  <!-- MY ARCHIVES: the archives linked to the signed-in user -->
+  @if (view() === 'mine') {
+    <div class="picker">
+      <div class="picker-head mine-head">
+        <div>
+          <h1>My email archives</h1>
+          <span class="hint">Archived mailboxes linked to you. Pick one to open it.</span>
+        </div>
+        <div class="mine-actions">
+          @if (isAdmin) {
+            <a class="ghost-btn" routerLink="/archives/owners"><mat-icon>manage_accounts</mat-icon> Review archive owners</a>
+          }
+          <button class="ghost-btn" (click)="browseAll()"><mat-icon>lock</mat-icon> Browse all archives</button>
+        </div>
+      </div>
+      @if (error()) { <div class="err">{{ error() }}</div> }
+      <div class="file-list">
+        @for (a of myArchives(); track a.id) {
+          <button class="file-row" (click)="pickMine(a)">
+            <span class="fi"><mat-icon>inventory_2</mat-icon></span>
+            <span class="fname">{{ a.fileName }}@if (a.company) {<span class="fcompany"> · {{ a.company }}</span>}</span>
+            <span class="fsize">{{ formatSize(a.sizeBytes) }}</span>
+          </button>
+        }
+        @if (myLoaded() && !myArchives().length && !error()) {
+          <div class="empty">No archives are linked to you yet. If you expected one, ask an admin to check Email archive owners.</div>
+        }
+      </div>
+      @if (loading()) {
+        <div class="progress-block">
+          <div class="progress-bar"><span></span></div>
+          <div class="progress-text">{{ selectedFile() ? 'Opening archive… large mailboxes can take a minute to index.' : 'Loading…' }}</div>
+        </div>
+      }
+    </div>
+  }
+
   <!-- LOCK SCREEN -->
   @if (view() === 'locked') {
     <div class="lock-screen">
@@ -15,6 +52,7 @@
           {{ loading() ? 'Checking…' : 'Unlock' }}
         </button>
         @if (loading()) { <div class="progress-bar slim"><span></span></div> }
+        <button class="link-btn" (click)="backToMine()">← My archives</button>
       </div>
     </div>
   }
@@ -23,6 +61,7 @@
   @if (view() === 'companies') {
     <div class="picker">
       <div class="picker-head">
+        <button class="back" (click)="backToMine()">← My archives</button>
         <h1>Choose a Company</h1>
         <span class="hint">Select which company's mail archives to browse.</span>
       </div>

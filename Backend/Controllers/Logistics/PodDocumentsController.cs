@@ -144,6 +144,47 @@ namespace ProjectTracker.API.Controllers.Logistics
         /// <summary>
         /// Get POD summary/stats
         /// </summary>
+        /// <summary>
+        /// Re-derive the region of PODs filed under the legacy "POD"/"OTHER" bucket (or all, with ?all=true)
+        /// from the delivery province/city of the invoices they cover. Safe to re-run; only rows that
+        /// resolve to KZN/GP/CPT/EC change. Legacy "POD" rows that can't be resolved become "OTHER".
+        /// </summary>
+        [HttpPost("regions/backfill")]
+        [Authorize(Roles = "Admin,Super Admin")]
+        public async Task<IActionResult> BackfillRegions([FromQuery] bool all = false, [FromQuery] bool dryRun = false)
+        {
+            var known = Services.Logistics.PodRegions.All;
+            var pods = await _context.PodDocuments
+                .Where(p => all || !known.Contains(p.Region))
+                .Select(p => new { p.Id, p.Region, p.InvoiceId, FileName = p.FileName ?? "", Links = p.InvoiceLinks.Where(l => l.InvoiceId != null).Select(l => l.InvoiceId!.Value).ToList() })
+                .ToListAsync();
+            var invIds = pods.SelectMany(p => p.Links.Concat(p.InvoiceId.HasValue ? new[] { p.InvoiceId.Value } : Array.Empty<int>())).Distinct().ToList();
+            var invs = await _context.ImportedInvoices.Where(i => invIds.Contains(i.Id)).Select(i => new { i.Id, i.DeliveryProvince, i.DeliveryCity }).ToDictionaryAsync(i => i.Id);
+
+            var changes = new Dictionary<int, string>();
+            var tally = new Dictionary<string, int>();
+            foreach (var p in pods)
+            {
+                var ids = p.Links.Concat(p.InvoiceId.HasValue ? new[] { p.InvoiceId.Value } : Array.Empty<int>()).Distinct();
+                var region = ids.Select(id => invs.TryGetValue(id, out var i) ? (Services.Logistics.PodRegions.FromText(i.DeliveryProvince) ?? Services.Logistics.PodRegions.FromText(i.DeliveryCity)) : null)
+                    .Where(r => r != null).GroupBy(r => r!).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
+                // Fall back to a region token in the file name (e.g. "KZN PODS 02.03.26.pdf") for legacy uploads.
+                if (region == null && !p.FileName.StartsWith("POD_", StringComparison.OrdinalIgnoreCase)) { var fp = Services.Logistics.PodRegions.FromPath(p.FileName); if (fp != Services.Logistics.PodRegions.Unknown) region = fp; }
+                region ??= known.Contains(p.Region) ? p.Region : Services.Logistics.PodRegions.Unknown;
+                if (region != p.Region) { changes[p.Id] = region; tally[region] = tally.GetValueOrDefault(region) + 1; }
+            }
+
+            if (!dryRun && changes.Count > 0)
+            {
+                var ids = changes.Keys.ToList();
+                var rows = await _context.PodDocuments.Where(p => ids.Contains(p.Id)).ToListAsync();
+                foreach (var r in rows) r.Region = changes[r.Id];
+                await _context.SaveChangesAsync();
+                _logger.LogInformation("POD region backfill: {Count} updated ({Tally}) by {User}", changes.Count, string.Join(", ", tally.Select(t => $"{t.Key}={t.Value}")), User.Identity?.Name);
+            }
+            return Ok(new { scanned = pods.Count, updated = dryRun ? 0 : changes.Count, wouldUpdate = changes.Count, byRegion = tally, dryRun });
+        }
+
         [HttpGet("summary")]
         public async Task<IActionResult> GetSummary()
         {
@@ -356,7 +397,7 @@ namespace ProjectTracker.API.Controllers.Logistics
                     DriverId = matchedDriverId,
                     DriverName = driverName.Trim(),
                     DeliveryDate = deliveryDate.Date,
-                    Region = region.ToUpper().Trim(),
+                    Region = Services.Logistics.PodRegions.Normalize(region),
                     FilePath = filePath,
                     FileName = fileName,
                     OriginalFileName = file.FileName,
@@ -459,9 +500,12 @@ namespace ProjectTracker.API.Controllers.Logistics
                     .Select(p => new { p.Id, p.PodNumber, p.OriginalFileName, p.UploadedAt, p.DeliveryDate })
                     .FirstOrDefaultAsync();
 
-                // Save the file.
+                // Save the file. Region: what the uploader chose, else where the matched invoices deliver
+                // (province / warehouse), so Finance can find it under KZN / GP / CPT / EC rather than "OTHER".
                 Directory.CreateDirectory(_storagePath);
-                var effectiveRegion = string.IsNullOrWhiteSpace(region) ? "POD" : region.ToUpper().Trim();
+                var effectiveRegion = string.IsNullOrWhiteSpace(region) ? null : Services.Logistics.PodRegions.FromText(region);
+                effectiveRegion ??= RegionFromInvoices(matchedInvoices);
+                effectiveRegion ??= Services.Logistics.PodRegions.Unknown;
                 var effectiveDate = (deliveryDate ?? DateTime.UtcNow).Date;
                 var fileName = $"{effectiveRegion}_INV_{effectiveDate:yyyyMMdd}_{DateTime.UtcNow:HHmmssfff}{extension}";
                 var filePath = Path.Combine(_storagePath, fileName);
@@ -725,7 +769,7 @@ namespace ProjectTracker.API.Controllers.Logistics
             if (tokens.Length < 3)
                 return (string.Empty, string.Empty, null);
 
-            var region = tokens[0].ToUpperInvariant();
+            var region = Services.Logistics.PodRegions.Normalize(tokens[0]);
 
             // Find the yyyyMMdd (8-digit) token - it may not be last because some
             // files have a trailing dedup counter, e.g. KZN_Unknown_20260203_1.pdf
@@ -1003,7 +1047,7 @@ namespace ProjectTracker.API.Controllers.Logistics
                 pod.DeliveryDate = request.DeliveryDate.Value.Date;
 
             if (!string.IsNullOrEmpty(request.Region))
-                pod.Region = request.Region.ToUpper().Trim();
+                pod.Region = Services.Logistics.PodRegions.Normalize(request.Region);
 
             if (request.Notes != null)
                 pod.Notes = request.Notes;
@@ -1474,17 +1518,23 @@ namespace ProjectTracker.API.Controllers.Logistics
         }
 
         /// <summary>
-        /// Welly — scan unlinked PODs on the server. For each POD that covers nothing yet, run server OCR,
-        /// pull the invoice numbers off the page and link the ones that were read verbatim and exist.
-        /// Invoice numbers that only matched after OCR correction are returned as suggestions, never linked.
+        /// Claude — scan unlinked PODs on the server. For each POD that covers nothing yet, Claude (vision) reads
+        /// the page images and returns the invoice numbers it can see; those that exist are linked. Numbers Claude
+        /// flags as unsure, or that only matched after correction, are returned as suggestions, never linked.
+        /// Falls back to server OCR (tesseract) when Claude is not configured or fails.
         /// Works in batches of <see cref="WellyScanUnlinkedRequest.Limit"/>; the response says how many are left.
         /// </summary>
+        [HttpPost("claude-scan-unlinked")]
         [HttpPost("welly-scan-unlinked")]
-        public async Task<IActionResult> WellyScanUnlinked([FromBody] WellyScanUnlinkedRequest? req, [FromServices] ServerOcrService ocr)
+        public async Task<IActionResult> WellyScanUnlinked([FromBody] WellyScanUnlinkedRequest? req, [FromServices] ServerOcrService ocr, [FromServices] IClaudeAIService claude)
         {
             req ??= new WellyScanUnlinkedRequest();
-            if (!ServerOcrService.IsAvailable)
-                return StatusCode(503, new { error = "Server OCR engine (tesseract) is not installed in this environment." });
+            var forceOcr = string.Equals(req.Engine, "tesseract", StringComparison.OrdinalIgnoreCase) || string.Equals(req.Engine, "welly", StringComparison.OrdinalIgnoreCase);
+            var claudeOn = claude.IsConfigured && !forceOcr;
+            if (!claudeOn && !ServerOcrService.IsAvailable)
+                return StatusCode(503, new { error = "Claude API key is not configured and the server OCR engine (tesseract) is not installed." });
+            // Stay well under the reverse-proxy timeout: once the budget is spent, return what we have and let the UI loop.
+            var budget = TimeSpan.FromSeconds(45);
 
             var limit = Math.Clamp(req.Limit, 1, 50);
 
@@ -1511,8 +1561,11 @@ namespace ProjectTracker.API.Controllers.Logistics
             var userId = CurrentUserId();
             var sw = System.Diagnostics.Stopwatch.StartNew();
 
+            int processed = 0;
             foreach (var pod in batch)
             {
+                if (processed > 0 && sw.Elapsed > budget) break;
+                processed++;
                 var label = pod.PodNumber ?? $"POD-{pod.Id}";
                 if (!System.IO.File.Exists(pod.FilePath))
                 {
@@ -1522,8 +1575,31 @@ namespace ProjectTracker.API.Controllers.Logistics
 
                 try
                 {
-                    var ocrResult = await ocr.ExtractInvoiceCandidatesAsync(pod.FilePath, pod.ContentType);
-                    var (matches, unmatched) = await BuildInvoiceMatchesAsync(ocrResult.Candidates);
+                    List<string> candidates;
+                    HashSet<string> claudeUnsure = new(StringComparer.OrdinalIgnoreCase);
+                    int pageCount;
+                    string engine;
+                    string? note = null;
+
+                    var claudeRead = claudeOn ? await TryClaudeReadInvoicesAsync(claude, ocr, pod) : null;
+                    if (claudeRead != null)
+                    {
+                        candidates = claudeRead.Value.Numbers;
+                        claudeUnsure = claudeRead.Value.Unsure;
+                        pageCount = claudeRead.Value.Pages;
+                        engine = "claude";
+                    }
+                    else
+                    {
+                        if (!ServerOcrService.IsAvailable) throw new InvalidOperationException("Claude could not read this POD and server OCR is not installed.");
+                        if (claudeOn) note = "Claude failed — Welly (server OCR) read this POD instead";
+                        var ocrResult = await ocr.ExtractInvoiceCandidatesAsync(pod.FilePath, pod.ContentType);
+                        candidates = ocrResult.Candidates;
+                        pageCount = ocrResult.PageCount;
+                        engine = "tesseract";
+                    }
+
+                    var (matches, unmatched) = await BuildInvoiceMatchesAsync(candidates);
 
                     var exactIds = new List<int>();
                     var exactNums = new List<string>();
@@ -1536,7 +1612,7 @@ namespace ProjectTracker.API.Controllers.Logistics
                         var exact = (bool)t.GetProperty("ReadExactly")!.GetValue(m)!;
                         var already = (bool)t.GetProperty("AlreadyLinked")!.GetValue(m)!;
                         if (already) continue;
-                        if (exact) { exactIds.Add(id); exactNums.Add(num); }
+                        if (exact && !claudeUnsure.Contains(num)) { exactIds.Add(id); exactNums.Add(num); }
                         else suggested.Add(num);
                     }
 
@@ -1556,31 +1632,90 @@ namespace ProjectTracker.API.Controllers.Logistics
                     results.Add(new
                     {
                         podId = pod.Id, podNumber = label, fileName = pod.OriginalFileName ?? pod.FileName, pod.DriverName, pod.DeliveryDate,
-                        pages = ocrResult.PageCount,
-                        found = ocrResult.Candidates.Count,
+                        pages = pageCount,
+                        found = candidates.Count,
+                        engine,
                         linked, linkedNumbers = exactNums, suggested, unmatched = unmatched.Take(12).ToList(),
-                        message = linkMessage,
+                        message = note == null ? linkMessage : (linkMessage == null ? note : $"{note}. {linkMessage}"),
                         error = (string?)null
                     });
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogWarning(ex, "Welly batch scan failed for POD {Id}", pod.Id);
+                    _logger.LogWarning(ex, "Claude batch scan failed for POD {Id}", pod.Id);
                     results.Add(new { podId = pod.Id, podNumber = label, fileName = pod.OriginalFileName ?? pod.FileName, pod.DriverName, pod.DeliveryDate, found = 0, linked = 0, linkedNumbers = Array.Empty<string>(), suggested = Array.Empty<string>(), unmatched = Array.Empty<string>(), error = ex.Message });
                 }
             }
 
-            _logger.LogInformation("Welly scanned {N} unlinked PODs in {Ms} ms, linked {L} invoices (user {U})", batch.Count, sw.ElapsedMilliseconds, totalLinked, userId);
+            _logger.LogInformation("Claude scanned {N} unlinked PODs in {Ms} ms, linked {L} invoices (user {U})", processed, sw.ElapsedMilliseconds, totalLinked, userId);
 
             return Ok(new
             {
-                scanned = batch.Count,
+                scanned = processed,
                 linked = totalLinked,
-                remaining = Math.Max(0, scannable.Count - batch.Count),
+                remaining = Math.Max(0, scannable.Count - processed),
                 skippedNotScannable = all.Count - scannable.Count,
                 elapsedMs = sw.ElapsedMilliseconds,
+                engine = claudeOn ? "claude" : "tesseract",
                 results
             });
+        }
+
+        private const string ClaudePodSystemPrompt =
+            "You are a finance clerk reading scanned proof-of-delivery (POD) documents for a South African distributor. " +
+            "Your only job is to find the company's sales INVOICE numbers printed or hand-written on the pages. " +
+            "Invoice numbers always have the form IN followed by exactly 6 digits (e.g. IN012345). " +
+            "Ignore order numbers, PO numbers, delivery-note numbers, barcodes that are not IN-numbers, phone numbers and dates. " +
+            "Respond with JSON only, no prose, in the shape {\"invoices\":[{\"number\":\"IN012345\",\"confidence\":\"exact\"}]} " +
+            "where confidence is \"exact\" when every character is clearly legible and \"unsure\" when any digit is doubtful. " +
+            "If none are visible return {\"invoices\":[]}.";
+
+        /// <summary>
+        /// Ask Claude (vision) to read the invoice numbers off a POD. Returns null when Claude cannot be used
+        /// (rendering failed, API error, unparseable reply) so the caller can fall back to tesseract.
+        /// </summary>
+        private async Task<(List<string> Numbers, HashSet<string> Unsure, int Pages)?> TryClaudeReadInvoicesAsync(IClaudeAIService claude, ServerOcrService ocr, PodDocument pod)
+        {
+            try
+            {
+                var images = await ocr.RenderPageImagesAsync(pod.FilePath, pod.ContentType, maxPages: 6, dpi: 150);
+                if (images.Count == 0) return null;
+
+                var reply = await claude.AnalyzeImagesAsync(
+                    ClaudePodSystemPrompt,
+                    $"These are the {images.Count} page(s) of POD {pod.PodNumber ?? pod.Id.ToString()}. List every invoice number you can see as JSON.",
+                    images,
+                    new CancellationTokenSource(TimeSpan.FromSeconds(40)).Token);
+
+                // Tolerate ```json fences or stray prose around the object.
+                var start = reply.IndexOf('{');
+                var end = reply.LastIndexOf('}');
+                if (start < 0 || end <= start) return null;
+                using var doc = System.Text.Json.JsonDocument.Parse(reply.Substring(start, end - start + 1));
+                if (!doc.RootElement.TryGetProperty("invoices", out var arr) || arr.ValueKind != System.Text.Json.JsonValueKind.Array) return null;
+
+                var numbers = new List<string>();
+                var unsure = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var item in arr.EnumerateArray())
+                {
+                    string? num = item.ValueKind == System.Text.Json.JsonValueKind.String
+                        ? item.GetString()
+                        : item.TryGetProperty("number", out var n) ? n.GetString() : null;
+                    if (string.IsNullOrWhiteSpace(num)) continue;
+                    num = num.Trim().ToUpperInvariant().Replace(" ", "").Replace("-", "");
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(num, @"^IN\d{6}$")) continue;
+                    if (!numbers.Contains(num, StringComparer.OrdinalIgnoreCase)) numbers.Add(num);
+                    var conf = item.ValueKind == System.Text.Json.JsonValueKind.Object && item.TryGetProperty("confidence", out var c) ? c.GetString() : "exact";
+                    if (!string.Equals(conf, "exact", StringComparison.OrdinalIgnoreCase)) unsure.Add(num);
+                }
+                _logger.LogInformation("Claude read POD {Id}: {N} invoice number(s) across {P} page(s)", pod.Id, numbers.Count, images.Count);
+                return (numbers, unsure, images.Count);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Claude vision read failed for POD {Id}; falling back to tesseract", pod.Id);
+                return null;
+            }
         }
 
         /// <summary>
@@ -1701,14 +1836,16 @@ namespace ProjectTracker.API.Controllers.Logistics
 
         // ─── Helper Methods ────────────────────────────────────────────────
 
-        private string ParseRegion(string relativePath)
+        private string ParseRegion(string relativePath) => Services.Logistics.PodRegions.FromPath(relativePath);
+
+        /// <summary>Most common delivery region across the invoices a POD covers (delivery province, then city).</summary>
+        private static string? RegionFromInvoices(IEnumerable<Models.Logistics.ImportedInvoice> invoices)
         {
-            var upper = relativePath.ToUpper();
-            if (upper.Contains("KZN"))
-                return "KZN";
-            if (upper.Contains("GP"))
-                return "GP";
-            return "OTHER";
+            var votes = invoices
+                .Select(i => Services.Logistics.PodRegions.FromText(i.DeliveryProvince) ?? Services.Logistics.PodRegions.FromText(i.DeliveryCity))
+                .Where(r => r != null)
+                .GroupBy(r => r!).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
+            return votes;
         }
 
         private DateTime? ParseDate(string relativePath, string fileName)
@@ -1917,6 +2054,8 @@ namespace ProjectTracker.API.Controllers.Logistics
         /// <summary>Optional filters mirroring the register.</summary>
         public string? Region { get; set; }
         public string? DriverName { get; set; }
+        /// <summary>"claude" (default when configured) or "tesseract" to force Welly's server OCR for this batch.</summary>
+        public string? Engine { get; set; }
     }
 
     public class CheckDuplicatesRequest

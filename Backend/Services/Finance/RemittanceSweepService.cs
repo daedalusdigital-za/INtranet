@@ -28,6 +28,12 @@ namespace ProjectTracker.API.Services.Finance
 
     public class RemittanceExtraction
     {
+        /// <summary>patterns | claude</summary>
+        public string ReadBy { get; set; } = "patterns";
+        public string? PayerName { get; set; }
+        public string? PaidTo { get; set; }
+        public decimal? TotalPaid { get; set; }
+        public string? Notes { get; set; }
         public List<RemittanceInvoiceMatch> Invoices { get; set; } = new();
         public List<decimal> Amounts { get; set; } = new();   // other money amounts seen (for totals/short-pay checks)
         public string? PaymentDate { get; set; }
@@ -37,6 +43,12 @@ namespace ProjectTracker.API.Services.Finance
     public interface IRemittanceSweepService
     {
         Task<RemittanceScan> SweepAsync(string trigger, CancellationToken ct);
+        /// <summary>Read stored remittances again with Claude (body + attachments on disk). Returns how many were read.</summary>
+        Task<int> RereadAsync(IReadOnlyCollection<int> ids, CancellationToken ct);
+        /// <summary>True while a background re-read started by <see cref="StartReread"/> runs.</summary>
+        bool Rereading { get; }
+        /// <summary>Start re-reading in the background; false when one is already running.</summary>
+        bool StartReread(IReadOnlyCollection<int> ids);
         string[] Mailboxes { get; }
         string[] Keywords { get; }
     }
@@ -53,15 +65,17 @@ namespace ProjectTracker.API.Services.Finance
         private readonly IConfiguration _cfg;
         private readonly ILogger<RemittanceSweepService> _log;
         private readonly string _root;
+        private readonly IClaudeAIService _claude;
         private static readonly SemaphoreSlim Gate = new(1, 1);
+        private static readonly SemaphoreSlim RereadGate = new(1, 1);
         private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
         public string[] Mailboxes { get; }
         public string[] Keywords { get; }
 
-        public RemittanceSweepService(IServiceScopeFactory scopes, IConfiguration cfg, ILogger<RemittanceSweepService> log)
+        public RemittanceSweepService(IServiceScopeFactory scopes, IConfiguration cfg, ILogger<RemittanceSweepService> log, IClaudeAIService claude)
         {
-            _scopes = scopes; _cfg = cfg; _log = log;
+            _scopes = scopes; _cfg = cfg; _log = log; _claude = claude;
             Mailboxes = cfg.GetSection("Finance:Remittances:Mailboxes").Get<string[]>()?.Where(m => !string.IsNullOrWhiteSpace(m)).Select(m => m.Trim().ToLowerInvariant()).ToArray()
                         ?? new[] { "finance@promedtechnologies.co.za" };
             Keywords = cfg.GetSection("Finance:Remittances:Keywords").Get<string[]>()
@@ -106,6 +120,9 @@ namespace ProjectTracker.API.Services.Finance
                 }
                 scan.FinishedAt = DateTime.UtcNow;
                 await db.SaveChangesAsync(ct);
+                if (scan.RemittancesFound > 0)
+                    try { await scope.ServiceProvider.GetRequiredService<BankMatchService>().RunAsync(null, ct); }
+                    catch (Exception ex) { _log.LogWarning(ex, "Matching deposits after the remittance sweep failed"); }
                 _log.LogInformation("Remittance sweep ({Trigger}): {Checked} messages checked, {Found} remittances saved{Err}", trigger, scan.MessagesChecked, scan.RemittancesFound, scan.Error == null ? "" : " — " + scan.Error);
                 return scan;
             }
@@ -216,21 +233,156 @@ namespace ProjectTracker.API.Services.Finance
                 }
 
                 var ex = Extract(texts, aging);
-                await FillFromImportedInvoicesAsync(db, ex, ct);
-                rem.ExtractedJson = JsonSerializer.Serialize(ex, Json);
-                rem.InvoiceCount = ex.Invoices.Count;
-                rem.MatchedCount = ex.Invoices.Count(i => i.InAging);
-                rem.MatchedBalance = ex.Invoices.Where(i => i.InAging).Sum(i => i.AgingBalance ?? 0);
-                rem.TotalAmount = ex.Invoices.Any(i => i.Amount.HasValue) ? ex.Invoices.Sum(i => i.Amount ?? 0) : (ex.Amounts.Count > 0 ? ex.Amounts.Max() : null);
-                // Customer = most common customer across the invoices (aging first, then intranet invoice history)
-                var cust = ex.Invoices.Where(i => i.CustomerCode != null).GroupBy(i => i.CustomerCode).OrderByDescending(g => g.Count(x => x.InAging)).ThenByDescending(g => g.Count()).FirstOrDefault()?.First();
-                rem.CustomerCode = cust?.CustomerCode; rem.CustomerName = cust?.CustomerName;
+                var claudeEx = await ReadWithClaudeAsync(rem, body, aging, ct);
+                await ApplyAsync(db, rem, claudeEx ?? ex, ct);
                 await db.SaveChangesAsync(ct);
                 known.Add(msgId); foundN++;
             }
             await client.DisconnectAsync(true, ct);
             return (checkedN, foundN);
         }
+
+        // ------------------------------------------------------------------ results onto the email
+
+        private static async Task ApplyAsync(ApplicationDbContext db, RemittanceEmail rem, RemittanceExtraction ex, CancellationToken ct)
+        {
+            await FillFromImportedInvoicesAsync(db, ex, ct);
+            rem.ExtractedJson = JsonSerializer.Serialize(ex, Json);
+            rem.ReadBy = ex.ReadBy;
+            rem.InvoiceCount = ex.Invoices.Count;
+            rem.MatchedCount = ex.Invoices.Count(i => i.InAging);
+            rem.MatchedBalance = ex.Invoices.Where(i => i.InAging).Sum(i => i.AgingBalance ?? 0);
+            rem.TotalAmount = ex.TotalPaid ?? (ex.Invoices.Any(i => i.Amount.HasValue) ? ex.Invoices.Sum(i => i.Amount ?? 0) : (ex.Amounts.Count > 0 ? ex.Amounts.Max() : null));
+            rem.PaymentDate = DateTime.TryParse(ex.PaymentDate, out var pd) ? pd.Date : null;
+            rem.PaymentReference = Trunc(ex.PaymentReference, 100);
+            rem.PayerName = Trunc(ex.PayerName, 200);
+            rem.PaidTo = Trunc(ex.PaidTo, 200);
+            // Customer = most common customer across the invoices (aging first, then intranet invoice history)
+            var cust = ex.Invoices.Where(i => i.CustomerCode != null).GroupBy(i => i.CustomerCode).OrderByDescending(g => g.Count(x => x.InAging)).ThenByDescending(g => g.Count()).FirstOrDefault()?.First();
+            rem.CustomerCode = cust?.CustomerCode; rem.CustomerName = Trunc(cust?.CustomerName ?? ex.PayerName, 255);
+            // Our company: the ageing company most of the invoices sit in, else whoever the advice says it pays.
+            var companies = await db.CreditorCompanies.AsNoTracking().Where(c => c.IsActive).ToListAsync(ct);
+            var agingCompany = ex.Invoices.Where(i => i.Company != null).GroupBy(i => i.Company).OrderByDescending(g => g.Count()).FirstOrDefault()?.Key;
+            rem.CompanyCode = CompanyNames.ToCode(agingCompany, companies) ?? CompanyNames.ToCode(ex.PaidTo, companies);
+        }
+
+        // ------------------------------------------------------------------ Claude
+
+        private static object Opt(string type) => new { anyOf = new object[] { new { type }, new { type = "null" } } };
+        private static readonly object RemittanceSchema = new
+        {
+            type = "object",
+            additionalProperties = false,
+            required = new[] { "is_remittance", "payer_name", "paid_to", "payment_date", "payment_reference", "total_paid", "invoices", "notes" },
+            properties = new Dictionary<string, object>
+            {
+                ["is_remittance"] = new { type = "boolean" },
+                ["payer_name"] = Opt("string"),
+                ["paid_to"] = Opt("string"),
+                ["payment_date"] = Opt("string"),
+                ["payment_reference"] = Opt("string"),
+                ["total_paid"] = Opt("number"),
+                ["invoices"] = new
+                {
+                    type = "array",
+                    items = new { type = "object", additionalProperties = false, required = new[] { "invoice_number", "amount" }, properties = new Dictionary<string, object> { ["invoice_number"] = new { type = "string" }, ["amount"] = Opt("number") } }
+                },
+                ["notes"] = new { type = "string" },
+            }
+        };
+        private const string RemittanceInstructions =
+            "You read remittance advices and proofs of payment that customers (often South African government departments such as SAPS or provincial health) send to a medical supplier. " +
+            "Report what the documents show; never guess. payer_name is who paid. paid_to is the supplier being paid, as printed. payment_date (YYYY-MM-DD) is the date the money is paid or will be deposited. " +
+            "payment_reference is the payment or advice number. total_paid is the total that reaches the supplier's bank, after any deductions. " +
+            "invoices lists every supplier invoice the payment covers with the amount paid against it (negative for credit notes or deductions); the supplier's invoice numbers usually look like IN123456. " +
+            "If the email only asks to confirm receipt or is not a payment, set is_remittance false. notes: one short sentence on anything a finance clerk should check, else an empty string.";
+
+        private static readonly Regex OurInvoice = new(@"^\s*(?:INV?)?\s*[-#:]?\s*(\d{5,7})\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        /// <summary>Claude reads the email body and attachments. Null when Claude is off or fails (the pattern result is used instead).</summary>
+        private async Task<RemittanceExtraction?> ReadWithClaudeAsync(RemittanceEmail rem, string body, Dictionary<string, AgingRow> aging, CancellationToken ct)
+        {
+            if (!_claude.IsConfigured) return null;
+            try
+            {
+                var files = new List<ClaudeAttachment> { new(ClaudeAttachmentKind.Text, "email.txt", "text/plain", null, $"From: {rem.FromName} <{rem.FromEmail}>\nSubject: {rem.Subject}\nReceived: {rem.ReceivedAt:yyyy-MM-dd}\n\n{body}") };
+                foreach (var a in rem.Attachments.Take(8))
+                {
+                    var full = Path.Combine(_root, a.StoragePath);
+                    if (!File.Exists(full) || a.Size > 15_000_000) continue;
+                    var ext = Path.GetExtension(a.FileName).ToLowerInvariant();
+                    var data = await File.ReadAllBytesAsync(full, ct);
+                    if (ext == ".pdf" || a.ContentType == "application/pdf") files.Add(new(ClaudeAttachmentKind.Pdf, a.FileName, "application/pdf", data, null));
+                    else if (ext is ".png" or ".jpg" or ".jpeg") files.Add(new(ClaudeAttachmentKind.Image, a.FileName, ext == ".png" ? "image/png" : "image/jpeg", data, null));
+                    else if (ext is ".xls" or ".xlsx" or ".csv" or ".txt") files.Add(new(ClaudeAttachmentKind.Text, a.FileName, "text/plain", null, BankStatementParser.ToText(data, a.FileName)));
+                }
+                var json = await _claude.ExtractJsonAsync(RemittanceInstructions, "Read this remittance.", files, RemittanceSchema, ct);
+                using var doc = JsonDocument.Parse(json);
+                var r = doc.RootElement;
+                string? S(string n) => r.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } x ? x.Trim() : null;
+                decimal? N(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDecimal() : null;
+                var ex = new RemittanceExtraction
+                {
+                    ReadBy = "claude", PayerName = S("payer_name"), PaidTo = S("paid_to"), PaymentDate = S("payment_date"), PaymentReference = S("payment_reference"),
+                    TotalPaid = N(r, "total_paid"), Notes = S("notes"),
+                };
+                if (r.TryGetProperty("is_remittance", out var isr) && isr.ValueKind == JsonValueKind.False) ex.Notes = string.Join(" ", new[] { "Not a payment advice.", ex.Notes }.Where(x => !string.IsNullOrEmpty(x)));
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var i in r.GetProperty("invoices").EnumerateArray())
+                {
+                    var raw = (i.GetProperty("invoice_number").GetString() ?? "").Trim();
+                    if (raw.Length == 0) continue;
+                    var m = OurInvoice.Match(raw);
+                    var no = m.Success ? "IN" + m.Groups[1].Value : raw;
+                    if (!seen.Add(no)) continue;
+                    var row = aging.TryGetValue(no, out var ar) ? ar : null;
+                    ex.Invoices.Add(new RemittanceInvoiceMatch
+                    {
+                        InvoiceNumber = no.Length > 50 ? no[..50] : no, Amount = N(i, "amount"), Source = "claude", InAging = row != null,
+                        CustomerCode = row?.Code, CustomerName = row?.Name, AgingBalance = row?.Balance, DaysOver = row?.DaysOver, Company = row?.Company
+                    });
+                }
+                return ex;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception e) { _log.LogWarning(e, "Claude could not read remittance {Id}", rem.Id); return null; }
+        }
+
+        public bool Rereading => RereadGate.CurrentCount == 0;
+
+        public bool StartReread(IReadOnlyCollection<int> ids)
+        {
+            if (Rereading) return false;
+            _ = Task.Run(async () => { try { await RereadAsync(ids, CancellationToken.None); } catch (Exception e) { _log.LogError(e, "Remittance re-read failed"); } });
+            return true;
+        }
+
+        public async Task<int> RereadAsync(IReadOnlyCollection<int> ids, CancellationToken ct)
+        {
+            if (!await RereadGate.WaitAsync(0, ct)) throw new InvalidOperationException("Remittances are already being read.");
+            try
+            {
+                using var scope = _scopes.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var aging = await LoadAgingIndexAsync(db, ct);
+                var n = 0;
+                foreach (var id in ids)
+                {
+                    var rem = await db.RemittanceEmails.Include(r => r.Attachments).FirstOrDefaultAsync(r => r.Id == id, ct);
+                    if (rem == null) continue;
+                    var ex = await ReadWithClaudeAsync(rem, rem.BodyText ?? "", aging, ct);
+                    if (ex == null) continue;
+                    await ApplyAsync(db, rem, ex, ct);
+                    await db.SaveChangesAsync(ct);
+                    n++;
+                }
+                await scope.ServiceProvider.GetRequiredService<BankMatchService>().RunAsync(null, ct);
+                _log.LogInformation("Re-read {N} of {Total} remittances with Claude", n, ids.Count);
+                return n;
+            }
+            finally { RereadGate.Release(); }
+        }
+
 
         private string? Hit(string text, string where)
         {

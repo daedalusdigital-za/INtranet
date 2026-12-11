@@ -10,10 +10,20 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { Observable } from 'rxjs';
 import { RecStep, RecordedTask, SaveRecording, TaskRecorderService } from '../../services/task-recorder.service';
 import { ToastService } from '../../ui/toast.service';
 
-export interface RecordingReviewData { draft?: SaveRecording; task?: RecordedTask; }
+export interface RecordingReviewData {
+  draft?: SaveRecording;
+  task?: RecordedTask;
+  /** Steps Welly left out of the draft (Shadow analysis): listed below so any can be put back. */
+  dropped?: RecStep[];
+  /** Welly's note on the draft, shown at the top. */
+  wellyNote?: string;
+  /** Save somewhere other than the recorded-tasks API (Shadow saves through its own make-task). */
+  saveWith?: (body: SaveRecording) => Observable<{ name: string }>;
+}
 
 /** After recording (or to edit one): name it, tidy the steps, and mark the values that change each time. */
 @Component({
@@ -22,8 +32,9 @@ export interface RecordingReviewData { draft?: SaveRecording; task?: RecordedTas
   imports: [CommonModule, FormsModule, MatDialogModule, MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule,
     MatSelectModule, MatCheckboxModule, MatTooltipModule, MatProgressSpinnerModule],
   template: `
-    <h2 mat-dialog-title>{{ data.task ? 'Edit recorded task' : 'Save what you recorded' }}</h2>
+    <h2 mat-dialog-title>{{ data.task ? 'Edit recorded task' : data.saveWith ? 'Review and save as a task' : 'Save what you recorded' }}</h2>
     <mat-dialog-content class="rr">
+      @if (data.wellyNote) { <p class="welly"><mat-icon>auto_awesome</mat-icon><span>{{ data.wellyNote }}</span></p> }
       <form #f="ngForm">
         <mat-form-field appearance="outline" class="full"><mat-label>Task name</mat-label>
           <input matInput name="name" [(ngModel)]="name" required maxlength="150" placeholder="e.g. Upload a POD and link it to the invoice" />
@@ -61,10 +72,23 @@ export interface RecordingReviewData { draft?: SaveRecording; task?: RecordedTas
               }
               @if (s.note) { <small class="note">{{ s.note }}</small> }
             </div>
-            <button mat-icon-button type="button" (click)="steps.splice(i, 1)" matTooltip="Remove this step" aria-label="Remove step"><mat-icon>close</mat-icon></button>
+            <div class="mv">
+              <button mat-icon-button type="button" (click)="move(i, -1)" [disabled]="i === 0" matTooltip="Move up" aria-label="Move step up"><mat-icon>arrow_upward</mat-icon></button>
+              <button mat-icon-button type="button" (click)="move(i, 1)" [disabled]="i === steps.length - 1" matTooltip="Move down" aria-label="Move step down"><mat-icon>arrow_downward</mat-icon></button>
+              <button mat-icon-button type="button" (click)="removeStep(i)" matTooltip="Remove this step" aria-label="Remove step"><mat-icon>close</mat-icon></button>
+            </div>
           </li>
         }
       </ol>
+      @if (dropped.length) {
+        <div class="rr-head drop-head"><b>Left out</b><span>{{ dropped.length }} step{{ dropped.length === 1 ? '' : 's' }} not in the task · put one back if it is needed</span></div>
+        <ul class="rr-dropped">
+          @for (s of dropped; track $index; let i = $index) {
+            <li><mat-icon class="k">{{ icon(s) }}</mat-icon><span>{{ s.label }}</span>
+              <button mat-button type="button" (click)="putBack(i)"><mat-icon>add</mat-icon> Put back</button></li>
+          }
+        </ul>
+      }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button mat-dialog-close>{{ data.task ? 'Cancel' : 'Discard' }}</button>
@@ -75,6 +99,13 @@ export interface RecordingReviewData { draft?: SaveRecording; task?: RecordedTas
   `,
   styles: [`
     .rr { min-width: min(640px, 86vw); }
+    .welly { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--color-primary-soft); font-size: var(--text-sm);
+      mat-icon { color: var(--color-primary); flex: none; } }
+    .mv { display: flex; flex: none; }
+    .drop-head { margin-top: 14px; }
+    .rr-dropped { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px;
+      li { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; border: 1px dashed var(--color-line-strong); border-radius: 10px; color: var(--color-text-2); font-size: var(--text-sm);
+        span { flex: 1; min-width: 0; overflow-wrap: anywhere; } } }
     .full { width: 100%; }
     .rr-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; span { font-size: var(--text-xs); color: var(--color-text-3); } }
     .rr-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; counter-reset: s; }
@@ -102,7 +133,13 @@ export class RecordingReviewDialogComponent {
   description = this.data.task?.description ?? '';
   visibility: 'private' | 'shared' = this.data.task?.visibility ?? 'private';
   steps: RecStep[] = JSON.parse(JSON.stringify(this.data.task?.steps ?? this.data.draft?.steps ?? []));
+  dropped: RecStep[] = JSON.parse(JSON.stringify(this.data.dropped ?? []));
   busy = false;
+
+  move(i: number, d: number) { const j = i + d; if (j < 0 || j >= this.steps.length) return; [this.steps[i], this.steps[j]] = [this.steps[j], this.steps[i]]; }
+  /** Removed steps go to "Left out", so a slip can be undone. */
+  removeStep(i: number) { this.dropped.push(...this.steps.splice(i, 1)); }
+  putBack(i: number) { this.steps.push(...this.dropped.splice(i, 1)); }
 
   icon(s: RecStep) {
     return { navigate: 'open_in_browser', click: 'ads_click', fill: 'keyboard', select: 'arrow_drop_down_circle', check: 'check_box' }[s.kind] ?? 'circle';
@@ -123,7 +160,8 @@ export class RecordingReviewDialogComponent {
       startUrl: this.data.task?.startUrl ?? this.data.draft?.startUrl, steps: this.steps
     };
     this.busy = true;
-    const call = this.data.task ? this.api.update(this.data.task.id, body) : this.api.create(body);
+    const call: Observable<{ name: string }> = this.data.saveWith ? this.data.saveWith(body)
+      : this.data.task ? this.api.update(this.data.task.id, body) : this.api.create(body);
     call.subscribe({
       next: t => { this.busy = false; this.toast.done(`Saved “${t.name}”. Find it under Flows → AI flows.`); this.ref.close(t); },
       error: err => { this.busy = false; this.toast.error(err?.error?.message || 'Could not save the task'); }

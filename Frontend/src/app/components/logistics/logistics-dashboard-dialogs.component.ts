@@ -17795,7 +17795,7 @@ export class UpdateLoadStatusDialog {
     .priority-low { background-color: var(--color-line); color: var(--color-text-2); }
     .priority-normal { background-color: var(--color-primary-soft); color: var(--color-primary-hover); }
     .priority-high { background-color: var(--color-danger-soft); color: var(--color-danger); }
-    .priority-urgent { background-color: var(--color-danger); color: #fff; }
+    .priority-urgent { background-color: var(--color-danger); color: var(--color-on-primary); }
 
     .stops-section {
       padding: 20px;
@@ -22798,8 +22798,8 @@ export class WellySuggestsDialog implements OnInit {
       transition: all .2s;
     }
     .ab-step-num mat-icon { font-size: var(--text-2xl); width: 20px; height: 20px; }
-    .ab-step.active .ab-step-num { background: var(--color-primary); color: #fff; }
-    .ab-step.done .ab-step-num { background: var(--color-ok); color: #fff; }
+    .ab-step.active .ab-step-num { background: var(--color-primary); color: var(--color-on-primary); }
+    .ab-step.done .ab-step-num { background: var(--color-ok); color: var(--color-on-primary); }
     .ab-step-label { font-size: var(--text-xs); color: var(--color-text-3); font-weight: 600; }
     .ab-step.active .ab-step-label { color: var(--color-primary); }
     .ab-connector { width: 60px; height: 3px; background: var(--color-line); border-radius: 2px; margin-bottom: 20px; }
@@ -22985,7 +22985,7 @@ export class WellySuggestsDialog implements OnInit {
     .stops-list { display: flex; flex-direction: column; gap: 10px; }
     .stop-card { display: flex; align-items: flex-start; gap: 12px; border: 1px solid var(--color-line);
       border-radius: 12px; padding: 12px 14px; background: var(--color-surface); }
-    .stop-seq { width: 30px; height: 30px; border-radius: 50%; background: var(--color-primary); color: #fff;
+    .stop-seq { width: 30px; height: 30px; border-radius: 50%; background: var(--color-primary); color: var(--color-on-primary);
       display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; margin-top: 4px; }
     .stop-body { flex: 1; min-width: 0; }
     .stop-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
@@ -25748,7 +25748,7 @@ export class TodayHistoryDialog implements AfterViewInit, OnDestroy {
     .fh-dialog { display: flex; flex-direction: column; background: var(--color-surface); }
     .fh-header {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 16px 20px; background: var(--color-warn); color: #fff;
+      padding: 16px 20px; background: var(--color-warn); color: var(--color-on-primary);
     }
     .fh-title { display: flex; align-items: center; gap: 12px; }
     .fh-title mat-icon { font-size: 30px; width: 30px; height: 30px; }
@@ -25970,7 +25970,7 @@ export class FuelHealthDialog {
   `,
   styles: [`
     .bl { display:flex; flex-direction:column; max-height:82vh; }
-    .bl__head { display:flex; align-items:center; gap:12px; padding:18px 20px; background:var(--color-primary); color:#fff; }
+    .bl__head { display:flex; align-items:center; gap:12px; padding:18px 20px; background:var(--color-primary); color: var(--color-on-primary); }
     .bl__head > mat-icon { font-size:30px; width:30px; height:30px; }
     .bl__title h2 { margin:0; font-size:1.1rem; }
     .bl__code { font-family:monospace; font-size:0.8rem; opacity:0.9; }

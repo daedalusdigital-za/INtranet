@@ -15,6 +15,18 @@ iText.Bouncycastleconnector.BouncyCastleFactoryCreator.SetFactory(new iText.Boun
 var builder = WebApplication.CreateBuilder(args);
 
 // ---------------------------------------------------------------------------
+// Admin-editable integration settings (Admin settings → Integrations & API keys).
+// Layered ON TOP of appsettings/env so configuration["Claude:ApiKey"], ["CarTrack:Password"],
+// ["TFN:Username"]… transparently return what an admin saved. Secrets are AES-GCM
+// encrypted in the SystemSettings table with a key derived from JwtSettings:SecretKey.
+// ---------------------------------------------------------------------------
+ProjectTracker.API.Services.Integrations.SecretProtector.Initialize(builder.Configuration["JwtSettings:SecretKey"]);
+var dbSettingsSource = new ProjectTracker.API.Services.Integrations.DbSettingsConfigurationSource(
+    builder.Configuration.GetConnectionString("DefaultConnection") ?? string.Empty);
+builder.Configuration.Sources.Add(dbSettingsSource);
+builder.Services.AddSingleton(dbSettingsSource);
+
+// ---------------------------------------------------------------------------
 // Framework services
 // ---------------------------------------------------------------------------
 builder.Services.AddAppCompression();
@@ -210,26 +222,36 @@ if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
     }
 }
 
-// Load admin-editable runtime settings (Admin Settings → Client Locations → Google API key)
-using (var settingsScope = app.Services.CreateScope())
+// Google Maps key: the layered configuration already prefers the admin value (SystemSettings) over appsettings/env.
 {
-    var logger = settingsScope.ServiceProvider.GetRequiredService<ILogger<Program>>();
-    ProjectTracker.API.Services.Google.GoogleMapsConfig.SetConfiguredKey(app.Configuration["GoogleMaps:ApiKey"]);
+    var logger = app.Services.GetRequiredService<ILogger<Program>>();
+    var src = app.Services.GetRequiredService<ProjectTracker.API.Services.Integrations.DbSettingsConfigurationSource>();
+
+    // Secrets saved before encryption existed (or inserted by hand) are upgraded to encrypted storage on boot.
     try
     {
-        var db = settingsScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var googleKey = db.SystemSettings.AsNoTracking()
-            .Where(s => s.Key == ProjectTracker.API.Models.SystemSettingKeys.GoogleMapsApiKey)
-            .Select(s => s.Value).FirstOrDefault();
-        ProjectTracker.API.Services.Google.GoogleMapsConfig.SetApiKey(googleKey);
-        logger.LogInformation("Google Maps API key source: {Source}",
-            ProjectTracker.API.Services.Google.GoogleMapsConfig.IsOverridden ? "SystemSettings (admin)"
-            : string.IsNullOrEmpty(ProjectTracker.API.Services.Google.GoogleMapsConfig.ApiKey) ? "NOT CONFIGURED" : "configuration (GoogleMaps:ApiKey)");
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var secretKeys = ProjectTracker.API.Services.Integrations.IntegrationCatalog.Providers
+            .SelectMany(p => p.Fields.Where(f => f.Secret).Select(f => ProjectTracker.API.Services.Integrations.IntegrationCatalog.SettingKey(p, f)))
+            .ToList();
+        var plainRows = db.SystemSettings.Where(s => secretKeys.Contains(s.Key) && s.Value != null && !s.Value.StartsWith("enc:v1:")).ToList();
+        if (plainRows.Count > 0)
+        {
+            foreach (var row in plainRows) row.Value = ProjectTracker.API.Services.Integrations.SecretProtector.Protect(row.Value!);
+            db.SaveChanges();
+            src.Provider?.Reload();
+            logger.LogInformation("Encrypted {Count} integration secret(s) at rest: {Keys}", plainRows.Count, string.Join(", ", plainRows.Select(r => r.Key)));
+        }
     }
-    catch (Exception ex)
-    {
-        logger.LogWarning(ex, "Could not load Google Maps API key from SystemSettings; using GoogleMaps:ApiKey from configuration.");
-    }
+    catch (Exception ex) { logger.LogWarning(ex, "Could not upgrade plain-text integration secrets."); }
+
+    ProjectTracker.API.Services.Google.GoogleMapsConfig.SetConfiguredKey(app.Configuration["GoogleMaps:ApiKey"]);
+    ProjectTracker.API.Services.Google.GoogleMapsConfig.SetApiKey(src.Provider?.IsFromDb("GoogleMaps:ApiKey") == true ? app.Configuration["GoogleMaps:ApiKey"] : null);
+    if (src.Provider?.LastError is { } err) logger.LogWarning("Integration settings could not be loaded from the database ({Error}); using appsettings/env values.", err);
+    logger.LogInformation("Google Maps API key source: {Source}",
+        ProjectTracker.API.Services.Google.GoogleMapsConfig.IsOverridden ? "SystemSettings (admin)"
+        : string.IsNullOrEmpty(ProjectTracker.API.Services.Google.GoogleMapsConfig.ApiKey) ? "NOT CONFIGURED" : "configuration (GoogleMaps:ApiKey)");
 }
 
 // ---------------------------------------------------------------------------

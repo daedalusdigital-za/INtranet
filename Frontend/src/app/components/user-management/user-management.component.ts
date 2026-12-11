@@ -572,7 +572,7 @@ interface Permission {
     .tier-tab mat-icon { font-size: 18px; width: 18px; height: 18px; }
     .tier-tab .count { background: var(--color-surface-2); border-radius: 999px; padding: 1px 8px; font-size: var(--text-xs); }
     .tier-tab:hover { border-color: var(--color-primary); }
-    .tier-tab.active { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+    .tier-tab.active { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
     .tier-tab.active .count { background: rgba(255,255,255,.25); color: #fff; }
     .tier-tab.tier-executive.active { background: linear-gradient(135deg, #312e81, #6d28d9); border-color: #6d28d9; }
     .tier-tab.tier-managers.active { background: linear-gradient(135deg, #1d4ed8, #2563eb); border-color: #2563eb; }

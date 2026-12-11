@@ -37,6 +37,7 @@ namespace ProjectTracker.API.Services.Flows
             ("pod.received", "Proof of delivery arrived in Logistics (invoiceNumbers[], loadNumber, podNumber, customer)"),
             ("hr.payroll_input", "HR change that affects pay: approved leave, new starter, notice/termination (kind, employee, cutoff)"),
             ("tender.awarded", "Tender marked Awarded; Sales process started pre-filled (tenderId, tenderNumber, customer, awardedValue, flowRunId)"),
+            ("ai.job.completed", "A background AI job finished (jobId, taskKey, title, status, summary, result, fields, model, department, entityType, entityKey)"),
             ("flow.manual", "Started by a person from the Flows screen"),
         };
 

@@ -4,7 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { FlowCatalog, FlowDefinition, FlowStep } from '../../services/flows.service';
+import { FlowCatalog, FlowDefinition, FlowStep, scheduleLabel } from '../../services/flows.service';
 import { FlowCanvasComponent } from './flow-canvas.component';
 import { STEP_COLOR, assigneeLabel } from './flow-step-factory';
 
@@ -108,7 +108,7 @@ export class FlowViewDialogComponent {
   triggerLabel(): string {
     const t = this.def.trigger || {};
     if (this.def.triggerType === 'event') return `When ${t.event || 'an event happens'}`;
-    if (this.def.triggerType === 'schedule') { const ds = this.data.catalog.dataSources.find(d => d.key === t.dataSource); return `Every ${t.intervalMinutes || 60} min · ${ds?.name || t.dataSource}`; }
+    if (this.def.triggerType === 'schedule') { const ds = this.data.catalog.dataSources.find(d => d.key === t.dataSource); return `${scheduleLabel(t)} · ${ds?.name || t.dataSource}`; }
     return 'Started by a person';
   }
 
@@ -137,6 +137,8 @@ export class FlowViewDialogComponent {
       case 'approval': return `${this.who(c['assignTo'])} decides · yes → ${this.name(c['approvedStepId'] || s.nextStepId)} · no → ${this.name(c['rejectedStepId'] || s.nextStepId)}`;
       case 'condition': return `${c['expression'] || '?'} · yes → ${this.name(c['trueStepId'])} · no → ${this.name(c['falseStepId'])}`;
       case 'ai_analyze': return `Welly returns ${(c['fields'] || []).map((f: any) => f.key).join(', ')}`;
+      case 'ai_worker': return `Runs the AI worker ${c['worker'] || '?'} (its model is set in AI models & tasks; results go to the Welly inbox)`;
+      case 'ai_job': return `Queued for the ${c['when'] === 'now' ? 'next free' : 'overnight'} AI model → Overnight findings`;
       case 'notify': return `to ${this.who(c['to'])}`;
       case 'email': return `to ${c['to'] || '?'}`;
       case 'welly_action': return c['action'] || 'Welly tool';

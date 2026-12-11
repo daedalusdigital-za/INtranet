@@ -26,6 +26,8 @@ export interface RecordedTask {
   id: number; name: string; description?: string; startUrl?: string; visibility: 'private' | 'shared';
   createdByUserId: number; createdByName?: string; createdAt: string; updatedAt?: string;
   runCount: number; lastRunAt?: string; canEdit: boolean; steps: RecStep[];
+  /** Steps that point at pages or controls the system map no longer has. */
+  issues?: { step: number; label: string; problem: string }[];
 }
 export interface SaveRecording { name: string; description?: string; visibility: 'private' | 'shared'; startUrl?: string; steps: RecStep[]; }
 
@@ -282,13 +284,32 @@ export class TaskRecorderService {
   private short(v: string) { return v.length > 40 ? v.slice(0, 40) + '…' : v; }
 
   // ════════════ Running (Suggest: Welly does a step only when the person clicks Do it) ════════════
-  async startRun(task: RecordedTask) {
+  async startRun(task: RecordedTask, opts?: { auto?: boolean }) {
     if (this.recording()) this.discard();
     let runId: number | null = null;
-    try { runId = (await firstValueFrom(this.http.post<{ id: number }>(`${this.base}/${task.id}/runs`, {}))).id; } catch { }
+    // id 0 = a one-off "Show me" from the system map: nothing to log
+    if (task.id > 0) try { runId = (await firstValueFrom(this.http.post<{ id: number }>(`${this.base}/${task.id}/runs`, {}))).id; } catch { }
     const needs = task.steps.some(s => s.input);
-    this.run.set({ task, runId, index: 0, phase: needs ? 'inputs' : 'step', inputs: {}, find: 'searching', states: task.steps.map(() => 'pending'), busy: false, auto: true, paused: false, countdown: null });
+    this.run.set({ task, runId, index: 0, phase: needs ? 'inputs' : 'step', inputs: {}, find: 'searching', states: task.steps.map(() => 'pending'), busy: false, auto: opts?.auto ?? true, paused: false, countdown: null });
     if (!needs) this.locate();
+  }
+
+  /**
+   * "Show me": open the page from the system map and put the highlight ring on the control, without clicking it.
+   * The person clicks it themselves (or "Do it"). Works for any page in the map, recorded or not.
+   */
+  async showMe(where: { route: string; pageLabel: string; dynamic?: boolean; control?: { label: string; welly?: string | null; kind?: string } | null }) {
+    if (where.dynamic) return false;
+    await this.router.navigateByUrl(where.route);
+    if (!where.control) return true;
+    const c = where.control;
+    const target: RecTarget = c.welly ? { welly: c.welly, label: c.label, text: c.label } : { label: c.label, text: c.label, aria: c.label };
+    const task: RecordedTask = {
+      id: 0, name: `Show me: ${c.label}`, visibility: 'private', createdByUserId: 0, createdAt: new Date().toISOString(), runCount: 0, canEdit: false,
+      steps: [{ kind: 'click', label: `Here's “${c.label}” on ${where.pageLabel}`, target, note: 'Welly is showing you where it is. Click it yourself, or click Do it.' }]
+    };
+    await this.startRun(task, { auto: false });
+    return true;
   }
   /** Values asked for up front (one per input key). */
   runInputs(): { key: string; label: string; example?: string; sensitive?: boolean }[] {

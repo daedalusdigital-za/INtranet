@@ -39,7 +39,10 @@ namespace ProjectTracker.API.DTOs.Logistics
         public int ItemsOutOfStock { get; set; }
         public int PricedItems { get; set; }
         public decimal TotalCostValue { get; set; }
+        /// <summary>Last physical count / SOH import date.</summary>
         public DateTime? LastCountDate { get; set; }
+        /// <summary>Latest of last count and last ledger movement — the date the on-hand figures are current to.</summary>
+        public DateTime? StockAsAt { get; set; }
         public List<ClientStockSummaryDto> ByClient { get; set; } = new();
     }
 
@@ -77,6 +80,7 @@ namespace ProjectTracker.API.DTOs.Logistics
         public int CommodityId { get; set; }
         public string CommodityName { get; set; } = string.Empty;
         public string? CommodityCode { get; set; }
+        public string? CommodityDescription { get; set; }
         public string? Category { get; set; }
         public string? UnitOfMeasure { get; set; }
         public decimal QuantityOnHand { get; set; }
@@ -85,6 +89,8 @@ namespace ProjectTracker.API.DTOs.Logistics
         public string? BinLocation { get; set; }
         public DateTime? LastCountDate { get; set; }
         public DateTime? LastRestockDate { get; set; }
+        /// <summary>Latest of last count and last ledger movement for this row.</summary>
+        public DateTime? StockAsAt { get; set; }
         public decimal? UnitPrice { get; set; }
         public decimal? UnitCost { get; set; }
         public decimal? LineValue { get; set; }

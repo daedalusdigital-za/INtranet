@@ -17,7 +17,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, takeUntil, timeout } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { ConfirmService } from '../../../ui/confirm.service';
 import { ToastService } from '../../../ui/toast.service';
@@ -105,6 +105,16 @@ import {
           </div>
           <h3>Connecting to HBA1C API</h3>
           <p class="lc-subtitle">Fetching live data from the medical management system</p>
+          @if (slowLoad) {
+            <!-- Design review Dec 2026: the connection could spin forever with no way out -->
+            <div class="lc-slow">
+              <p>The HBA1C system is taking longer than usual to answer. It gives up after 25 seconds.</p>
+              <button mat-stroked-button (click)="loadDashboard()"><mat-icon>refresh</mat-icon> Try again</button>
+              @if (cachedAt) {
+                <button mat-button (click)="showCached('Still waiting for the HBA1C system.')"><mat-icon>history</mat-icon> Show last data ({{ cachedAt | date:'d MMM, HH:mm' }})</button>
+              }
+            </div>
+          }
 
           <!-- Progress bar -->
           <div class="lc-progress-wrap">
@@ -148,6 +158,13 @@ import {
         </div>
       </div>
     } @else {
+      @if (staleReason) {
+        <div class="stale-banner" role="status">
+          <mat-icon>history</mat-icon>
+          <span>Showing data from {{ cachedAt | date:'d MMM yyyy, HH:mm' }}. {{ staleReason }}</span>
+          <button mat-stroked-button (click)="loadDashboard()"><mat-icon>refresh</mat-icon> Try again</button>
+        </div>
+      }
       <!-- KPI Cards -->
       <div class="kpi-grid">
         <div class="kpi-card kpi-blue clickable" (click)="openKpiDialog('training')">
@@ -2726,6 +2743,10 @@ import {
       50% { opacity: 0.6; }
     }
     .lc-icon { font-size: 36px; width: 36px; height: 36px; color: var(--color-primary); }
+    .lc-slow { margin: 0 0 16px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+    .lc-slow p { flex-basis: 100%; margin: 0 0 4px !important; color: var(--color-warn) !important; font-size: var(--text-sm) !important; }
+    .stale-banner { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--text-sm); }
+    .stale-banner span { flex: 1; }
     .loading-card .lc-subtitle { color: var(--text-muted); font-size: var(--text-sm); }
 
     /* Progress bar */
@@ -4283,20 +4304,50 @@ export class HBA1CDashboardComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.slowTimer);
     this.destroy$.next();
     this.destroy$.complete();
     this.stopLoadingProgress();
   }
 
+  /** Last good dashboard, shown when the HBA1C system is slow or down (design review Dec 2026). */
+  slowLoad = false;
+  staleReason: string | null = null;
+  cachedAt: Date | null = HBA1CDashboardCache.at();
+  private slowTimer: any;
+
+  showCached(reason: string): void {
+    const cached = HBA1CDashboardCache.read();
+    if (!cached) return;
+    this.stopLoadingProgress();
+    clearTimeout(this.slowTimer);
+    this.slowLoad = false;
+    this.dashboard = cached.data;
+    if (cached.data?.recentTrainings) this.trainingSessions = cached.data.recentTrainings;
+    if (cached.data?.recentSales) this.salesList = cached.data.recentSales;
+    this.cachedAt = new Date(cached.at);
+    this.staleReason = reason;
+    this.error = null;
+    this.loading = false;
+  }
+
   loadDashboard(): void {
     this.loading = true;
     this.error = null;
+    this.slowLoad = false;
+    clearTimeout(this.slowTimer);
+    this.slowTimer = setTimeout(() => { if (this.loading) this.slowLoad = true; }, 8000);
     this.startLoadingProgress();
 
     this.hba1cService.getDashboard()
-      .pipe(takeUntil(this.destroy$))
+      .pipe(timeout(25000), takeUntil(this.destroy$))
       .subscribe({
         next: (data) => {
+          clearTimeout(this.slowTimer);
+          this.slowLoad = false;
+          this.staleReason = null;
+          HBA1CDashboardCache.write(data);
+          this.cachedAt = HBA1CDashboardCache.at();
           this.finishLoadingProgress(() => {
             this.dashboard = data;
             this.isConnected = true;
@@ -4313,7 +4364,13 @@ export class HBA1CDashboardComponent implements OnInit, OnDestroy {
           this.stopLoadingProgress();
           this.loading = false;
           this.isConnected = false;
-          this.error = err.error?.message || err.message || 'Failed to connect to HBA1C API.';
+          clearTimeout(this.slowTimer);
+          this.slowLoad = false;
+          const reason = err?.name === 'TimeoutError'
+            ? 'The HBA1C system did not answer within 25 seconds.'
+            : (err.error?.message || err.message || 'Failed to connect to HBA1C API.');
+          if (HBA1CDashboardCache.read()) { this.showCached(reason + ' The live data could not be loaded.'); return; }
+          this.error = reason;
           console.error('HBA1C Dashboard error:', err);
         }
       });
@@ -5604,3 +5661,15 @@ export class HBA1CDashboardComponent implements OnInit, OnDestroy {
     });
   }
 }
+
+/** localStorage copy of the last dashboard that loaded. */
+const HBA1CDashboardCache = {
+  key: 'hba1c.dashboard.last',
+  read(): { at: number; data: any } | null {
+    try { const v = localStorage.getItem(this.key); return v ? JSON.parse(v) : null; } catch { return null; }
+  },
+  write(data: any): void {
+    try { localStorage.setItem(this.key, JSON.stringify({ at: Date.now(), data })); } catch { /* storage full: skip */ }
+  },
+  at(): Date | null { const c = this.read(); return c ? new Date(c.at) : null; }
+};

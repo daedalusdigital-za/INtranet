@@ -4,8 +4,11 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
-import { Subscription } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { Subscription, firstValueFrom } from 'rxjs';
 import { ChatService, ActionResult, ChatStreamEvent } from '../../services/chat.service';
+import { TaskRecorderService } from '../../services/task-recorder.service';
+import { environment } from '../../../environments/environment';
 import { WellyMascotComponent, WellyMood, WellyGesture } from './welly-mascot/welly-mascot.component';
 import { ArchiveWellyBridge, looksLikeArchiveSearch } from '../archives/archive-search';
 
@@ -17,6 +20,15 @@ interface ChatMessage {
   attachmentType?: string;
   isAction?: boolean;
   actionSuccess?: boolean;
+  /** Pages and buttons from Welly's system map that answer a "where / how do I" question. */
+  places?: MapPlace[];
+}
+
+/** One hit from /api/cortex/map/find: the page, and the control on it when there is one. */
+interface MapPlace {
+  path: string;
+  page: { key: string; route: string; label: string; dynamic?: boolean };
+  control?: { key: string; kind: string; label: string; welly?: string | null; guard?: string | null } | null;
 }
 
 // Minimal typings for the Web Speech API (not in default TS lib)
@@ -119,23 +131,58 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   readonly dialogOpen = signal(false);
   private dialogSubscriptions: Subscription[] = [];
 
+  private readonly http = inject(HttpClient);
+  private readonly recorder = inject(TaskRecorderService);
+  /** The map lookup for the question being answered (runs alongside the AI reply). */
+  private placesLookup: Promise<MapPlace[]> = Promise.resolve([]);
+  private static readonly WHERE_HOW = /\b(where|how (do|can|would|should) (i|we|you)|how to|which (page|screen|button|tab)|can'?t find|find the)\b/i;
+
   /** Set while an archive is open on the Email archives page: Welly can search it from the chat. */
   private readonly archiveBridge = inject(ArchiveWellyBridge);
 
   constructor(private chatService: ChatService) {}
 
-  /** True while the person is scrolling: Welly tucks into the corner so it doesn't cover content. */
+  /** Ask the system map where something is. Only for where / how questions; never blocks the reply. */
+  private findPlaces(q: string): Promise<MapPlace[]> {
+    if (!ChatbotComponent.WHERE_HOW.test(q)) return Promise.resolve([]);
+    return firstValueFrom(this.http.get<MapPlace[]>(`${environment.apiUrl}/cortex/map/find`, { params: { q, take: 3 } }))
+      .then(r => (r ?? []).slice(0, 3)).catch(() => []);
+  }
+
+  /** Open the page and put Welly's highlight on the control, then get the chat out of the way. */
+  async showPlace(p: MapPlace) {
+    if (p.page.dynamic) return;
+    this.isOpen = false;
+    await this.recorder.showMe({ route: p.page.route, pageLabel: p.page.label, dynamic: p.page.dynamic, control: p.control ? { label: p.control.label, welly: p.control.welly, kind: p.control.kind } : null });
+  }
+
+  /**
+   * Welly peeks from the screen edge (hover brings it out) unless the bottom of the page is in
+   * view, where has-welly reserves room for it. It used to sit on "See all", table columns and
+   * banner buttons whenever the page was taller than the screen (design review Dec 2026).
+   */
   readonly tucked = signal(false);
   private tuckTimer: any;
+  private tuckObserver?: ResizeObserver;
   private readonly onAnyScroll = () => {
     if (!this.tucked()) this.tucked.set(true);
     clearTimeout(this.tuckTimer);
-    this.tuckTimer = setTimeout(() => this.tucked.set(false), 1200);
+    this.tuckTimer = setTimeout(() => this.settleTuck(), 400);
+  };
+  private readonly settleTuck = () => {
+    const doc = document.scrollingElement || document.documentElement;
+    const atBottom = doc.scrollHeight - (doc.scrollTop + window.innerHeight) < 48;
+    this.tucked.set(!atBottom && this.unreadReplies === 0);
   };
 
   ngOnInit(): void {
     // Any scroll on the page (window or an inner scroll area) tucks Welly away until it stops.
     document.addEventListener('scroll', this.onAnyScroll, { capture: true, passive: true });
+    window.addEventListener('resize', this.onAnyScroll, { passive: true });
+    // Pages render after navigation; check again once they have height.
+    this.tuckTimer = setTimeout(() => this.settleTuck(), 800);
+    this.tuckObserver = new ResizeObserver(() => { clearTimeout(this.tuckTimer); this.tuckTimer = setTimeout(() => this.settleTuck(), 300); });
+    this.tuckObserver.observe(document.body);
     // Hide the mascot while a dialog is open; reserve room for it at the bottom of the page.
     this.dialogOpen.set(this.dialog.openDialogs.length > 0);
     this.dialogSubscriptions.push(
@@ -158,6 +205,8 @@ export class ChatbotComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     document.removeEventListener('scroll', this.onAnyScroll, { capture: true });
+    window.removeEventListener('resize', this.onAnyScroll);
+    this.tuckObserver?.disconnect();
     clearTimeout(this.tuckTimer);
     this.chatSubscription?.unsubscribe();
     this.actionSubscription?.unsubscribe();
@@ -252,6 +301,7 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     this.saveMessages();
 
     const fileToSend = this.selectedFile;
+    this.placesLookup = fileToSend ? Promise.resolve([]) : this.findPlaces(userMessage);
     this.userInput = '';
     this.selectedFile = null;
     this.fileInputError = '';
@@ -268,6 +318,7 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     const archiveSearch = !fileToSend && this.archiveBridge.openArchive() && looksLikeArchiveSearch(userMessage)
       ? this.archiveBridge.search(userMessage) : null;
     if (archiveSearch) {
+      this.placesLookup = Promise.resolve([]);
       this.currentStatus = `Searching ${this.archiveBridge.openArchive()}…`;
       archiveSearch.then(o => {
         this.isTyping = false;
@@ -321,6 +372,8 @@ export class ChatbotComponent implements OnInit, OnDestroy {
         const cleanText = this.stripActionTags(this.currentStreamingText).trim();
         if (cleanText) {
           this.addBotMessage(cleanText);
+          const msg = this.messages[this.messages.length - 1];
+          this.placesLookup.then(places => { if (places.length) { msg.places = places; this.saveMessages(); this.scrollToBottom(); } });
         }
         this.currentStreamingText = '';
         this.currentThinkingText = '';
@@ -332,7 +385,15 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     });
   }
 
-  private handleFallbackResponse(userMessage: string): void {
+  private async handleFallbackResponse(userMessage: string): Promise<void> {
+    // even with the AI offline, the system map can still say where things are
+    const places = await this.placesLookup;
+    if (places.length) {
+      this.addBotMessage('Here\'s where to find that. Click one and I\'ll open the page and show you.');
+      this.messages[this.messages.length - 1].places = places;
+      this.saveMessages();
+      return;
+    }
     const message = userMessage.toLowerCase();
     let response = '';
 
@@ -368,7 +429,7 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     });
     this.saveMessages();
     this.speak(text);
-    if (countAsUnread && !this.isOpen) this.unreadReplies++;
+    if (countAsUnread && !this.isOpen) { this.unreadReplies++; this.tucked.set(false); }
   }
 
   private handleActionResult(action: ActionResult): void {

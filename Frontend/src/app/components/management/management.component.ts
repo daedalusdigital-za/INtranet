@@ -569,7 +569,7 @@ import {
     .mgmt-tabs ::ng-deep .mat-mdc-tab .mdc-tab__text-label mat-icon { font-size: 18px; width: 18px; height: 18px; }
     .tab-content { padding-top: 4px; }
     .tab-badge {
-      background: var(--color-warn); color: #fff; font-size: var(--text-xs); font-weight: 800; border-radius: 12px; padding: 1px 7px; margin-left: 2px; line-height: 16px;
+      background: var(--color-warn); color: var(--color-on-primary); font-size: var(--text-xs); font-weight: 800; border-radius: 12px; padding: 1px 7px; margin-left: 2px; line-height: 16px;
     }
     .tab-badge.danger { background: var(--color-danger); }
 

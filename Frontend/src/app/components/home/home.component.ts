@@ -25,6 +25,7 @@ import { TodoDialogComponent } from '../todo-dialog/todo-dialog.component';
 import { environment } from '../../../environments/environment';
 import { HomeLayout, HomeLayoutService, HomeShortcut, HomeWidget, SIZE_LABEL, WidgetSize, widgetMeta } from '../../services/home-layout.service';
 import { FlowKpiWidgetComponent, FlowRunsWidgetComponent, FlowStartWidgetComponent, FlowTasksWidgetComponent, HomeFlowsStore } from './widgets/flow-widgets.component';
+import { AiFindingsWidgetComponent, AiQueueWidgetComponent, AiWorkerWidgetComponent } from './widgets/ai-widgets.component';
 import { BirdsWidgetComponent, CurrencyWidgetComponent, PaymentTrackerWidgetComponent, SalesGraphWidgetComponent, SalesVsStockWidgetComponent } from './widgets/business-widgets.component';
 import { HomeCustomizeDialogComponent } from './home-customize-dialog.component';
 import { ActionWidgetComponent, isActionWidget } from './widgets/action-widget.component';
@@ -85,6 +86,7 @@ interface Person { name: string; department: string; when: string; photo?: strin
     DatePipe, NgTemplateOutlet, RouterLink, MatButtonModule, MatIconModule, MatTooltipModule, NavbarComponent,
     EmptyStateComponent, AvatarComponent, KpiStripComponent, StatusChipComponent, SkeletonRowsComponent,
     FlowStartWidgetComponent, FlowTasksWidgetComponent, FlowRunsWidgetComponent, FlowKpiWidgetComponent,
+    AiFindingsWidgetComponent, AiQueueWidgetComponent, AiWorkerWidgetComponent,
     PaymentTrackerWidgetComponent, CurrencyWidgetComponent, SalesGraphWidgetComponent, SalesVsStockWidgetComponent, BirdsWidgetComponent,
     ActionWidgetComponent
   ],
@@ -168,6 +170,7 @@ interface Person { name: string; department: string; when: string; photo?: strin
                   @case ('flow-start') { <a class="panel-link" routerLink="/flows">Flows <mat-icon>chevron_right</mat-icon></a> }
                   @case ('flow-tasks') { <a class="panel-link" routerLink="/flows">Flows <mat-icon>chevron_right</mat-icon></a> }
                   @case ('flow-runs') { <a class="panel-link" routerLink="/flows">Flows <mat-icon>chevron_right</mat-icon></a> }
+                  @case ('ai-worker') { <a class="panel-link" routerLink="/settings/ai-workers">AI models <mat-icon>chevron_right</mat-icon></a> }
                   @case ('payment-tracker') { <a class="panel-link" routerLink="/finance/creditors">Creditors <mat-icon>chevron_right</mat-icon></a> }
                   @case ('sales-graph') { <a class="panel-link" routerLink="/sales">Sales <mat-icon>chevron_right</mat-icon></a> }
                   @case ('sales-vs-stock') { <a class="panel-link" routerLink="/stock-management">Stock <mat-icon>chevron_right</mat-icon></a> }
@@ -188,6 +191,9 @@ interface Person { name: string; department: string; when: string; photo?: strin
               @case ('flow-tasks') { <app-flow-tasks-widget></app-flow-tasks-widget> }
               @case ('flow-runs') { <app-flow-runs-widget [flowId]="w.config?.['flowId'] ?? null"></app-flow-runs-widget> }
               @case ('flow-kpi') { <app-flow-kpi-widget [flowId]="w.config?.['flowId'] ?? null" [metric]="w.config?.['metric'] ?? 'active'"></app-flow-kpi-widget> }
+              @case ('ai-findings') { <app-ai-findings-widget [size]="w.size"></app-ai-findings-widget> }
+              @case ('ai-queue') { <app-ai-queue-widget></app-ai-queue-widget> }
+              @case ('ai-worker') { <app-ai-worker-widget></app-ai-worker-widget> }
               @case ('payment-tracker') { <app-payment-tracker-widget [size]="w.size"></app-payment-tracker-widget> }
               @case ('currency') { <app-currency-widget [codes]="w.config?.['codes'] ?? ['USD','EUR','GBP']"></app-currency-widget> }
               @case ('sales-graph') { <app-sales-graph-widget [days]="w.config?.['days'] ?? 7"></app-sales-graph-widget> }
@@ -394,7 +400,7 @@ interface Person { name: string; department: string; when: string; photo?: strin
       background-color: #fff !important; color: #1e293b !important; }
     .sc { position: relative; }
     .hello .sc-flow { background: rgba(255,255,255,.24); border-color: #fff !important; }
-    .sc-x { position: absolute; top: -8px; right: -8px; width: 20px; height: 20px; font-size: 14px; display: grid; place-items: center; border-radius: 50%; background: var(--color-danger); color: #fff; margin: 0 !important; }
+    .sc-x { position: absolute; top: -8px; right: -8px; width: 20px; height: 20px; font-size: 14px; display: grid; place-items: center; border-radius: 50%; background: var(--color-danger); color: var(--color-on-primary); margin: 0 !important; }
     .edit-btn { color: rgba(255,255,255,.92) !important; }
     .hello .done-btn { background: #fff !important; color: #15803d !important; border-color: #fff !important; }
 
@@ -663,6 +669,7 @@ export class HomeComponent implements OnInit {
 
   ngOnInit(): void {
     this.layouts.load().subscribe(l => this.layout.set(l));
+    this.layouts.loadAiEnabled();
     this.saveQueue.pipe(debounceTime(600)).subscribe(l => this.layouts.save(l).subscribe({
       error: () => this.toast.error("Couldn't save your Home layout. It's kept on this device for now.")
     }));

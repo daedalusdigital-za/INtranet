@@ -1079,7 +1079,7 @@ namespace ProjectTracker.API.Controllers
                         Type = "info",
                         Title = title,
                         Body = body,
-                        Url = "/dashboard?open=paperless"
+                        Url = "/dashboard?open=paperless&doc=" + Uri.EscapeDataString(docId)
                     });
                 }
             }

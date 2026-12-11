@@ -730,16 +730,29 @@
     .license-card.critical .expiry-text { color: var(--color-danger); font-weight: 600; }
 
     /* Modern Table */
+    /* 11 columns don't fit every screen: scroll sideways inside the card instead of cutting columns off,
+       and keep the Actions column pinned on the right so its buttons are always reachable. */
     .maintenance-table-container {
       background: var(--color-surface);
       border-radius: 16px;
       box-shadow: var(--shadow-md);
-      overflow: hidden;
+      overflow-x: auto;
+      overflow-y: hidden;
+      max-width: 100%;
     }
 
     .maintenance-table {
       width: 100%;
+      min-width: 1180px;
     }
+
+    .maintenance-table th.mat-mdc-header-cell.mat-mdc-table-sticky,
+    .maintenance-table td.mat-mdc-cell.mat-mdc-table-sticky {
+      background: var(--color-surface);
+      box-shadow: -6px 0 8px -6px rgba(15, 23, 42, .18);
+    }
+
+    .maintenance-table th.mat-mdc-header-cell.mat-mdc-table-sticky { background: var(--color-canvas); }
 
     .maintenance-table th.mat-mdc-header-cell {
       background: var(--color-canvas);

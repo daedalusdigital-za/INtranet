@@ -231,7 +231,7 @@ type Mode = 'accept' | 'change' | 'accountant' | 'director' | null;
         b { min-width: 22px; text-align: center; font-size: var(--text-xs); background: var(--color-surface-3); padding: 1px 7px; border-radius: 999px; }
         &:hover { border-color: var(--color-primary); color: var(--color-primary); }
         &.on { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary, #fff); b { background: rgba(255,255,255,.25); color: inherit; } }
-        &.attn:not(.on) { border-color: var(--color-warn); b { background: var(--color-warn); color: #fff; } } }
+        &.attn:not(.on) { border-color: var(--color-warn); b { background: var(--color-warn); color: var(--color-on-primary); } } }
       .qa-refresh { margin-left: auto; } }
     .qa-lead { margin: 0; font-size: var(--text-sm); color: var(--color-text-2); }
     .qa-state { display: grid; place-items: center; padding: 28px; color: var(--color-text-3); mat-icon { font-size: 32px; width: 32px; height: 32px; } p { margin: 6px 0 0; } }
@@ -244,7 +244,7 @@ type Mode = 'accept' | 'change' | 'accountant' | 'director' | null;
     .qr-no { font-family: var(--font-mono); font-weight: 700; font-size: var(--text-sm); color: var(--color-text-2); flex: none; }
     .qr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; b { font-size: var(--text-md); } small { color: var(--color-text-3); font-size: var(--text-xs); } }
     .qr-side { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; small { color: var(--color-text-3); font-size: var(--text-xs); } }
-    .you { font-size: var(--text-xs); font-weight: 700; color: #fff; background: var(--color-warn); padding: 1px 8px; border-radius: 999px; }
+    .you { font-size: var(--text-xs); font-weight: 700; color: var(--color-on-primary); background: var(--color-warn); padding: 1px 8px; border-radius: 999px; }
     .chev { color: var(--color-text-3); flex: none; }
     .pill { font-size: var(--text-xs); font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--color-surface-3); color: var(--color-text-2);
       &.p-Pending { background: #e0f2fe; color: #0369a1; } &.p-WithAccountant { background: #e0e7ff; color: #4338ca; } &.p-WithDirector { background: #f3e8ff; color: #7e22ce; }

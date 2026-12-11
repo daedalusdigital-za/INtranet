@@ -9,7 +9,7 @@ namespace ProjectTracker.API.Services
     public interface IEmailService
     {
         Task<bool> SendEmailAsync(string to, string subject, string body, bool isHtml = true, List<EmailAttachment>? attachments = null);
-        Task<bool> SendEmailAsync(List<string> to, string subject, string body, bool isHtml = true, List<EmailAttachment>? attachments = null, List<string>? cc = null);
+        Task<bool> SendEmailAsync(List<string> to, string subject, string body, bool isHtml = true, List<EmailAttachment>? attachments = null, List<string>? cc = null, bool urgent = false);
         Task<EmailHealthStatus> CheckEmailHealthAsync();
         /// <summary>Human-readable reason the last SendEmailAsync on this instance failed (null if it succeeded).</summary>
         string? LastError { get; }
@@ -210,7 +210,7 @@ namespace ProjectTracker.API.Services
 
         public string? LastError { get; private set; }
 
-        public async Task<bool> SendEmailAsync(List<string> to, string subject, string body, bool isHtml = true, List<EmailAttachment>? attachments = null, List<string>? cc = null)
+        public async Task<bool> SendEmailAsync(List<string> to, string subject, string body, bool isHtml = true, List<EmailAttachment>? attachments = null, List<string>? cc = null, bool urgent = false)
         {
             LastError = null;
 
@@ -257,7 +257,7 @@ namespace ProjectTracker.API.Services
                 _settings.SenderName,
                 _settings.SenderPassword,
                 _settings.EnableSsl,
-                to, subject, body, isHtml, attachments, cc, errors);
+                to, subject, body, isHtml, attachments, cc, errors, urgent);
                 
             if (primarySuccess)
             {
@@ -275,7 +275,7 @@ namespace ProjectTracker.API.Services
                 _fallbackSettings.SenderName,
                 _fallbackSettings.SenderPassword,
                 _fallbackSettings.EnableSsl,
-                to, subject, body, isHtml, attachments, cc, errors);
+                to, subject, body, isHtml, attachments, cc, errors, urgent);
                 
             if (fallbackSuccess)
             {
@@ -301,7 +301,8 @@ namespace ProjectTracker.API.Services
             bool isHtml,
             List<EmailAttachment>? attachments,
             List<string>? cc,
-            List<string> errors)
+            List<string> errors,
+            bool urgent = false)
         {
             try
             {
@@ -342,6 +343,13 @@ namespace ProjectTracker.API.Services
                 }
 
                 message.Subject = subject;
+                if (urgent)
+                {
+                    // Shows as "High importance" / red flag in Outlook and other clients
+                    message.Priority = MessagePriority.Urgent;
+                    message.Importance = MessageImportance.High;
+                    message.XPriority = XMessagePriority.Highest;
+                }
 
                 var builder = new BodyBuilder();
                 if (isHtml)

@@ -11,7 +11,7 @@ import { CortexLiveScene, Focus, Hover, LINE_STYLE, LineType, PALETTE } from './
 import { AppearanceService } from '../../ui/appearance.service';
 
 const STORE = 'cortexLive.prefs.v1';
-interface Prefs { window?: LiveWindow; reduceMotion?: boolean; autoRotate?: boolean; solids?: boolean; wellyLayer?: boolean; speed?: number; hidden?: LineType[]; }
+interface Prefs { railOpen?: boolean; window?: LiveWindow; reduceMotion?: boolean; autoRotate?: boolean; solids?: boolean; wellyLayer?: boolean; speed?: number; hidden?: LineType[]; }
 
 /**
  * Cortex › Map, "Cortex Live": the company as a dark, turning 3D mission-control view. Welly in the centre,
@@ -32,8 +32,14 @@ interface Prefs { window?: LiveWindow; reduceMotion?: boolean; autoRotate?: bool
 
       @if (g(); as graph) {
       <!-- Left rail: brand, percent automatic, gaps, modules and processes -->
-      <aside class="panel rail" aria-label="Cortex Live summary and list">
-        <div class="brand"><span class="dot" aria-hidden="true"></span><span class="title">Cortex Live</span></div>
+      @if (!railOpen()) {
+        <button class="panel rail-open" (click)="setRail(true)" aria-label="Show the summary and module list" matTooltip="Show the summary and module list" matTooltipPosition="right">
+          <span class="dot" aria-hidden="true"></span><mat-icon aria-hidden="true">left_panel_open</mat-icon>
+        </button>
+      }
+      <aside class="panel rail" [class.closed]="!railOpen()" [attr.aria-hidden]="!railOpen()" [attr.inert]="railOpen() ? null : ''" aria-label="Cortex Live summary and list">
+        <div class="brand"><span class="dot" aria-hidden="true"></span><span class="title">Cortex Live</span>
+          <button class="tool hide-rail" (click)="setRail(false)" aria-label="Hide the summary and module list" matTooltip="Hide this panel"><mat-icon>left_panel_close</mat-icon></button></div>
         <div class="kpi">
           <div class="big">{{ pctAuto().pct }}<small>%</small></div>
           <div class="kpi-text">
@@ -108,13 +114,13 @@ interface Prefs { window?: LiveWindow; reduceMotion?: boolean; autoRotate?: bool
                  (input)="query.set($any($event.target).value)" (keydown.enter)="selectFirst()" (keydown.escape)="query.set('')">
           @if (query()) { <span class="found" aria-live="polite">{{ matchList().length }}</span> }
         </label>
-        <button class="tool" (click)="reset()" matTooltip="Reset view" aria-label="Reset view"><mat-icon>center_focus_strong</mat-icon></button>
-        <button class="tool" [class.on]="autoRotate()" [attr.aria-pressed]="autoRotate()" (click)="toggle('autoRotate')" matTooltip="Turn by itself" aria-label="Turn by itself"><mat-icon>360</mat-icon></button>
-        <button class="tool" [class.on]="reduceMotion()" [attr.aria-pressed]="reduceMotion()" (click)="toggle('reduceMotion')" matTooltip="Reduce motion: stop turning, particles and the sweep" aria-label="Reduce motion"><mat-icon>motion_photos_paused</mat-icon></button>
-        <button class="tool" [class.on]="solids()" [attr.aria-pressed]="solids()" (click)="toggle('solids')" matTooltip="Wireframe solids around Welly" aria-label="Wireframe solids around Welly"><mat-icon>deployed_code</mat-icon></button>
-        <button class="tool narrow-only" (click)="toggleInsights($event)" [attr.aria-expanded]="insightsOpen()" matTooltip="Welly insights" aria-label="Welly insights"><mat-icon>tips_and_updates</mat-icon></button>
-        <button class="tool" [class.on]="!!follow()" (click)="openPicker($event)" [attr.aria-expanded]="picker()" matTooltip="Follow a record" aria-label="Follow a record"><mat-icon>route</mat-icon></button>
-        <a class="tool" routerLink="/cortex/map" [queryParams]="{ view: 'flat' }" matTooltip="Flat map" aria-label="Flat map"><mat-icon>hub</mat-icon></a>
+        <button class="tool" (click)="reset()" matTooltip="Reset view" aria-label="Reset view"><mat-icon>center_focus_strong</mat-icon><span class="tl" aria-hidden="true">Reset</span></button>
+        <button class="tool" [class.on]="autoRotate()" [attr.aria-pressed]="autoRotate()" (click)="toggle('autoRotate')" matTooltip="Turn by itself" aria-label="Turn by itself"><mat-icon>360</mat-icon><span class="tl" aria-hidden="true">Turn</span></button>
+        <button class="tool" [class.on]="reduceMotion()" [attr.aria-pressed]="reduceMotion()" (click)="toggle('reduceMotion')" matTooltip="Reduce motion: stop turning, particles and the sweep" aria-label="Reduce motion"><mat-icon>motion_photos_paused</mat-icon><span class="tl" aria-hidden="true">Still</span></button>
+        <button class="tool" [class.on]="solids()" [attr.aria-pressed]="solids()" (click)="toggle('solids')" matTooltip="Wireframe solids around Welly" aria-label="Wireframe solids around Welly"><mat-icon>deployed_code</mat-icon><span class="tl" aria-hidden="true">Solids</span></button>
+        <button class="tool narrow-only" (click)="toggleInsights($event)" [attr.aria-expanded]="insightsOpen()" matTooltip="Welly insights" aria-label="Welly insights"><mat-icon>tips_and_updates</mat-icon><span class="tl" aria-hidden="true">Insights</span></button>
+        <button class="tool" [class.on]="!!follow()" (click)="openPicker($event)" [attr.aria-expanded]="picker()" matTooltip="Follow a record" aria-label="Follow a record"><mat-icon>route</mat-icon><span class="tl" aria-hidden="true">Follow</span></button>
+        <a class="tool" routerLink="/cortex/map" [queryParams]="{ view: 'flat' }" matTooltip="Flat map" aria-label="Flat map"><mat-icon>hub</mat-icon><span class="tl" aria-hidden="true">Flat map</span></a>
       </div>
 
       <!-- Bottom: legend filters and traffic speed -->
@@ -318,7 +324,13 @@ interface Prefs { window?: LiveWindow; reduceMotion?: boolean; autoRotate?: bool
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
     /* left rail */
-    .rail { left: 14px; top: 14px; bottom: 84px; width: 248px; padding: 14px 10px 10px 14px; display: flex; flex-direction: column; gap: 10px; overflow: auto; scrollbar-width: thin; }
+    .rail.closed { display: none; }
+    .rail-open { left: 14px; top: 14px; display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; color: var(--text); }
+    .rail-open .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--welly); box-shadow: 0 0 10px var(--welly); }
+    .rail-open mat-icon { font-size: 20px; width: 20px; height: 20px; color: var(--muted); }
+    .rail-open:hover mat-icon { color: var(--text); }
+    .hide-rail { margin-left: auto; width: 30px; height: 30px; }
+    .rail { left: 14px; top: 14px; bottom: 84px; width: 288px; padding: 14px 10px 10px 14px; display: flex; flex-direction: column; gap: 10px; overflow: auto; scrollbar-width: thin; }
     .brand { display: flex; align-items: center; gap: 8px; }
     .brand .title { font-family: Sora, Manrope, sans-serif; font-weight: 700; font-size: 17px; letter-spacing: .2px; }
     .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--welly); box-shadow: 0 0 10px var(--welly); }
@@ -333,8 +345,8 @@ interface Prefs { window?: LiveWindow; reduceMotion?: boolean; autoRotate?: bool
     .insight b { color: var(--amber-text); }
     .rail-note { margin: 0; font-size: 12px; color: var(--muted); }
     .follow-btn { align-self: stretch; justify-content: center; }
-    .narrow-only { display: none; }
-    @media (max-width: 900px) { .narrow-only { display: inline-flex; } }
+    .tools .narrow-only { display: none; }
+    @media (max-width: 900px) { .tools .narrow-only { display: inline-grid; } }
     @media (min-width: 901px) { .insp { display: none; } }
     .insights { gap: 6px; }
     .ins { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 12.5px; line-height: 1.4; }
@@ -404,6 +416,9 @@ interface Prefs { window?: LiveWindow; reduceMotion?: boolean; autoRotate?: bool
     .tool:hover { background: var(--hover); color: var(--text); }
     .tool.on { color: var(--text); background: var(--on); }
     .tool mat-icon { font-size: 20px; width: 20px; height: 20px; }
+    /* short visible names under the toolbar icons (the tooltip says more) */
+    .tools .tool { width: auto; min-width: 44px; height: 44px; padding: 3px 6px 2px; grid-auto-flow: row; gap: 1px; align-content: center; }
+    .tools .tool .tl { font-size: 10.5px; font-weight: 700; line-height: 1.1; white-space: nowrap; }
 
     /* bottom */
     .legend { left: 50%; transform: translateX(-50%); bottom: 14px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; padding: 6px 10px; max-width: calc(100% - 28px); }
@@ -449,8 +464,12 @@ interface Prefs { window?: LiveWindow; reduceMotion?: boolean; autoRotate?: bool
     .sub code { font-size: 11px; }
     .gaps li { font-size: 12.5px; color: var(--warn); }
 
+    /* below 1700px the toolbar and the view switch no longer fit side by side: the toolbar takes the next row */
+    @media (min-width: 901px) and (max-width: 1700px) { .tools { top: 66px; } .drawer { top: 120px; } }
     @media (max-width: 900px) {
-      .rail { display: none; }
+      .rail, .rail-open { display: none; }
+      .tools .tool { width: 34px; min-width: 34px; height: 34px; padding: 0; }
+      .tools .tool .tl { display: none; }
       .drawer { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; max-height: 55%; }
       .live.drawer-open .legend { display: none; }
       .tools { right: 10px; top: 58px; max-width: calc(100% - 20px); }
@@ -511,6 +530,7 @@ export class CortexLiveComponent implements OnInit, AfterViewInit {
   reduceMotion = signal(this.prefs.reduceMotion ?? !!this.media?.matches);
   autoRotate = signal(this.prefs.autoRotate ?? true);
   solids = signal(this.prefs.solids ?? true);
+  railOpen = signal(this.prefs.railOpen ?? true);
   speed = signal(this.prefs.speed ?? 1);
   query = signal('');
   readonly windows: LiveWindow[] = ['live', 'today', 'd30'];
@@ -635,7 +655,7 @@ export class CortexLiveComponent implements OnInit, AfterViewInit {
     effect(() => {
       const sc = this.scene; if (!sc) return;
       sc.hidden = this.hidden(); sc.health = this.health(); sc.reduceMotion = this.reduceMotion(); sc.autoRotate = this.autoRotate();
-      sc.solids = this.solids(); sc.speed = this.speed(); sc.focus = this.selected(); sc.rightInset = this.selected() ? 344 : 0; sc.light = this.light(); sc.wellyLayer = !this.hidden().has('welly');
+      sc.solids = this.solids(); sc.speed = this.speed(); sc.focus = this.selected(); sc.rightInset = this.selected() ? 344 : 0; sc.leftInset = this.railOpen() ? 316 : 0; sc.light = this.light(); sc.wellyLayer = !this.hidden().has('welly');
       sc.matches = new Set(this.matchList().filter(m => m.kind === 'node').map(m => m.id));
       const p = this.matchList().filter(m => m.kind === 'process').map(m => this.g()?.processes.find(x => x.id === m.id)).filter(Boolean) as LiveProcess[];
       p.forEach(x => x.nodes.forEach(n => sc.matches.add(n)));
@@ -946,6 +966,11 @@ export class CortexLiveComponent implements OnInit, AfterViewInit {
   }
 
   setSpeed(v: number) { this.speed.set(v); }
+
+  setRail(open: boolean) {
+    this.railOpen.set(open); writePrefs({ ...readPrefs(), railOpen: open });
+    this.caption.set(open ? 'Summary panel shown.' : 'Summary panel hidden.');
+  }
 
   reset() {
     this.scene?.resetView(); this.query.set(''); this.close(false);

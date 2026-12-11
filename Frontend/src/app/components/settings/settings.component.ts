@@ -44,10 +44,15 @@ import { PodUploaderComponent } from './pod-uploader.component';
 import { CreditorAdminComponent } from '../finance/creditor-admin.component';
 import { DocumentTemplatesComponent } from '../admin/document-templates/document-templates.component';
 import { ClientLocationsComponent } from '../admin/client-locations/client-locations.component';
+import { IntegrationsComponent } from '../admin/integrations/integrations.component';
+import { PbxAdminComponent } from '../admin/pbx/pbx-admin.component';
+import { AiWorkersComponent } from '../admin/ai-workers/ai-workers.component';
+import { ArchiveOwnersComponent } from '../archives/archive-owners.component';
 import { CompanyBrandingComponent } from '../admin/company-branding/company-branding.component';
 import { ProjectCheckerComponent } from '../admin/project-checker/project-checker.component';
 import { SystemChecksComponent } from './system-checks.component';
 import { FinanceCashflowComponent } from '../finance/finance-cashflow.component';
+import { CashflowSettingsComponent } from '../finance/cashflow-settings.component';
 import { SETTINGS_SECTIONS, SettingsSlug, groupSections, settingsSection } from './settings-sections';
 import * as XLSX from 'xlsx';
 
@@ -89,10 +94,15 @@ import * as XLSX from 'xlsx';
     CreditorAdminComponent,
     DocumentTemplatesComponent,
     ClientLocationsComponent,
+    IntegrationsComponent,
+    PbxAdminComponent,
+    AiWorkersComponent,
+    ArchiveOwnersComponent,
     CompanyBrandingComponent,
     ProjectCheckerComponent,
     SystemChecksComponent,
-    FinanceCashflowComponent
+    FinanceCashflowComponent,
+    CashflowSettingsComponent
   ],
   template: `
     <app-navbar></app-navbar>
@@ -161,6 +171,7 @@ import * as XLSX from 'xlsx';
         <!-- Cashflow (admin override; Treasury keeps it day to day) -->
         @case ('cashflow') {
           <div class="tab-content">
+            <app-cashflow-settings></app-cashflow-settings>
             <app-finance-cashflow (openBatch)="openCashflowPack($event)"></app-finance-cashflow>
           </div>
         }
@@ -206,6 +217,32 @@ import * as XLSX from 'xlsx';
           </div>
         }
 
+        <!-- Integrations & API keys -->
+        @case ('pbx') {
+          <div class="tab-content">
+            <app-pbx-admin></app-pbx-admin>
+          </div>
+        }
+        @case ('integrations') {
+          <div class="tab-content">
+            <app-integrations></app-integrations>
+          </div>
+        }
+
+        <!-- AI models & tasks -->
+        @case ('ai-workers') {
+          <div class="tab-content">
+            <app-ai-workers></app-ai-workers>
+          </div>
+        }
+
+        <!-- Email archive owners (Overseer) -->
+        @case ('archive-owners') {
+          <div class="tab-content">
+            <app-archive-owners [embedded]="true"></app-archive-owners>
+          </div>
+        }
+
         <!-- Dashboard Gallery Tab -->
         @case ('gallery') {
           <div class="tab-content">
@@ -225,14 +262,16 @@ import * as XLSX from 'xlsx';
                 </button>
                 <input #galleryFileInput type="file" accept="image/*" hidden multiple
                        (change)="onGalleryFileSelected($event)" />
-                <button mat-stroked-button color="warn"
+                <span class="gallery-count">{{ galleryImages.length }} / {{ galleryMax }} images</span>
+                <!-- Kept well away from Upload (design review Dec 2026) and asks first -->
+                <button mat-stroked-button color="warn" class="gallery-delete-all"
                         (click)="deleteAllDashboardImages()"
                         [disabled]="galleryUploading || galleryOptimizing || galleryImages.length === 0"
                         matTooltip="Remove every image from the slideshow">
                   <mat-icon>delete_sweep</mat-icon>
                   Delete all
                 </button>
-                <span class="gallery-count">{{ galleryImages.length }} / {{ galleryMax }} images</span>
+
                 @if (galleryUploading || galleryOptimizing) {
                   <mat-spinner diameter="24"></mat-spinner>
                 }
@@ -481,8 +520,9 @@ import * as XLSX from 'xlsx';
                           <img class="sig-thumb" [appSecureSrc]="signatureUrl(user)" alt="Signature" matTooltip="Click to view, redraw or replace" (click)="openSignature(user)">
                           <button mat-icon-button class="sig-x" matTooltip="Remove signature" aria-label="Remove signature" (click)="removeSignature(user)"><mat-icon>close</mat-icon></button>
                         } @else {
-                          <button mat-stroked-button class="sig-add" matTooltip="Draw a signature on screen for this user" (click)="openSignature(user)"><mat-icon>gesture</mat-icon> Sign</button>
-                          <button mat-stroked-button class="sig-add" matTooltip="Upload a PNG/JPEG of the signature" (click)="sigInput.click()" [disabled]="sigBusy === user.userId"><mat-icon>upload</mat-icon> {{ sigBusy === user.userId ? 'Uploading…' : 'Upload' }}</button>
+                          <!-- Icon buttons so Status and Actions fit without scrolling sideways (design review Dec 2026) -->
+                          <button mat-icon-button class="sig-ic" matTooltip="Draw a signature on screen for this user" aria-label="Draw a signature" (click)="openSignature(user)"><mat-icon>gesture</mat-icon></button>
+                          <button mat-icon-button class="sig-ic" [matTooltip]="sigBusy === user.userId ? 'Uploading…' : 'Upload a PNG/JPEG of the signature'" aria-label="Upload a signature" (click)="sigInput.click()" [disabled]="sigBusy === user.userId"><mat-icon>{{ sigBusy === user.userId ? 'hourglass_top' : 'upload' }}</mat-icon></button>
                         }
                         <input #sigInput type="file" accept="image/png,image/jpeg,image/webp" hidden (change)="uploadSignature(user, $event)">
                       </div>
@@ -745,44 +785,32 @@ import * as XLSX from 'xlsx';
               } @else if (logs.length === 0) {
                 <app-empty-state icon="history" title="No logs found" message="System activity logs will appear here"></app-empty-state>
               } @else {
-                <div class="logs-timeline">
-                  @for (log of paginatedLogs; track log.id) {
-                    <div class="log-item" [class.log-warning]="log.severity === 'warning'" [class.log-error]="log.severity === 'error' || log.severity === 'critical'" [class.log-failed]="!log.isSuccess">
-                      <div class="log-icon" [style.background]="getCategoryColor(log.category)">
-                        <mat-icon>{{ getCategoryIcon(log.category) }}</mat-icon>
-                      </div>
-                      <div class="log-content">
-                        <div class="log-header">
-                          <span class="log-action">{{ log.action }}</span>
-                          <div class="log-badges">
-                            <span class="log-category" [style.background]="getCategoryColor(log.category) + '20'" [style.color]="getCategoryColor(log.category)">{{ log.category | titlecase }}</span>
-                            @if (log.severity && log.severity !== 'info') {
-                              <span class="log-severity" [class]="'severity-' + log.severity">{{ log.severity | titlecase }}</span>
-                            }
-                            @if (!log.isSuccess) {
-                              <span class="log-failed-badge">Failed</span>
-                            }
-                          </div>
-                        </div>
-                        <p class="log-description">{{ log.description }}</p>
-                        @if (log.errorMessage) {
-                          <p class="log-error-message"><mat-icon>error</mat-icon> {{ log.errorMessage }}</p>
-                        }
-                        <div class="log-meta">
-                          @if (log.userName) {
-                            <span><mat-icon>person</mat-icon> {{ log.userName }}</span>
-                          }
-                          @if (log.userRole) {
-                            <span class="user-role-badge">{{ log.userRole }}</span>
-                          }
-                          <span><mat-icon>schedule</mat-icon> {{ formatDateTime(log.timestamp) }}</span>
-                          @if (log.ipAddress) {
-                            <span><mat-icon>computer</mat-icon> {{ log.ipAddress }}</span>
-                          }
-                        </div>
-                      </div>
-                    </div>
-                  }
+                <!-- One row per entry, so a page of logs can be scanned (design review Dec 2026) -->
+                <div class="logs-table-wrap">
+                  <table class="app-table logs-table">
+                    <thead>
+                      <tr><th>When</th><th>Category</th><th>Action</th><th>Details</th><th>User</th><th>IP</th></tr>
+                    </thead>
+                    <tbody>
+                      @for (log of paginatedLogs; track log.id) {
+                        <tr [class.log-warning]="log.severity === 'warning'" [class.log-error]="log.severity === 'error' || log.severity === 'critical'" [class.log-failed]="!log.isSuccess">
+                          <td class="lt-when">{{ formatDateTime(log.timestamp) }}</td>
+                          <td><span class="log-category" [style.background]="getCategoryColor(log.category) + '20'" [style.color]="getCategoryColor(log.category)">{{ log.category | titlecase }}</span></td>
+                          <td class="lt-action">
+                            {{ log.action }}
+                            @if (log.severity && log.severity !== 'info') { <span class="log-severity" [class]="'severity-' + log.severity">{{ log.severity | titlecase }}</span> }
+                            @if (!log.isSuccess) { <span class="log-failed-badge">Failed</span> }
+                          </td>
+                          <td class="lt-desc">
+                            {{ log.description }}
+                            @if (log.errorMessage) { <small class="lt-err">{{ log.errorMessage }}</small> }
+                          </td>
+                          <td class="lt-user">{{ log.userName || '—' }}@if (log.userRole) { <small>{{ log.userRole }}</small> }</td>
+                          <td class="lt-ip">{{ log.ipAddress || '—' }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
                 </div>
                 <mat-paginator
                   [length]="logs.length"
@@ -1423,8 +1451,12 @@ import * as XLSX from 'xlsx';
                     <th mat-header-cell *matHeaderCellDef>Password</th>
                     <td mat-cell *matCellDef="let acct">
                       <div class="password-cell">
-                        <code class="password-value" [class.hidden]="!acct._showPassword">{{ acct.password }}</code>
-                        <code class="password-value" [class.hidden]="acct._showPassword">••••••••</code>
+                        <!-- Only put the password in the page once someone asks to see it (design review Dec 2026) -->
+                        @if (acct._showPassword) {
+                          <code class="password-value">{{ acct.password }}</code>
+                        } @else {
+                          <code class="password-value">••••••••</code>
+                        }
                         <button aria-label="Toggle password" mat-icon-button matTooltip="Toggle password" (click)="acct._showPassword = !acct._showPassword" class="toggle-pw-btn">
                           <mat-icon>{{ acct._showPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
                         </button>
@@ -2188,7 +2220,7 @@ import * as XLSX from 'xlsx';
     .tier-tab mat-icon { font-size: 18px; width: 18px; height: 18px; }
     .tier-tab .count { background: var(--color-surface-2); border-radius: 999px; padding: 1px 8px; font-size: var(--text-xs); }
     .tier-tab:hover { border-color: var(--color-primary); }
-    .tier-tab.active { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+    .tier-tab.active { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
     .tier-tab.active .count { background: rgba(255,255,255,.25); color: #fff; }
     .tier-tab.tier-executive.active { background: linear-gradient(135deg, #312e81, #6d28d9); border-color: #6d28d9; }
     .tier-tab.tier-managers.active { background: linear-gradient(135deg, #1d4ed8, #2563eb); border-color: #2563eb; }
@@ -2213,6 +2245,14 @@ import * as XLSX from 'xlsx';
     .sig-cell { display: flex; align-items: center; gap: 4px; }
     .sig-thumb { height: 34px; max-width: 120px; object-fit: contain; background: #fff; border: 1px solid var(--color-line, #e5e7eb); border-radius: 6px; padding: 2px 6px; cursor: pointer; }
     .sig-x { width: 28px; height: 28px; line-height: 28px; mat-icon { font-size: 16px; width: 16px; height: 16px; } }
+    .gallery-delete-all { margin-left: auto; }
+    /* Users table fits its panel: long emails and signatures shrink instead of pushing Status off screen */
+    .users-table td.mat-column-name { max-width: 220px; }
+    .users-table .user-name { min-width: 0; }
+    .users-table .user-name strong, .users-table .user-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .users-table .sig-thumb { max-width: 84px; }
+    .users-table th.mat-mdc-header-cell, .users-table td.mat-mdc-cell { padding-left: 10px; padding-right: 10px; }
+    .sig-ic { width: 34px; height: 34px; padding: 5px; mat-icon { font-size: 20px; width: 20px; height: 20px; } }
     .sig-add { height: 30px; line-height: 30px; font-size: var(--text-xs); padding: 0 10px; mat-icon { font-size: 16px; width: 16px; height: 16px; margin-right: 2px; } }
     .co-chip { font-size: var(--text-xs); font-weight: 700; letter-spacing: .3px; padding: 2px 6px; border-radius: 6px; background: var(--color-surface-2); color: var(--color-text-2); border: 1px solid var(--color-line); }
     tr.tier-row-executive td:first-child { border-left: 3px solid #6d28d9; }
@@ -2392,6 +2432,18 @@ import * as XLSX from 'xlsx';
       gap: 16px;
     }
 
+    .logs-table-wrap { overflow-x: auto; }
+    .logs-table { width: 100%; }
+    .logs-table td { vertical-align: top; padding-top: 6px; padding-bottom: 6px; font-size: var(--text-sm); }
+    .logs-table .lt-when, .logs-table .lt-ip { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-text-2); }
+    .logs-table .lt-ip { font-family: var(--font-mono); font-size: var(--text-xs); }
+    .logs-table .lt-action { font-weight: 650; white-space: nowrap; }
+    .logs-table .lt-action span { margin-left: 4px; }
+    .logs-table .lt-desc { max-width: 520px; overflow-wrap: anywhere; }
+    .logs-table .lt-err { display: block; color: var(--color-danger); }
+    .logs-table .lt-user { white-space: nowrap; }
+    .logs-table tr.log-error td:first-child, .logs-table tr.log-failed td:first-child { box-shadow: inset 3px 0 0 var(--color-danger); }
+    .logs-table tr.log-warning td:first-child { box-shadow: inset 3px 0 0 var(--color-warn); }
     .log-item {
       display: flex;
       gap: 16px;
@@ -4343,8 +4395,13 @@ export class SettingsComponent implements OnInit, OnDestroy {
     });
   }
 
-  deleteAllDashboardImages(): void {
+  async deleteAllDashboardImages(): Promise<void> {
     if (this.galleryImages.length === 0) return;
+    if (!await this.confirmDialog.ask({
+      title: `Delete all ${this.galleryImages.length} slideshow images?`,
+      message: "Every image goes from the Home slideshow. This can't be undone.",
+      confirmText: 'Delete all', danger: true
+    })) return;
     const all = [...this.galleryImages];
     let remaining = all.length;
     all.forEach(img => {

@@ -91,7 +91,8 @@
 
     // While the page scrolls, Welly slides mostly off-screen so it never sits on the content being read.
     &.chat-fab--tucked { transform: translateX(62%); opacity: 0.55; }
-    &.chat-fab--tucked:hover { transform: none; opacity: 1; }
+    &.chat-fab--tucked:hover,
+    &.chat-fab--tucked:focus-within { transform: none; opacity: 1; }
   }
 }
 
@@ -1066,4 +1067,15 @@
   button {
     flex: 1;
   }
+}
+
+/* "Show me" links from Welly's system map */
+.message-places { display: grid; gap: 6px; margin-top: 8px; }
+.message-places .place {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; cursor: pointer;
+  padding: 7px 10px; border-radius: 10px; font: inherit; font-size: var(--text-xs); line-height: 1.35;
+  border: 1px solid var(--color-line, rgba(0,0,0,.12)); background: var(--color-surface, #fff); color: var(--color-text, inherit);
+  mat-icon { font-size: 18px; width: 18px; height: 18px; flex: none; color: #db2777; }
+  &:hover:not(:disabled) { border-color: #db2777; }
+  &:disabled { opacity: .55; cursor: default; }
 }

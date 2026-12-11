@@ -373,7 +373,10 @@ export class FinanceCreditorsAgingComponent implements OnInit {
 
   loadIndex(keep = true): void {
     this.api.apAgingSnapshots().subscribe({
-      next: i => { this.index.set(i); if (keep && this.company()) { const latest = this.latestFor(this.company()!); if (latest && latest.id !== this.snapshotId()) this.loadSnapshot(latest.id); } },
+      next: i => { this.index.set(i);
+        // Open on the first company that has an aging, rather than an empty "Pick a company" (design review Dec 2026).
+        if (!this.company()) { const first = this.withAging()[0]; if (first) { this.pickCompany(first.code); return; } }
+        if (keep && this.company()) { const latest = this.latestFor(this.company()!); if (latest && latest.id !== this.snapshotId()) this.loadSnapshot(latest.id); } },
       error: () => this.toast.error("Couldn't load the creditors aging.")
     });
   }

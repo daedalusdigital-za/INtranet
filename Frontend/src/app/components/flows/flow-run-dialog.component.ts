@@ -6,11 +6,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTabsModule } from '@angular/material/tabs';
-import { FlowCatalog, FlowRunDetail, FlowStep, FlowTask, FlowsService } from '../../services/flows.service';
+import { FlowAuditEvent, FlowCatalog, FlowRunDetail, FlowStep, FlowTask, FlowsService } from '../../services/flows.service';
 import { ToastService } from '../../ui/toast.service';
 import { ConfirmService } from '../../ui/confirm.service';
 import { FlowTaskDialogComponent } from './flow-task-dialog.component';
-import { FlowCanvasComponent } from './flow-canvas.component';
+import { FlowCanvasComponent, TRIGGER_NODE_ID } from './flow-canvas.component';
+import { FlowEditorDialogComponent } from './flow-editor-dialog.component';
 
 /** One run: where it is in the flow, its tasks, the audit timeline and the data it carries. */
 @Component({
@@ -47,14 +48,64 @@ import { FlowCanvasComponent } from './flow-canvas.component';
           }
         </div>
 
-        <mat-tab-group animationDuration="120ms" (selectedIndexChange)="onTab($event)">
+        <mat-tab-group animationDuration="120ms" [(selectedIndex)]="tabIndex" (selectedIndexChange)="onTab($event)">
           <mat-tab label="Map">
+            <div class="rd-mapwrap">
             <div class="rd-map">
               @if (mapReady()) {
                 <app-flow-canvas [steps]="d()!.graph.steps" [startStepId]="d()!.graph.startStepId ?? null" [catalog]="data.catalog" [readonly]="true"
                                  [triggerType]="$any(d()!.summary.triggerSource?.startsWith('event') ? 'event' : d()!.summary.triggerSource === 'schedule' ? 'schedule' : 'manual')"
-                                 [triggerLabel]="d()!.summary.triggerSource || 'manual'" [highlight]="highlight()"></app-flow-canvas>
+                                 [triggerLabel]="d()!.summary.triggerSource || 'manual'" [highlight]="highlight()" [(selectedId)]="selStep"></app-flow-canvas>
               }
+            </div>
+            <!-- The run as a log: click a step to see what it was set to do, what it did, who did it, and the data it produced. -->
+            <aside class="rd-step">
+              @if (selected(); as s) {
+                <div class="rd-step-head">
+                  <mat-icon>{{ iconFor(s) }}</mat-icon>
+                  <div><b>{{ s.name || s.id }}</b><small>{{ typeLabel(s) }} · <code>{{ s.id }}</code></small></div>
+                  <span class="rd-status small" [attr.data-s]="stepWord(s)">{{ stepWord(s) }}</span>
+                </div>
+                @if (canEdit) {
+                  <button mat-stroked-button class="rd-edit" (click)="editStep(s)" matTooltip="Opens the flow editor with this step selected. Changes apply to new runs; this run keeps the version it started with.">
+                    <mat-icon>edit</mat-icon>Edit this step
+                  </button>
+                }
+
+                <h4>What it did</h4>
+                @for (e of stepEvents(s.id); track e.id) {
+                  <div class="rd-sev" [attr.data-t]="e.type">
+                    <div class="rd-ev-head">
+                      @if (e.actorKind === 'welly') { <span class="rd-actor welly"><mat-icon>smart_toy</mat-icon>Welly</span> }
+                      @else if (e.actorKind === 'person') { <span class="rd-actor person"><mat-icon>person</mat-icon>{{ e.userName || 'Person' }}</span> }
+                      <b>{{ e.type }}</b><span class="rd-ev-time">{{ e.occurredAt | date:'dd MMM HH:mm:ss' }}</span>
+                    </div>
+                    <div class="rd-ev-msg">{{ e.message }}</div>
+                    @if (hasData(e)) { <pre class="rd-pre">{{ e.data | json }}</pre> }
+                  </div>
+                } @empty { <p class="rd-empty">This run has not reached this step.</p> }
+
+                @if (stepTasks(s.id).length) {
+                  <h4>People</h4>
+                  @for (t of stepTasks(s.id); track t.id) {
+                    <div class="rd-sev">
+                      <div class="rd-ev-head"><b>{{ t.kind }}</b><span class="rd-ev-time">{{ t.assigneeLabel }}</span><span class="rd-status small" [attr.data-s]="t.status">{{ t.status }}</span></div>
+                      @if (t.completedAt) { <div class="rd-ev-msg">{{ t.status }} by {{ t.completedBy }} · {{ t.completedAt | date:'dd MMM HH:mm' }}@if (t.comment) { — “{{ t.comment }}” }</div> }
+                      @if (t.result && objectKeys(t.result).length) { <small class="rd-kv">@for (k of objectKeys(t.result); track k) { <code>{{ k }}: {{ t.result![k] }}</code> }</small> }
+                      @if (t.status === 'open' || t.status === 'escalated') { <button mat-stroked-button (click)="openTask(t)"><mat-icon>edit</mat-icon>Open task</button> }
+                    </div>
+                  }
+                }
+
+                <h4>Set up to</h4>
+                @for (c of configOf(s); track c.k) {
+                  <div class="rd-cfg"><span>{{ c.k }}</span>@if (c.long) { <pre class="rd-pre">{{ c.v }}</pre> } @else { <code>{{ c.v }}</code> }</div>
+                } @empty { <p class="rd-empty">No settings.</p> }
+                @if (s.nextStepId) { <div class="rd-cfg"><span>then</span><a (click)="selStep = s.nextStepId!">{{ stepName(s.nextStepId) }}</a></div> }
+              } @else {
+                <p class="rd-empty"><mat-icon>touch_app</mat-icon> Click a step on the diagram to see what it did, who did it and the data it produced.</p>
+              }
+            </aside>
             </div>
           </mat-tab>
           <mat-tab [label]="'Tasks (' + d()!.tasks.length + ')'">
@@ -79,7 +130,7 @@ import { FlowCanvasComponent } from './flow-canvas.component';
           <mat-tab [label]="'Timeline (' + d()!.events.length + ')'">
             <div class="rd-timeline">
               @for (e of d()!.events; track e.id) {
-                <div class="rd-ev" [attr.data-t]="e.type">
+                <div class="rd-ev" [attr.data-t]="e.type" [class.link]="!!e.stepId" (click)="e.stepId && showStep(e.stepId)">
                   <span class="rd-ev-dot"></span>
                   <div class="rd-ev-main">
                     <div class="rd-ev-head">
@@ -128,7 +179,18 @@ import { FlowCanvasComponent } from './flow-canvas.component';
     .rd-node { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); padding: 4px 10px; border-radius: 999px; border: 1px solid var(--color-border, var(--color-line)); background: var(--color-surface, var(--color-surface)); color: var(--color-text-3);
       mat-icon { font-size: 15px; width: 15px; height: 15px; }
       &.done { color: #15803d; border-color: #86efac; background: var(--color-ok-soft); } &.current { color: #1d4ed8; border-color: #60a5fa; background: var(--color-primary-soft); font-weight: 600; box-shadow: 0 0 0 2px #bfdbfe; } }
-    .rd-map { height: 50vh; min-height: 360px; padding: 8px 0; }
+    .rd-mapwrap { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 10px; padding: 8px 0; }
+    @media (max-width: 900px) { .rd-mapwrap { grid-template-columns: 1fr; } }
+    .rd-map { height: 56vh; min-height: 360px; }
+    .rd-step { max-height: 56vh; overflow: auto; border: 1px solid var(--color-border, var(--color-line)); border-radius: 10px; padding: 10px 12px; font-size: 13px;
+      h4 { margin: 12px 0 4px; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-3); }
+      .rd-empty { display: flex; gap: 6px; align-items: center; padding: 4px 0; } }
+    .rd-step-head { display: flex; gap: 8px; align-items: center; > mat-icon { color: var(--color-text-2); } > div { flex: 1; display: grid; line-height: 1.3; min-width: 0; } small { font-size: var(--text-xs); color: var(--color-text-3); } code { font-size: var(--text-xs); } }
+    .rd-edit { margin-top: 8px; display: inline-flex; align-items: center; gap: 4px; }
+    .rd-sev { border-left: 2px solid var(--color-border, var(--color-line)); padding: 2px 0 6px 8px; margin-bottom: 4px; button { margin-top: 4px; } }
+    .rd-sev[data-t="step.failed"] { border-color: #dc2626; } .rd-sev[data-t="step.completed"] { border-color: #16a34a; }
+    .rd-cfg { display: grid; grid-template-columns: 110px 1fr; gap: 6px; padding: 2px 0; font-size: var(--text-xs); > span { color: var(--color-text-3); } code { word-break: break-word; } a { cursor: pointer; color: var(--color-primary, #2563eb); } }
+    .rd-ev.link { cursor: pointer; border-radius: 6px; } .rd-ev.link:hover { background: var(--color-surface-2); }
     .rd-list { display: grid; gap: 6px; padding: 8px 0; }
     .rd-task { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--color-border, var(--color-line)); border-radius: 10px; > mat-icon { color: var(--color-text-2); } button { display: inline-flex; align-items: center; gap: 4px; } }
     .rd-task-main { flex: 1; display: grid; line-height: 1.3; b { font-size: 13.5px; } small { font-size: var(--text-xs); color: var(--color-text-3); } .ov { color: #b91c1c; font-weight: 600; } }
@@ -166,6 +228,10 @@ export class FlowRunDialogComponent {
   mapReady = signal(false);
   highlight = signal<Record<string, string>>({});
   changed = false;
+  /** The step open in the side panel (clicked on the diagram, or from the timeline). */
+  selStep: string | null = null;
+  tabIndex = 0;
+  readonly canEdit = this.data.catalog.isDesigner;
   private visited = new Set<string>();
   @ViewChild(FlowCanvasComponent) canvas?: FlowCanvasComponent;
 
@@ -184,6 +250,8 @@ export class FlowRunDialogComponent {
         }
         this.highlight.set(h);
         this.d.set(r);
+        // Open on the step that matters: where it failed, else where it is waiting/running.
+        if (!this.selStep) this.selStep = Object.keys(h).find(k => h[k] === 'failed') ?? Object.keys(h).find(k => h[k] === 'waiting' || h[k] === 'current') ?? null;
         setTimeout(() => this.onTab(0));
       },
       error: () => { this.toast.error('Could not load run'); this.ref.close(false); }
@@ -207,6 +275,31 @@ export class FlowRunDialogComponent {
     if (sum.currentStepId === s.id && (sum.status === 'running' || sum.status === 'waiting')) return 'current';
     if (this.visited.has(s.id)) return 'done';
     return sum.status === 'completed' || sum.status === 'cancelled' || sum.status === 'failed' ? 'skipped' : 'pending';
+  }
+
+  selected(): FlowStep | null { return this.selStep && this.selStep !== TRIGGER_NODE_ID ? this.d()?.graph.steps.find(s => s.id === this.selStep) ?? null : null; }
+  stepEvents(id: string): FlowAuditEvent[] { return this.d()?.events.filter(e => e.stepId === id) ?? []; }
+  stepTasks(id: string): FlowTask[] { return this.d()?.tasks.filter(t => t.stepId === id) ?? []; }
+  stepName(id: string): string { const s = this.d()?.graph.steps.find(x => x.id === id); return s?.name || id; }
+  typeLabel(s: FlowStep): string { return this.data.catalog.stepTypes.find(t => t.type === s.type)?.name ?? s.type; }
+  stepWord(s: FlowStep): string {
+    const h = this.highlight()[s.id];
+    if (h) return h === 'done' ? 'completed' : h === 'current' ? 'running' : h;
+    return this.stepState(s) === 'skipped' ? 'skipped' : 'not reached';
+  }
+  hasData(e: FlowAuditEvent): boolean { return e.data != null && !(typeof e.data === 'object' && !Object.keys(e.data).length); }
+  configOf(s: FlowStep): { k: string; v: string; long: boolean }[] {
+    return Object.entries(s.config ?? {}).filter(([, v]) => v !== null && v !== undefined && v !== '')
+      .map(([k, v]) => { const t = typeof v === 'string' ? v : JSON.stringify(v, null, 1); return { k, v: t, long: t.length > 60 || t.includes('\n') }; });
+  }
+  showStep(id: string) { this.selStep = id; this.tabIndex = 0; this.onTab(0); }
+  editStep(s: FlowStep) {
+    const flowId = this.d()!.summary.flowId;
+    this.api.definition(flowId).subscribe({
+      next: full => this.dialog.open(FlowEditorDialogComponent, { data: { def: full, catalog: this.data.catalog, focusStepId: s.id }, width: '1600px', maxWidth: '94vw', maxHeight: '92vh', disableClose: true, panelClass: 'flow-editor-panel' })
+        .afterClosed().subscribe(d => { if (d) { this.changed = true; this.toast.done('Flow saved — new runs use the change'); } }),
+      error: () => this.toast.error('Could not open the flow')
+    });
   }
 
   iconFor(s: FlowStep) { return this.data.catalog.stepTypes.find(t => t.type === s.type)?.icon ?? 'circle'; }

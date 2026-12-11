@@ -21,23 +21,25 @@ export interface LivePalette {
   text: string; sourceText: string; nodeFill: string; hexTint: number; sourceFill: string; sourceLine: string; select: string;
   personBg: string; gapInk: string; badge: string; grey: string; glow: string; globe: string; orbit: string; orbitDot: string;
   lines: Record<LineType, string>; dept: Record<LiveDept, string>; token: string;
+  /** The small plate behind node names, so lines never run through the text. */
+  plate: string; plateLine: string;
   /** Department label colours on the stage (full strength, 4.5:1 or better). */
   deptText: Record<LiveDept, string>;
 }
 export const PALETTE: Record<'dark' | 'light', LivePalette> = {
   dark: {
-    stage: ['#0D1630', '#050912'], grid: '120,160,255', ring: '140,175,255', sweep: '46,230,182', drop: '160,185,255', shadowA: 0.55, solid: '180,140,255',
+    stage: ['#0D1630', '#050912'], grid: '120,160,255', ring: '140,175,255', sweep: '46,230,182', drop: '160,185,255', shadowA: 0.22, solid: '180,140,255',
     text: '#E8EEFF', sourceText: '#C9D3EE', nodeFill: '10,16,32', hexTint: 0.38, sourceFill: 'rgba(20,30,58,0.95)', sourceLine: '#A3AECB', select: '#FFE9A8',
     personBg: '#0A1020', gapInk: '#1A1000', badge: '#FFB23E', grey: '#59627A', glow: '180,140,255', globe: '232,220,255', orbit: '180,140,255', orbitDot: '#E8DCFF',
-    lines: { auto: '#2EE6B6', human: '#5AA9FF', read: '#A3AECB', gap: '#FFB23E', welly: '#B48CFF' }, token: '#FFD45C',
+    lines: { auto: '#2EE6B6', human: '#5AA9FF', read: '#A3AECB', gap: '#FFB23E', welly: '#B48CFF' }, token: '#FFD45C', plate: 'rgba(8,13,28,0.84)', plateLine: 'rgba(160,185,255,0.22)',
     dept: { ops: '110,190,255', money: '120,235,190', people: '190,150,255' },
     deptText: { ops: '110,190,255', money: '120,235,190', people: '190,150,255' },
   },
   light: {
-    stage: ['#FFFFFF', '#E4EAF6'], grid: '40,70,140', ring: '50,80,160', sweep: '14,159,126', drop: '60,80,130', shadowA: 0.28, solid: '123,79,214',
+    stage: ['#FFFFFF', '#E4EAF6'], grid: '40,70,140', ring: '50,80,160', sweep: '14,159,126', drop: '60,80,130', shadowA: 0.1, solid: '123,79,214',
     text: '#0F1A33', sourceText: '#33405E', nodeFill: '255,255,255', hexTint: 0.24, sourceFill: 'rgba(255,255,255,0.96)', sourceLine: '#5D6A88', select: '#9A6400',
     personBg: '#FFFFFF', gapInk: '#1A1000', badge: '#F0A020', grey: '#A7AFBF', glow: '150,110,240', globe: '90,60,170', orbit: '123,79,214', orbitDot: '#7B4FD6',
-    lines: { auto: '#0E9F7E', human: '#1F6FD1', read: '#5D6A88', gap: '#C27400', welly: '#7B4FD6' }, token: '#C98A00',
+    lines: { auto: '#0E9F7E', human: '#1F6FD1', read: '#5D6A88', gap: '#C27400', welly: '#7B4FD6' }, token: '#C98A00', plate: 'rgba(255,255,255,0.92)', plateLine: 'rgba(30,50,110,0.18)',
     dept: { ops: '30,110,200', money: '16,130,90', people: '120,70,200' },
     deptText: { ops: '20,90,170', money: '10,105,72', people: '100,55,180' },
   },
@@ -271,7 +273,9 @@ export class CortexLiveScene {
   // ── projection ────────────────────────────────────────────────────────────
   private fit() { return Math.min((this.w - this.inset()) / 960, this.h / 760); }
   /** Room the left rail takes on wide screens; the scene centres in what is left. */
-  private inset() { return this.w > 900 ? 262 : 0; }
+  private inset() { return this.w > 900 ? this.leftInset : 0; }
+  /** Set by the page: room the left rail takes (less when it is collapsed). */
+  leftInset = 302;
   /** Set by the page: room the open drawer takes on the right (wide screens only). */
   rightInset = 0;
   private right() { return this.w > 900 ? this.rightInset : 0; }
@@ -384,10 +388,13 @@ export class CortexLiveScene {
     for (const l of list) {
       ctx.font = l.font;
       const w = ctx.measureText(l.text).width, h = parseFloat(/(\d+(?:\.\d+)?)px/.exec(l.font)?.[1] ?? '12') * 1.2;
-      const r = { x0: l.x - w / 2 - 3, y0: l.y - 1, x1: l.x + w / 2 + 3, y1: l.y + h };
+      const r = { x0: l.x - w / 2 - 4, y0: l.y - 1, x1: l.x + w / 2 + 4, y1: l.y + h + 1 };
       if (placed.some(o => r.x0 < o.x1 && r.x1 > o.x0 && r.y0 < o.y1 && r.y1 > o.y0)) { hiddenCount++; continue; }
       placed.push(r);
-      ctx.globalAlpha = l.alpha; ctx.fillStyle = l.color; ctx.fillText(l.text, l.x, l.y);
+      // a plate behind the name, so lines and arrows never run through the text
+      ctx.globalAlpha = Math.min(1, l.alpha + 0.1); ctx.fillStyle = this.pal.plate; ctx.strokeStyle = this.pal.plateLine; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(r.x0 - 2, r.y0 - 1, r.x1 - r.x0 + 4, r.y1 - r.y0 + 1, 5); ctx.fill(); ctx.stroke();
+      ctx.globalAlpha = l.alpha; ctx.fillStyle = l.color; ctx.fillText(l.text, l.x, l.y + 1);
     }
     ctx.globalAlpha = 1;
     this.labels = [];
@@ -429,11 +436,11 @@ export class CortexLiveScene {
   private drawFloor(moving: boolean) {
     const ctx = this.ctx;
     ctx.lineWidth = 1;
-    ctx.strokeStyle = `rgba(${this.pal.grid},0.07)`;
+    ctx.strokeStyle = `rgba(${this.pal.grid},${this.light ? 0.035 : 0.03})`;
     ctx.beginPath();
     for (const ring of this.hex) { ring.forEach((v, i) => { const p = this.project(v); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }); ctx.closePath(); }
     ctx.stroke();
-    for (const [r, a] of [[120, 0.1], [MOD_R, 0.16], [SRC_R, 0.12], [470, 0.08]] as const) {
+    for (const [r, a] of [[120, 0.06], [MOD_R, 0.1], [SRC_R, 0.08], [470, 0.05]] as const) {
       ctx.strokeStyle = `rgba(${this.pal.ring},${a})`;
       ctx.beginPath();
       for (let i = 0; i <= 72; i++) { const t = (i / 72) * Math.PI * 2, p = this.project({ x: r * Math.cos(t), y: FLOOR_Y, z: r * Math.sin(t) }); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }
@@ -480,7 +487,7 @@ export class CortexLiveScene {
     const v = this.pos.get(n.id)!; const ctx = this.ctx;
     const top = this.project(v), foot = this.project({ x: v.x, y: FLOOR_Y, z: v.z });
     const a = (lit && !lit.nodes.has(n.id) ? 0.3 : 1) * this.depthAlpha(top);
-    ctx.setLineDash([1.5, 4]); ctx.lineWidth = 1; ctx.strokeStyle = `rgba(${this.pal.drop},${0.3 * a})`;
+    ctx.setLineDash([1.5, 4]); ctx.lineWidth = 1; ctx.strokeStyle = `rgba(${this.pal.drop},${0.16 * a})`;
     ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.lineTo(foot.x, foot.y); ctx.stroke(); ctx.setLineDash([]);
     const r = (n.kind === 'welly' ? 46 : 22) * foot.s;
     const sh = ctx.createRadialGradient(foot.x, foot.y, 0, foot.x, foot.y, r);
@@ -498,9 +505,9 @@ export class CortexLiveScene {
       for (const [i, j] of edges) { ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[j].x, pts[j].y); }
       ctx.stroke();
     };
-    solid(ICO.v, ICO.e, 112, t, 0.1);
-    solid(OCT.v, OCT.e, 175, -t * 0.7, 0.07);
-    solid(CUBE.v, CUBE.e, 205, t * 0.5, 0.05);
+    solid(ICO.v, ICO.e, 112, t, 0.06);
+    solid(OCT.v, OCT.e, 175, -t * 0.7, 0.04);
+    solid(CUBE.v, CUBE.e, 205, t * 0.5, 0.03);
   }
 
   private edgeColor(type: LineType) {
@@ -518,7 +525,10 @@ export class CortexLiveScene {
   private drawEdge(e: Edge, lit: ReturnType<CortexLiveScene['lit']>) {
     const ctx = this.ctx, color = this.edgeColor(e.type);
     const dim = lit && !lit.edges.has(e.id);
-    const a = (dim ? 0.1 : 1) * this.depthAlpha(e.pts[12]);
+    // unrelated lines all but vanish while something is hovered or selected; at rest the many lines into Welly
+    // and the dotted "reads" stay quiet so the hand-offs between modules read first
+    const rest = !lit ? (e.type === 'welly' ? 0.55 : e.type === 'read' ? 0.6 : 1) : 1;
+    const a = (dim ? 0.05 : rest) * this.depthAlpha(e.pts[12]);
     const bright = lit && lit.edges.has(e.id);
     ctx.globalAlpha = a; ctx.strokeStyle = color; ctx.lineCap = 'round';
     const s = e.pts[12].s / this.fit();
@@ -670,8 +680,8 @@ export class CortexLiveScene {
       ctx.fillStyle = this.pal.orbitDot; ctx.beginPath(); ctx.arc(q.x, q.y, 2.4 * s, 0, Math.PI * 2); ctx.fill();
     }
     this.ring(p, R + 8 * s, 'welly');
-    ctx.font = `700 ${Math.round(15 * Math.max(0.8, s))}px Sora, Manrope, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    ctx.fillStyle = this.pal.text; ctx.fillText('Welly', p.x, p.y + R + 14 * s);
+    this.labels.push({ id: 'welly', text: 'Welly', x: p.x, y: p.y + R + 14 * s, font: `700 ${Math.round(15 * Math.max(0.8, s))}px Sora, Manrope, sans-serif`,
+      color: this.pal.text, alpha, prio: -1e7 });
     ctx.globalAlpha = 1;
     this.nodeHit.push({ id: 'welly', x: p.x, y: p.y, r: R + 6, d: p.d });
   }

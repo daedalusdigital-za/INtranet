@@ -43,13 +43,19 @@ namespace ProjectTracker.API.Controllers.Finance
             var rows = await q.OrderByDescending(r => r.ReceivedAt).Take(500).ToListAsync();
             var counts = await _db.RemittanceEmails.AsNoTracking().GroupBy(r => r.Status).Select(g => new { status = g.Key, n = g.Count() }).ToListAsync();
             var lastScan = await _db.RemittanceScans.AsNoTracking().OrderByDescending(s => s.Id).FirstOrDefaultAsync();
+            var ids = rows.Select(r => r.Id).ToList();
+            var banked = (await (from m in _db.BankMatches.AsNoTracking()
+                                 join t in _db.BankTransactions.AsNoTracking() on m.BankTransactionId equals t.Id
+                                 where m.Status == "Confirmed" && ids.Contains(m.RemittanceEmailId)
+                                 select new { m.RemittanceEmailId, t.TxnDate }).ToListAsync()).ToDictionary(x => x.RemittanceEmailId, x => (DateTime?)x.TxnDate);
             return Ok(new
             {
                 mailboxes = _sweep.Mailboxes, keywords = _sweep.Keywords, lastScan, counts,
                 items = rows.Select(r => new
                 {
                     r.Id, r.Mailbox, r.FromName, r.FromEmail, r.Subject, r.ReceivedAt, r.MatchedOn, r.CustomerCode, r.CustomerName,
-                    r.InvoiceCount, r.MatchedCount, r.TotalAmount, r.MatchedBalance, r.Status, r.Notes, r.ReviewedAt,
+                    r.InvoiceCount, r.MatchedCount, r.TotalAmount, r.MatchedBalance, r.Status, r.Notes, r.ReviewedAt, r.PaymentDate,
+                    bankedOn = banked.GetValueOrDefault(r.Id),
                     attachments = r.Attachments.Select(a => new { a.Id, a.FileName, a.ContentType, a.Size, isPdf = a.ContentType == "application/pdf" || a.FileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) })
                 })
             });

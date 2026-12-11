@@ -51,6 +51,7 @@ import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component'
 import { ChipTone, StatusChipComponent } from '../../ui/status-chip/status-chip.component';
 import { formatDay, isFilterRecord, parseDay, queryText, recordFilters, toQuery } from '../../ui/sub-pages';
 import { SALES_SECTIONS, SalesSlug, salesSection } from './sales-sections';
+import { FinancePacksComponent } from '../finance/finance-packs.component';
 
 // Company definitions
 import { COMPANIES, Company, SalesHistoryRow, SalesHistoryLine, SalesHistoryReconcile, CompanySales, Customer, SalesTripSheetLine, SalesTripSheet, Invoice, Order, IncomingOrderEmail, SalesStats } from './sales.models';
@@ -101,7 +102,8 @@ import { BackOrderStockDialog } from './back-order-stock-dialog.component';
     SkeletonRowsComponent,
     EmptyStateComponent,
     StatusChipComponent,
-    CountUpDirective
+    CountUpDirective,
+    FinancePacksComponent
   ],
   templateUrl: './sales-dashboard.component.html',
   styleUrls: ['./sales-dashboard.component.scss']
@@ -278,6 +280,8 @@ export class SalesDashboardComponent implements OnInit, DoCheck, OnDestroy {
         return toQuery({ q: this.logisticsTripsheetSearch() });
       case 'tender-pricing':
         return toQuery({ tender: this.tenderNoFilter(), q: this.tenderSearch() }, { tender: 'all' });
+      case 'packs':
+        return {}; // the embedded packs list keeps its own filters
     }
   }
 

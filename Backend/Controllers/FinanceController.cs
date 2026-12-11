@@ -41,6 +41,7 @@ namespace ProjectTracker.API.Controllers
         /// companies assigned to them under Admin › Users. The UI greys out the rest.
         /// </summary>
         [HttpGet("company-access")]
+        [RequireModule("finance", "sales", AlsoAllowRoles = "Finance")]
         public async Task<ActionResult> VerifyCompanyAccess(
             [FromServices] Microsoft.Extensions.Caching.Memory.IMemoryCache cache)
         {

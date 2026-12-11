@@ -149,6 +149,9 @@ export class AuthService {
     return perms.includes('exec.dashboard') || perms.includes('cred.director') || perms.includes('cred.bank');
   }
 
+  /** Cortex (the company map) is for admins only; it lives under Admin settings. */
+  get canOpenCortex(): boolean { return this.isAdmin; }
+
   /** Flows is for admins only; it lives under Admin settings. People still act on flow tasks
    *  handed to them from Home ("Flow tasks for you"). */
   get canOpenFlows(): boolean { return this.isAdmin; }

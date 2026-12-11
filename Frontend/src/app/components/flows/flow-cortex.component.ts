@@ -9,9 +9,10 @@ import { CortexApiGap, CortexApiNode, CortexGraph, FlowCatalog, FlowDefinition, 
 import { CORTEX_COMPANIES, CORTEX_EDGES, CORTEX_GAPS, CORTEX_NODES, CORTEX_STREAMS, CortexGap, CortexHow, CortexLayer, CortexNode, CortexStream } from './cortex-model';
 import { BrainEdge, BrainNode, CortexBrainComponent } from './cortex-brain.component';
 import { AppearanceService } from '../../ui/appearance.service';
+import { CxHowComponent } from '../cortex/cortex-kit';
 
 /** A person on the map: from the employee register, or an intranet user who is not on it. */
-interface CortexPerson { key: string; name: string; title: string | null; employeeId: string | null; userId: number | null; flows: FlowDefinition[]; }
+interface CortexPerson { key: string; name: string; title: string | null; employeeId: string | null; userId: number | null; flows: FlowDefinition[]; companies: string[]; }
 
 /** A department node, built from live data. */
 interface DeptNode extends CortexNode { deptId: number; deptName: string; people: CortexPerson[]; }
@@ -31,7 +32,7 @@ const DEPT_Y = 600;
 @Component({
   selector: 'app-flow-cortex',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MatIconModule, MatTooltipModule, CortexBrainComponent],
+  imports: [CommonModule, FormsModule, RouterLink, MatIconModule, MatTooltipModule, CortexBrainComponent, CxHowComponent],
   templateUrl: './flow-cortex.component.html',
   styleUrls: ['./flow-cortex.component.scss']
 })
@@ -40,9 +41,43 @@ export class FlowCortexComponent implements OnInit, OnDestroy {
   private api = inject(FlowsService);
   private snack = inject(MatSnackBar);
   private appearance = inject(AppearanceService);
-  /** Cortex is built for the dark: the whole intranet goes dark while this tab is open, back to normal when you leave. */
-  private releaseDark = this.appearance.holdDark();
+  /** The old all-in-one Cortex was dark; the Cortex module pages ('map', 'work') stay light like the rest of the intranet. */
+  private releaseDark: () => void = () => {};
   ngOnDestroy() { this.releaseDark(); }
+  /** full = the old all-in-one page · map = the Cortex › Map page · work = the gap / hand-off / Welly lists only. */
+  layout = input<'full' | 'map' | 'work'>('full');
+  /** Cortex › Map: open with this node selected and centred (e.g. from a "See in Cortex" link). */
+  initialFocus = input<string | null>(null);
+  /** Cortex › Map: open following this process (a CORTEX_STREAMS key). */
+  initialStream = input<string | null>(null);
+  /** Map layout: the side panel is closed until something is picked, unless opened by hand. */
+  panelOpen = signal(false);
+  showCompanies = signal(false);
+  /** Real operating companies (from users' company links), most people first. */
+  realCompanies = computed(() => this.catalog()?.companies ?? []);
+  /** A company picked in the Companies filter: its teams and people stay lit, the rest dim. */
+  companyPick = signal<string | null>(null);
+  companyCount(deptKey: string, code: string) { return this.people(deptKey).filter(p => p.companies.includes(code)).length; }
+  companyName(code: string) { return this.realCompanies().find(c => c.code === code)?.name ?? code; }
+  panelShown = computed(() => this.layout() !== 'map' || !!this.selected() || this.panelOpen());
+  private focusDone = false;
+  slugOf(label: string) { return label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+  /** Map page: keep ?process= in the address in step with the followed process (cleared when it's cleared). */
+  private streamSeen = false;
+  private _streamUrl = effect(() => {
+    const k = this.stream();
+    if (this.layout() !== 'map') return;
+    if (!this.streamSeen) { this.streamSeen = true; return; }
+    const s = CORTEX_STREAMS.find(x => x.key === k);
+    queueMicrotask(() => this.router.navigate([], { queryParams: { process: s ? this.slugOf(s.label) : null }, queryParamsHandling: 'merge', replaceUrl: true }));
+  });
+  /** A person picked from search: their bubble stays named and in view. */
+  personPick = signal<string | null>(null);
+  private _focus = effect(() => {
+    const k = this.initialFocus(); if (!k || this.focusDone) return;
+    const key = /^\d+$/.test(k) ? 'd:' + k : k.startsWith('dept:') ? 'd:' + k.slice(5) : k;
+    if (this.byKey().get(key)) { this.focusDone = true; queueMicrotask(() => { this.selected.set(key); this.focusNode(key, 1.8); }); }
+  });
   flows = input<FlowDefinition[]>([]);
   templates = input<FlowDefinition[]>([]);
   catalog = input<FlowCatalog | null>(null);
@@ -82,22 +117,24 @@ export class FlowCortexComponent implements OnInit, OnDestroy {
   setZoom(z: 1 | 2 | 3) {
     this.zoom.set(z);
     const s = new Set(this.hidden()); z === 1 ? s.add('dept') : s.delete('dept'); this.hidden.set(s);
-    if (z === 3 && !this.dept()) { const d = this.deptNodes()[0]; if (d) this.selected.set(d.key); }
+    // the Map page waits for a team to be picked; the old page jumped to the first one
+    if (z === 3 && !this.dept() && this.layout() === 'full') { const d = this.deptNodes()[0]; if (d) this.selected.set(d.key); }
     if (z === 1) this.flyTo({ x: 0, y: -40, k: 1.25 });
     else if (z === 2) this.fit();
-    else { const d = this.dept(); if (d) this.focusNode(d.key, 2.4); }
+    else { const d = this.dept(); if (d) this.focusNode(d.key, this.layout() === 'full' ? 2.4 : 1.7); }
   }
 
   /** People of the selected department as small nodes on an arc above its hexagon (People zoom only). */
   personNodes = computed(() => {
     const d = this.dept(); if (!d || this.zoom() !== 3) return [] as { key: string; p: CortexPerson; x: number; y: number; modules: string[] }[];
-    const list = d.people.slice(0, 28);
+    const perRow = this.layout() === 'full' ? 14 : 10;
+    const list = d.people.slice(0, perRow * 3);
     const n = list.length; if (!n) return [];
     const byUser = new Map((this.catalog()?.users ?? []).map(u => [u.id, u]));
     return list.map((p, i) => {
-      const row = i < 14 ? 0 : 1, idx = row ? i - 14 : i, cnt = row ? n - 14 : Math.min(n, 14);
+      const row = Math.floor(i / perRow), idx = i - row * perRow, cnt = Math.min(perRow, n - row * perRow);
       const a = Math.PI + (cnt === 1 ? Math.PI / 2 : (Math.PI * (idx + 0.5)) / cnt);   // 180° → 360° : an arc over the top
-      const r = 78 + row * 34;
+      const r = 80 + row * 36;
       const mods = p.userId != null ? (byUser.get(p.userId)?.modules ?? []) : [];
       return { key: 'p:' + p.key, p, x: Math.max(24, Math.min(1176, d.x + r * Math.cos(a))), y: d.y + r * Math.sin(a) * 0.72, modules: mods };
     });
@@ -125,7 +162,15 @@ export class FlowCortexComponent implements OnInit, OnDestroy {
   graphBusy = signal(false);
   graphError = signal<string | null>(null);
 
-  ngOnInit() { this.loadGraph(); }
+  ngOnInit() {
+    const l = this.layout();
+    if (l === 'full') this.releaseDark = this.appearance.holdDark();
+    if (l === 'map') this.view.set(localStorage.getItem('cortex.map.view') === 'brain' ? 'brain' : 'map');
+    if (l === 'work') this.setView('work');
+    const want = this.initialStream();
+    if (want) this.stream.set(CORTEX_STREAMS.find(s => s.key === want || this.slugOf(s.label) === want)?.key ?? null);
+    this.loadGraph();
+  }
 
   loadGraph() {
     this.graphBusy.set(true); this.graphError.set(null);
@@ -255,7 +300,7 @@ export class FlowCortexComponent implements OnInit, OnDestroy {
   changes = signal<any[]>([]);
   changesBusy = signal(false);
   setView(v: 'brain' | 'map' | 'work') {
-    this.view.set(v); if (v !== 'work') localStorage.setItem('cortex.view', v);
+    this.view.set(v); if (v !== 'work') localStorage.setItem(this.layout() === 'map' ? 'cortex.map.view' : 'cortex.view', v);
     if (v === 'work' && !this.changes().length) this.loadChanges();
   }
 
@@ -343,7 +388,8 @@ export class FlowCortexComponent implements OnInit, OnDestroy {
       .sort((a, b) => ['gap', 'manual', 'read', 'automatic'].indexOf(a.how) - ['gap', 'manual', 'read', 'automatic'].indexOf(b.how) || a.from!.label.localeCompare(b.from!.label));
   });
   handoffCounts = computed(() => this.graph()?.counts.handoffs ?? {});
-  hoCount(k: string): number { return (this.handoffCounts() as Record<string, number | undefined>)[k] ?? 0; }
+  /** Counted over hand-offs between modules only, the same set as the Overview's score. */
+  hoCount(k: string): number { return this.moduleHandoffs().filter(r => r.how === k).length; }
   /** Applied Welly fixes, newest first. */
   appliedFixes = computed(() => (this.graph()?.nodes ?? []).filter(n => n.type === 'suggestion' && n.status === 'applied').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
   /** Blank knowledge slots grouped by what they are attached to, department heads first. */
@@ -358,11 +404,51 @@ export class FlowCortexComponent implements OnInit, OnDestroy {
   }
   /** Jump from the Work view to the node on the map. Accepts a server key or a map key. */
   showOnMap(key: string | null | undefined) {
+    // Cortex › Work lists has no map of its own: open Cortex › Map on that node
+    if (this.layout() === 'work') { const k = key && this.byKey().has(key) ? key : this.mapKeyFor(key ?? null); this.router.navigate(['/cortex/map'], { queryParams: k ? { focus: k } : {} }); return; }
     const k = key && this.byKey().has(key) ? key : this.mapKeyFor(key ?? null);
     if (this.view() === 'work') this.view.set(localStorage.getItem('cortex.view') === 'map' ? 'map' : 'brain');
     if (k) { this.selected.set(k); if (this.view() === 'map') { if (k.startsWith('d:') && this.zoom() === 1) this.setZoom(2); setTimeout(() => this.focusNode(k, 1.8), 30); } }
   }
   blankLimit = signal(40);
+  clip(s: string, n: number) { return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; }
+
+  // ── Cortex › Work lists helpers ──────────────────────────────────────────────
+  /** Code names (FlowEngine.cs…) only when someone asks for them; shared with the System map. */
+  dev = signal((() => { try { return localStorage.getItem('cortex.dev') === '1'; } catch { return false; } })());
+  setDev(on: boolean) { this.dev.set(on); try { localStorage.setItem('cortex.dev', on ? '1' : '0'); } catch { } }
+  /** Red only for gaps that block money or deliveries, grey for flows that never ran, amber for the rest. */
+  gapSeverity(g: CortexApiGap): 'red' | 'amber' | 'grey' {
+    if (g.kind === 'no_events') return 'grey';
+    const money = /finance|books|logistics|sales|debtor|creditor|invoice|pod|deliver|payment/i;
+    if (g.kind === 'not_built' && (money.test(g.on ?? '') || money.test(g.label))) return 'red';
+    return 'amber';
+  }
+  groupSeverity(kind: string) { return kind === 'no_events' ? 'grey' : kind === 'not_built' ? 'red' : 'amber'; }
+  /** "Sales (21 of 41 holders)" → "Sales · 21 of 41 people involved". */
+  ownerText(o: string) { const m = /^(.*?)\s*\((\d+) of (\d+) holders\)$/.exec(o); return m ? `${m[1]} · ${m[2]} of ${m[3]} people involved` : o; }
+  hoFilter = signal<string | null>(null);
+  shownHandoffs = computed(() => { const f = this.hoFilter(); return f ? this.moduleHandoffs().filter(r => r.how === f) : this.moduleHandoffs(); });
+  /** Hand-offs between modules only (steps inside a flow are not hand-offs between modules). */
+  moduleHandoffs = computed(() => this.handoffRows().filter(r => !r.e.from.includes(':') && !r.e.to.includes(':')));
+  /** Knowledge slots per team: department notes, plus the people and roles under each department; the rest is company-wide. */
+  knowledgeByTeam = computed(() => {
+    const nodes = this.graph()?.nodes ?? []; const byKey = this.apiByKey();
+    const slots = nodes.filter(n => n.provenance === 'curated' && ['knowledge', 'responsibilities', 'authority'].includes(n.type));
+    const groups = new Map<string, { key: string; label: string; kind: string; written: number; total: number; next: CortexApiNode | null; rank: number }>();
+    for (const s of slots) {
+      let on = s.parent ? byKey.get(s.parent) : undefined; let hops = 0;
+      while (on && on.type !== 'department' && on.parent && hops++ < 4) on = byKey.get(on.parent);
+      const dept = on?.type === 'department' ? on : null;
+      const key = dept?.key ?? 'company';
+      const g = groups.get(key) ?? { key, label: dept?.label ?? 'Company-wide', kind: dept ? 'team' : 'role', written: 0, total: 0, next: null, rank: dept ? 0 : 1 };
+      g.total++;
+      if (!s.empty) g.written++;
+      else if (!g.next || (dept && s.parent === dept.key && g.next.parent !== dept.key)) g.next = s;   // the team's own note first
+      groups.set(key, g);
+    }
+    return [...groups.values()].sort((a, b) => a.rank - b.rank || (a.written / (a.total || 1)) - (b.written / (b.total || 1)) || a.label.localeCompare(b.label));
+  });
   apiByKeyPublic = computed(() => this.apiByKey());
   howLabelAny(h: string) { return h === 'automatic' || h === 'code' ? 'Automatic' : h === 'manual' ? 'Someone acts' : h === 'read' ? 'Read only' : h === 'gap' ? 'Not built' : h; }
   /** Measured wait on the hand-off into a step (from FlowTasks), if any. */
@@ -396,19 +482,14 @@ export class FlowCortexComponent implements OnInit, OnDestroy {
       return cat.departments.find(d => this.norm(d.name) === n) ?? cat.departments.find(d => this.norm(d.name).startsWith(n) || n.startsWith(this.norm(d.name))) ?? null;
     };
     const put = (id: number, p: CortexPerson) => byDept.set(id, [...(byDept.get(id) ?? []), p]);
-    const placedUsers = new Set<number>();
-    for (const e of cat.employees ?? []) {
-      const u = userByName.get(key(e.name));
-      if (u) placedUsers.add(u.id);
-      const d = deptByName(e.department) ?? cat.departments.find(x => x.id === u?.departmentId) ?? null;
-      if (!d) { unplaced.push(e.name); continue; }
-      const flows = [...(byEmp.get(e.id) ?? [])];
-      for (const f of u ? byUser.get(u.id) ?? [] : []) if (!flows.includes(f)) flows.push(f);
-      put(d.id, { key: 'e:' + e.id, name: e.name, title: e.jobTitle ?? null, employeeId: e.id, userId: u?.id ?? null, flows });
-    }
+    // People on the map are intranet users, each in the department, company and job title on their own account.
+    // Flows pinned to an employee-register entry count for the user linked to it.
+    void userByName; void deptByName;
     for (const u of cat.users) {
-      if (placedUsers.has(u.id) || u.departmentId == null) continue;
-      put(u.departmentId, { key: 'u:' + u.id, name: u.name, title: u.title || u.role, employeeId: null, userId: u.id, flows: byUser.get(u.id) ?? [] });
+      const flows = [...(byUser.get(u.id) ?? [])];
+      for (const f of u.empId ? byEmp.get(u.empId) ?? [] : []) if (!flows.includes(f)) flows.push(f);
+      const deptId = u.departmentId != null && cat.departments.some(d => d.id === u.departmentId) ? u.departmentId : 0;
+      put(deptId, { key: 'u:' + u.id, name: u.name, title: u.title || null, employeeId: u.empId ?? null, userId: u.id, flows, companies: u.companies ?? [] });
     }
     for (const l of byDept.values()) l.sort((a, b) => (b.flows.length ? 1 : 0) - (a.flows.length ? 1 : 0) || a.name.localeCompare(b.name));
     return { byDept, unplaced };
@@ -425,8 +506,8 @@ export class FlowCortexComponent implements OnInit, OnDestroy {
   deptNodes = computed<DeptNode[]>(() => {
     const cat = this.catalog(); if (!cat) return [];
     const count = (id: number) => this.placement().byDept.get(id)?.length ?? 0;
-    const list = cat.departments.filter(d => count(d.id) >= 2 || (count(d.id) === 1 && this.hasOwnFlow(d.name)))
-      .sort((a, b) => (count(b.id) - count(a.id)) || a.name.localeCompare(b.name));
+    const list = [...cat.departments.filter(d => count(d.id) >= 1), ...(count(0) ? [{ id: 0, name: 'No team set', manager: null as string | null }] : [])]
+      .sort((a, b) => (a.id === 0 ? 1 : 0) - (b.id === 0 ? 1 : 0) || (count(b.id) - count(a.id)) || a.name.localeCompare(b.name));
     // Drop a trailing "Department" only where the short name stays unique ("IT Department" → "IT", but not "Finance Department").
     const short = (name: string) => name.replace(/\s+Department$/i, '');
     const clash = (name: string) => list.filter(d => this.norm(short(d.name)) === this.norm(short(name))).length > 1;
@@ -434,7 +515,8 @@ export class FlowCortexComponent implements OnInit, OnDestroy {
     return list.map((d, i) => ({
       key: 'd:' + d.id, deptId: d.id, deptName: d.name, label: clash(d.name) ? d.name : short(d.name), layer: 'dept' as const, icon: 'groups',
       color: DEPT_COLORS[i % DEPT_COLORS.length], x: n === 1 ? 600 : left + (i * (right - left)) / (n - 1), y: DEPT_Y,
-      blurb: d.manager ? `Manager: ${d.manager}` : 'Department', people: this.placement().byDept.get(d.id)!,
+      blurb: d.id === 0 ? 'Intranet users whose account has no department yet. Set it in Admin settings › Users.' : `${this.placement().byDept.get(d.id)!.length} people on the intranet`,
+      people: this.placement().byDept.get(d.id)!,
     }));
   });
 
@@ -515,9 +597,14 @@ export class FlowCortexComponent implements OnInit, OnDestroy {
   /** Centre a node and zoom in on it. */
   focusNode(key: string, k = 2.2) {
     const n = this.byKey().get(key); if (!n) return;
-    this.flyTo({ x: n.x - FlowCortexComponent.W / k / 2, y: n.y - FlowCortexComponent.H / k / 2 + (n.layer === 'dept' && this.zoom() === 3 ? 40 : 0), k });
+    // with people fanned out above a team, aim above it so the top bubbles aren't cut off
+    this.flyTo({ x: n.x - FlowCortexComponent.W / k / 2, y: n.y - FlowCortexComponent.H / k / 2 + (n.layer === 'dept' && this.zoom() === 3 ? (this.layout() === 'full' ? 40 : -70) : 0), k });
   }
-  onWheel(ev: WheelEvent) { ev.preventDefault(); this.stopAnim(); this.zoomBy(ev.deltaY < 0 ? 1.15 : 1 / 1.15, this.toMap(ev)); }
+  /** Scrolling moves the page; only Ctrl/⌘ + scroll (or a trackpad pinch, which sends ctrlKey) zooms the map. */
+  onWheel(ev: WheelEvent) {
+    if (!ev.ctrlKey && !ev.metaKey) return;
+    ev.preventDefault(); this.stopAnim(); this.zoomBy(ev.deltaY < 0 ? 1.15 : 1 / 1.15, this.toMap(ev));
+  }
   onPointerDown(ev: PointerEvent, nodeKey?: string) {
     if (ev.button !== 0) return;
     this.stopAnim();
@@ -605,7 +692,8 @@ export class FlowCortexComponent implements OnInit, OnDestroy {
   humanFlows(key: string) { return this.flowsOf(key).filter(f => !!f.departmentName); }
   activeRuns(key: string) { return this.flowsOf(key).reduce((a, f) => a + f.activeRuns, 0); }
   people(key: string) { return this.deptNodes().find(d => d.key === key)?.people ?? []; }
-  mapped(key: string) { return this.people(key).filter(p => p.flows.length).length; }
+  /** People with a flow that has actually run: the Overview's definition, so both pages give the same number. */
+  mapped(key: string) { return this.people(key).filter(p => p.flows.some(f => (f.runCount ?? 0) > 0)).length; }
 
   // ── gaps, coverage, suggestions ───────────────────────────────────────────
 
@@ -720,6 +808,8 @@ export class FlowCortexComponent implements OnInit, OnDestroy {
     const sn = this.streamNodes();
     if (sn) return sn.has(n.key) ? 'near' : 'dim';
     const f = this.focus();
+    const cp = this.companyPick();
+    if (!f && cp) return n.layer === 'dept' ? (this.companyCount(n.key, cp) ? 'near' : 'dim') : '';
     if (!f) return '';
     return n.key === f.key ? 'focus' : f.set.has(n.key) ? 'near' : 'dim';
   }
@@ -739,7 +829,8 @@ export class FlowCortexComponent implements OnInit, OnDestroy {
     let d = `M${pts[0].x},${pts[0].y}`;
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i];
-      if (a.y === b.y) d += ` Q${(a.x + b.x) / 2},${a.y + (a.x < b.x ? -1 : 1) * Math.min(110, Math.abs(b.x - a.x) * 0.4 + 24)} ${b.x},${b.y}`;
+      // same row: arc well clear of the modules in between (they sit on the same line)
+      if (a.y === b.y) d += ` Q${(a.x + b.x) / 2},${a.y + (a.x < b.x ? -1 : 1) * Math.min(240, Math.abs(b.x - a.x) * 0.45 + 70)} ${b.x},${b.y}`;
       else { const my = (a.y + b.y) / 2; d += ` C${a.x},${my} ${b.x},${my} ${b.x},${b.y}`; }
     }
     return { d, color: s.color, order: pts.map(p => p.key) };
@@ -753,9 +844,9 @@ export class FlowCortexComponent implements OnInit, OnDestroy {
   results = computed(() => {
     const q = this.norm(this.query());
     if (q.length < 2) return [];
-    const out: { icon: string; label: string; sub: string; node: string }[] = [];
+    const out: { icon: string; label: string; sub: string; node: string; person?: string }[] = [];
     for (const n of this.allNodes()) if (this.norm(n.label).includes(q)) out.push({ icon: n.icon, label: n.label, sub: n.layer === 'dept' ? 'Department' : n.layer === 'module' ? 'Module' : 'Source', node: n.key });
-    for (const d of this.deptNodes()) for (const p of d.people) if (this.norm(p.name).includes(q)) out.push({ icon: 'person', label: p.name, sub: `${p.title ?? 'Employee'} · ${d.label}`, node: d.key });
+    for (const d of this.deptNodes()) for (const p of d.people) if (this.norm(p.name).includes(q)) out.push({ icon: 'person', label: p.name, sub: `${p.title ?? 'No job title'} · ${d.label}`, node: d.key, person: p.key });
     for (const f of this.live()) if (this.norm(f.name).includes(q)) {
       const home = this.deptNodes().find(d => this.flowsOf(d.key).includes(f)) ?? CORTEX_NODES.find(m => this.flowsOf(m.key).includes(f) && m.key !== 'flows');
       out.push({ icon: 'account_tree', label: f.name, sub: `Flow · ${home?.label ?? 'Flows'}`, node: home?.key ?? 'flows' });
@@ -769,7 +860,17 @@ export class FlowCortexComponent implements OnInit, OnDestroy {
     this.selected.set(key);
     if (key.startsWith('d:')) { if (this.zoom() !== 3) this.setZoom(3); this.focusNode(key, 2.4); } else this.focusNode(key, 2.2);
   }
-  pick(r: { node: string }) { this.selected.set(r.node); this.query.set(''); this.focusNode(r.node, 1.8); }
+  pick(r: { node: string; person?: string }) {
+    this.selected.set(r.node); this.query.set('');
+    if (!r.person) { this.personPick.set(null); this.focusNode(r.node, 1.8); return; }
+    // a person: open their team's people and go to them, not just to the team
+    if (this.hidden().has('dept')) this.toggleLayer('dept');
+    this.zoom.set(3); this.personPick.set('p:' + r.person);
+    setTimeout(() => {
+      const pn = this.personNodes().find(x => x.key === 'p:' + r.person);
+      if (pn) { const k = 2.4; this.flyTo({ x: pn.x - FlowCortexComponent.W / k / 2, y: pn.y - FlowCortexComponent.H / k / 2, k }); } else this.focusNode(r.node, 1.8);
+    }, 40);
+  }
   toggleStream(key: string) { this.stream.set(this.stream() === key ? null : key); }
   toggleLayer(l: CortexLayer) { const s = new Set(this.hidden()); s.has(l) ? s.delete(l) : s.add(l); this.hidden.set(s); }
 

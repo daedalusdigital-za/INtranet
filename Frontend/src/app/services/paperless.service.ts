@@ -830,9 +830,34 @@ export class PaperlessService {
   /** Load the current user's Paperless inbox (assigned / shared docs). */
   loadInbox(): void {
     this.http.get<PaperlessInboxItem[]>(`${this.apiUrl}/inbox`).subscribe({
-      next: (items) => this.inbox.set(items || []),
+      next: (items) => {
+        const prev = this.inbox();
+        this.inbox.set(items || []);
+        // Something new landed in the inbox (shared / assigned after we loaded): pull the
+        // document list too, otherwise the viewer can't find it when it's opened.
+        if ((items || []).some(i => !prev.some(p => p.id === i.id))) this.loadFromServer();
+      },
       error: () => { /* not signed in — leave empty */ }
     });
+  }
+
+  /**
+   * Open a document by id from a notification / deep link. Refreshes the list from the
+   * server first (the share may have happened after this tab loaded), then opens the
+   * viewer. Resolves false when the document is not (or no longer) visible to the user.
+   */
+  async openShared(id: string): Promise<boolean> {
+    if (!id) return false;
+    if (!this.docs().some(d => d.id === id)) {
+      try {
+        const dtos = await this.http.get<PaperlessDto[]>(this.apiUrl).toPromise();
+        this.docs.set((dtos || []).map(dto => this.fromDto(dto)));
+      } catch { /* offline */ }
+      this.loadInbox();
+    }
+    if (!this.docs().some(d => d.id === id)) { this.open('right'); return false; }
+    this.openInViewer(id);
+    return true;
   }
 
   /** Map a server DTO to the client document model. */

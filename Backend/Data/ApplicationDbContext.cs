@@ -113,6 +113,8 @@ namespace ProjectTracker.API.Data
         public DbSet<Models.Logistics.ScrapRecord> ScrapRecords { get; set; }
         public DbSet<Models.Logistics.StockIssue> StockIssues { get; set; }
         public DbSet<Models.Logistics.WarehouseStockMovement> WarehouseStockMovements { get; set; }
+        public DbSet<Models.Logistics.UndeliveredReturn> UndeliveredReturns { get; set; }
+        public DbSet<Models.Logistics.UndeliveredReturnLine> UndeliveredReturnLines { get; set; }
         public DbSet<Models.Logistics.Invoice> Invoices { get; set; }
         public DbSet<Models.Logistics.InvoiceLineItem> InvoiceLineItems { get; set; }
         public DbSet<Models.Logistics.VehicleMaintenance> VehicleMaintenance { get; set; }
@@ -292,9 +294,30 @@ namespace ProjectTracker.API.Data
         public DbSet<Models.Finance.Creditors.PaymentBatchEvent> PaymentBatchEvents { get; set; }
         public DbSet<Models.Finance.Creditors.CreditorCashflowBalance> CreditorCashflowBalances { get; set; }
         public DbSet<Models.Finance.Creditors.CreditorCashflowLine> CreditorCashflowLines { get; set; }
+        public DbSet<Models.Finance.Creditors.CreditorBankAccount> CreditorBankAccounts { get; set; }
+        public DbSet<Models.Finance.Creditors.VaultFile> VaultFiles { get; set; }
+        public DbSet<Models.Finance.Creditors.BankTransaction> BankTransactions { get; set; }
+        public DbSet<Models.Finance.Creditors.BankMatch> BankMatches { get; set; }
+        public DbSet<Models.Finance.Creditors.VaultFileDownload> VaultFileDownloads { get; set; }
+        public DbSet<Models.Finance.Creditors.VaultShareLink> VaultShareLinks { get; set; }
         public DbSet<Models.Finance.Creditors.ApAgingSnapshot> ApAgingSnapshots { get; set; }
         public DbSet<Models.Finance.Creditors.ApAgingVendor> ApAgingVendors { get; set; }
         public DbSet<Models.Finance.Creditors.ApAgingDocument> ApAgingDocuments { get; set; }
+        public DbSet<Models.Welly.ShadowSubject> ShadowSubjects { get; set; }
+        public DbSet<Models.Welly.ShadowEvent> ShadowEvents { get; set; }
+        public DbSet<Models.Welly.ShadowSegment> ShadowSegments { get; set; }
+        public DbSet<Models.AI.AiModel> AiModels { get; set; }
+        public DbSet<Models.AI.AiTaskAssignment> AiTaskAssignments { get; set; }
+        public DbSet<Models.AI.AiJob> AiJobs { get; set; }
+        public DbSet<Models.AI.AiProposal> AiProposals { get; set; }
+        public DbSet<Models.Network.NetworkDevice> NetworkDevices { get; set; }
+        public DbSet<Models.Network.NetworkScan> NetworkScans { get; set; }
+        public DbSet<Models.Pbx.PbxCoachingSession> PbxCoachingSessions { get; set; }
+        public DbSet<Models.Pbx.PbxRecordingPlay> PbxRecordingPlays { get; set; }
+        public DbSet<Models.Pbx.CallTranscript> CallTranscripts { get; set; }
+        public DbSet<Models.Network.NetworkSighting> NetworkSightings { get; set; }
+        public DbSet<Models.Archives.EmailArchiveLink> EmailArchiveLinks { get; set; }
+        public DbSet<Models.Archives.EmailArchiveLinkEvent> EmailArchiveLinkEvents { get; set; }
         public DbSet<QuotationRequest> QuotationRequests { get; set; }
         public DbSet<QuotationRequestFile> QuotationRequestFiles { get; set; }
 
@@ -332,6 +355,33 @@ namespace ProjectTracker.API.Data
             {
                 e.HasIndex(x => new { x.CompanyCode, x.AsAt });
                 e.Property(x => x.Balance).HasPrecision(18, 2);
+            });
+            modelBuilder.Entity<Models.Finance.Creditors.BankTransaction>(e =>
+            {
+                e.HasIndex(x => new { x.BankAccountId, x.LineHash }).IsUnique();
+                e.HasIndex(x => new { x.CompanyCode, x.TxnDate });
+                e.HasIndex(x => x.VaultFileId);
+                e.Property(x => x.Amount).HasPrecision(18, 2);
+                e.Property(x => x.Balance).HasPrecision(18, 2);
+            });
+            modelBuilder.Entity<Models.AI.AiModel>(e => { e.HasIndex(x => x.Name).IsUnique(); });
+            modelBuilder.Entity<Models.AI.AiTaskAssignment>(e =>
+            {
+                e.HasIndex(x => x.TaskKey).IsUnique();
+                e.HasOne(x => x.Model).WithMany().HasForeignKey(x => x.ModelId).OnDelete(DeleteBehavior.SetNull);
+                e.HasOne(x => x.FallbackModel).WithMany().HasForeignKey(x => x.FallbackModelId).OnDelete(DeleteBehavior.NoAction);
+            });
+            modelBuilder.Entity<Models.AI.AiJob>(e =>
+            {
+                e.HasIndex(x => new { x.Status, x.Priority, x.CreatedAt });
+                e.HasIndex(x => x.TaskKey);
+                e.HasIndex(x => x.FinishedAt);
+                e.HasOne(x => x.Model).WithMany().HasForeignKey(x => x.ModelId).OnDelete(DeleteBehavior.SetNull);
+            });
+            modelBuilder.Entity<Models.Finance.Creditors.BankMatch>(e =>
+            {
+                e.HasIndex(x => new { x.BankTransactionId, x.RemittanceEmailId }).IsUnique();
+                e.HasIndex(x => x.RemittanceEmailId);
             });
             modelBuilder.Entity<Models.Finance.Creditors.CreditorCashflowLine>(e =>
             {

@@ -190,6 +190,7 @@ namespace ProjectTracker.API.Extensions
             services.AddSignalR();
             services.AddMemoryCache();
             services.AddHttpClient();
+            services.AddScoped<ProjectTracker.API.Services.Finance.VaultFileService>();
 
             services.AddScoped<INotificationBroadcaster, NotificationBroadcaster>();
             services.AddSingleton<IAttachmentStorageService, AttachmentStorageService>();
@@ -217,6 +218,10 @@ namespace ProjectTracker.API.Extensions
             // Finance: nightly (00:00) remittance-advice sweep of the finance mailbox(es) + manual "scan now"
             services.AddSingleton<Services.Finance.IRemittanceSweepService, Services.Finance.RemittanceSweepService>();
             services.AddHostedService<Services.Finance.RemittanceSweepScheduler>();
+            // Bank statement lines: one instance is both the queue the controllers write to and the background reader.
+            services.AddScoped<Services.Finance.BankMatchService>();
+            services.AddSingleton<Services.Finance.BankStatementLinesService>();
+            services.AddHostedService(sp => sp.GetRequiredService<Services.Finance.BankStatementLinesService>());
             // Booking intake shared by ops, CSV, API and the client portal (same validation everywhere)
             services.AddScoped<Services.Logistics.IBookingIntakeService, Services.Logistics.BookingIntakeService>();
             // Rocket Freight client portal tokens (separate audience, see AddAppAuthentication)
@@ -233,6 +238,18 @@ namespace ProjectTracker.API.Extensions
         {
             // CarTrack GPS tracking
             services.AddHttpClient<ICarTrackService, CarTrackService>();
+            // Grandstream UCM phone system: live extensions/calls and call-history sync (off until set up under Integrations).
+            services.AddSingleton<Services.Pbx.UcmClient>();
+            services.AddSingleton<Services.Network.RuijieSwitchClient>();
+            services.AddSingleton<Services.Network.SwitchMapService>();
+            services.AddHostedService(sp => sp.GetRequiredService<Services.Network.SwitchMapService>());
+            services.AddSingleton<Services.Pbx.UcmSyncService>();
+            services.AddHostedService(sp => sp.GetRequiredService<Services.Pbx.UcmSyncService>());
+            services.AddSingleton<Services.Pbx.SynologyClient>();
+            services.AddSingleton<Services.Pbx.RecordingFilerService>();
+            services.AddHostedService(sp => sp.GetRequiredService<Services.Pbx.RecordingFilerService>());
+            services.AddSingleton<Services.Pbx.CallTranscriberService>();
+            services.AddHostedService(sp => sp.GetRequiredService<Services.Pbx.CallTranscriberService>());
 
             // School Delivery Management (SDM) integration for the Sanitary Pads project
             services.Configure<Services.SchoolDelivery.SchoolDeliveryOptions>(
@@ -298,9 +315,12 @@ namespace ProjectTracker.API.Extensions
 
             // Flows: automated business processes (engine, data sources, event bus, scheduler)
             services.AddScoped<Services.Flows.IFlowEngine, Services.Flows.FlowEngine>();
+            services.AddSingleton<Services.Welly.ISystemMapService, Services.Welly.SystemMapService>();
             services.AddScoped<Services.Cortex.CortexGraphBuilder>();
             services.AddScoped<Services.Cortex.CortexFixService>();
             services.AddHostedService<Services.Cortex.CortexMaintenanceService>();
+            services.AddScoped<Services.Welly.ShadowGrouper>();
+            services.AddHostedService<Services.Welly.ShadowRetentionService>();
             services.AddScoped<Services.Flows.IFlowDataSources, Services.Flows.FlowDataSources>();
             services.AddSingleton<Services.Flows.IFlowEventPublisher, Services.Flows.FlowEventPublisher>();
             services.AddSingleton<Services.Flows.IPodHandoff, Services.Flows.PodHandoffService>();
@@ -331,6 +351,21 @@ namespace ProjectTracker.API.Extensions
             services.AddSingleton<IClaudeAIService, ClaudeAIService>();
             services.AddSingleton<ILocalLlmService, LocalLlmService>();
             services.AddScoped<IAIActionService, AIActionService>();
+            // AI workers: named models (local boxes / Claude), task → model assignments, background job queue
+            services.AddHttpClient("ai-model");
+            services.AddSingleton<Services.AI.IAiModelRouter, Services.AI.AiModelRouter>();
+            // AI insights: AI flows + Home widgets (all off until an admin switches them on)
+            services.AddSingleton<Services.AI.IAiInsightsService, Services.AI.AiInsightsService>();
+            services.AddHostedService<Services.AI.AiInsightsSeeder>();
+            // AI workers: each takes over a routine people do by hand; all off until an admin switches them on.
+            foreach (var w in Services.AI.AiWorkerList.All) services.AddSingleton(w);
+            services.AddSingleton<Services.AI.AiWorkerHost>();
+            services.AddSingleton<Services.AI.IAiWorkerHost>(sp => sp.GetRequiredService<Services.AI.AiWorkerHost>());
+            services.AddHostedService(sp => sp.GetRequiredService<Services.AI.AiWorkerHost>());
+            services.AddSingleton<Services.AI.IAiJobService, Services.AI.AiJobService>();
+            services.AddHostedService<Services.AI.AiJobRunner>();
+            // Overseer: links NAS email archives to their owners (admin-started background scan).
+            services.AddSingleton<Services.Archives.IArchiveOwnerScanner, Services.Archives.ArchiveOwnerScanner>();
             return services;
         }
 

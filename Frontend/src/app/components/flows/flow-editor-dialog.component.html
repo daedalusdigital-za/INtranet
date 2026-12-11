@@ -101,9 +101,21 @@
                   </mat-form-field>
                   @for (d of catalog.dataSources; track d.key) { @if (d.key === trigger.dataSource) { <p class="fe-hint"><mat-icon>info</mat-icon>{{ d.description }}</p> } }
                   <div class="fe-grid-2">
-                    <mat-form-field appearance="outline"><mat-label>Check every (min)</mat-label><input matInput type="number" min="1" [(ngModel)]="trigger.intervalMinutes" /></mat-form-field>
-                    <mat-form-field appearance="outline"><mat-label>Hours threshold</mat-label><input matInput type="number" [(ngModel)]="triggerParamsHours" placeholder="24" /></mat-form-field>
+                    <mat-form-field appearance="outline"><mat-label>When</mat-label>
+                      <mat-select [(ngModel)]="scheduleMode"><mat-option value="interval">Every few minutes</mat-option><mat-option value="daily">Once a day</mat-option></mat-select>
+                    </mat-form-field>
+                    @if (scheduleMode === 'daily') {
+                      <mat-form-field appearance="outline"><mat-label>Time (SA)</mat-label><input matInput type="time" [(ngModel)]="trigger.dailyAt" /></mat-form-field>
+                    } @else {
+                      <mat-form-field appearance="outline"><mat-label>Check every (min)</mat-label><input matInput type="number" min="1" [(ngModel)]="trigger.intervalMinutes" /></mat-form-field>
+                    }
                   </div>
+                  @if (scheduleMode === 'daily') { <mat-checkbox [(ngModel)]="trigger.weekdaysOnly">Weekdays only (skip Saturday and Sunday)</mat-checkbox> }
+                  @if (trigger.dataSource === 'stock_not_updated') {
+                    <mat-form-field appearance="outline" class="full"><mat-label>Warn after (weekdays without an update)</mat-label><input matInput type="number" min="1" [(ngModel)]="triggerParamsDays" placeholder="3" /></mat-form-field>
+                  } @else {
+                    <mat-form-field appearance="outline" class="full"><mat-label>Hours threshold</mat-label><input matInput type="number" [(ngModel)]="triggerParamsHours" placeholder="24" /></mat-form-field>
+                  }
                 }
                 @if (triggerType !== 'manual') {
                   <mat-checkbox [(ngModel)]="trigger.dedupeByEntity">One open run per record</mat-checkbox>
@@ -151,6 +163,32 @@
                     <ng-container *ngTemplateOutlet="nextPicker; context: { $implicit: s }"></ng-container>
                   }
 
+                  @case ('ai_worker') {
+                    <p class="fe-help">Starts an AI worker (Admin settings → AI models &amp; tasks → AI workers). The run does not wait: what the worker does or prepares appears in the <b>Welly inbox</b>. Switching this flow on or off switches the worker on or off.</p>
+                    <mat-form-field appearance="outline" class="full"><mat-label>Worker key</mat-label><input matInput [(ngModel)]="s.config['worker']" placeholder="auto.pod_reader" /></mat-form-field>
+                  }
+                  @case ('ai_job') {
+                    <p class="fe-help">The run does not wait. The job is queued for the model assigned to this flow (Admin settings → AI models &amp; tasks) and the answer appears under <b>Overnight findings</b>; the flow event <code>ai.job.completed</code> fires when it is done.</p>
+                    <mat-form-field appearance="outline" class="full"><mat-label>Job title (templates allowed)</mat-label><input matInput [(ngModel)]="s.config['title']" placeholder="Ops log for {{ '{{' }}inputs.date{{ '}}' }}" /></mat-form-field>
+                    <mat-form-field appearance="outline" class="full"><mat-label>Instructions for the model</mat-label><textarea matInput rows="6" [(ngModel)]="s.config['prompt']" placeholder="Go through today's loads and write the ops log: late deliveries, missing PODs, quantity differences, grouped by driver…"></textarea></mat-form-field>
+                    <div class="fe-row">
+                      <mat-form-field appearance="outline" class="w-m"><mat-label>Run</mat-label><mat-select [(ngModel)]="s.config['when']"><mat-option value="overnight">In the model's window (overnight)</mat-option><mat-option value="now">As soon as the model is free</mat-option></mat-select></mat-form-field>
+                      <mat-form-field appearance="outline" class="w-xs"><mat-label>Priority (1 = first)</mat-label><input matInput type="number" min="1" max="9" [(ngModel)]="s.config['priority']" /></mat-form-field>
+                      <mat-form-field appearance="outline" class="w-xl"><mat-label>Department (for the findings widget)</mat-label><input matInput [(ngModel)]="s.config['department']" placeholder="Logistics" /></mat-form-field>
+                    </div>
+                    <mat-form-field appearance="outline" class="full"><mat-label>Store job id as</mat-label><input matInput [(ngModel)]="s.config['outputKey']" placeholder="aiJob" /><mat-hint>{{ s.config['outputKey'] || 'aiJob' }}.jobId is available to later steps</mat-hint></mat-form-field>
+                    <label class="fe-sub">Structured fields (optional — blank = free-text answer)</label>
+                    @for (f of s.config['fields']; track $index; let fi = $index) {
+                      <div class="fe-row">
+                        <mat-form-field appearance="outline" class="w-xs"><mat-label>Key</mat-label><input matInput [(ngModel)]="f.key" /></mat-form-field>
+                        <mat-form-field appearance="outline" class="w-xl"><mat-label>Should contain</mat-label><input matInput [(ngModel)]="f.description" /></mat-form-field>
+                        <button aria-label="Delete" mat-icon-button type="button" (click)="s.config['fields'].splice(fi, 1)"><mat-icon>delete</mat-icon></button>
+                      </div>
+                    }
+                    <button mat-stroked-button type="button" (click)="addAiField(s)"><mat-icon>add</mat-icon>Field</button>
+                    <ng-container *ngTemplateOutlet="nextPicker; context: { $implicit: s }"></ng-container>
+                  }
+
                   @case ('task') {
                     <ng-container *ngTemplateOutlet="humanStep; context: { $implicit: s }"></ng-container>
                     <ng-container *ngTemplateOutlet="nextPicker; context: { $implicit: s }"></ng-container>
@@ -171,6 +209,9 @@
 
                   @case ('email') {
                     <mat-form-field appearance="outline" class="full"><mat-label>To (emails or {{ '{{' }}entity.deliveryEmail{{ '}}' }})</mat-label><input matInput [(ngModel)]="s.config['to']" /></mat-form-field>
+                    <mat-form-field appearance="outline" class="full"><mat-label>Cc (optional, comma separated)</mat-label><input matInput [(ngModel)]="s.config['cc']" /></mat-form-field>
+                    <mat-checkbox [(ngModel)]="s.config['urgent']">Mark as urgent (high importance)</mat-checkbox>
+                    <mat-checkbox [ngModel]="s.config['format'] === 'html'" (ngModelChange)="s.config['format'] = $event ? 'html' : null">Body is HTML</mat-checkbox>
                     <mat-form-field appearance="outline" class="full"><mat-label>Subject</mat-label><input matInput [(ngModel)]="s.config['subject']" /></mat-form-field>
                     <mat-form-field appearance="outline" class="full"><mat-label>Body</mat-label><textarea matInput rows="5" [(ngModel)]="s.config['body']"></textarea></mat-form-field>
                     <ng-container *ngTemplateOutlet="nextPicker; context: { $implicit: s }"></ng-container>

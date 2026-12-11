@@ -13,7 +13,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTabsModule } from '@angular/material/tabs';
-import { FlowAssignee, FlowCatalog, FlowDefinition, FlowInput, FlowStep, FlowStepType, FlowsService, SaveFlowRequest } from '../../services/flows.service';
+import { FlowAssignee, FlowCatalog, FlowDefinition, FlowInput, FlowStep, FlowStepType, FlowsService, SaveFlowRequest, scheduleLabel } from '../../services/flows.service';
 import { ToastService } from '../../ui/toast.service';
 import { FlowCanvasComponent, PaletteDrag, TRIGGER_NODE_ID, TriggerDrop } from './flow-canvas.component';
 import { STEP_COLOR, relinkAll } from './flow-step-factory';
@@ -35,7 +35,7 @@ type PaletteGroup = 'steps' | 'people' | 'departments' | 'roles' | 'actions' | '
   styleUrls: ['./flow-editor-dialog.component.scss']
 })
 export class FlowEditorDialogComponent implements AfterViewInit {
-  data = inject<{ def?: FlowDefinition; catalog: FlowCatalog; presetDepartment?: string | null; presetOwner?: { employeeId: string; name: string; title?: string | null } | null }>(MAT_DIALOG_DATA);
+  data = inject<{ def?: FlowDefinition; catalog: FlowCatalog; focusStepId?: string | null; presetDepartment?: string | null; presetOwner?: { employeeId: string; name: string; title?: string | null } | null }>(MAT_DIALOG_DATA);
   private ref = inject(MatDialogRef<FlowEditorDialogComponent>);
   private api = inject(FlowsService);
   private toast = inject(ToastService);
@@ -75,6 +75,12 @@ export class FlowEditorDialogComponent implements AfterViewInit {
   triggerType = this.data.def?.triggerType ?? 'manual';
   trigger = { ...(this.data.def?.trigger ?? {}) } as any;
   triggerParamsHours: string = this.data.def?.trigger?.params?.['hours'] ?? '';
+  get scheduleMode(): 'interval' | 'daily' { return this.trigger.dailyAt ? 'daily' : 'interval'; }
+  set scheduleMode(m: 'interval' | 'daily') {
+    if (m === 'daily') { this.trigger.dailyAt ||= '00:00'; } else { delete this.trigger.dailyAt; delete this.trigger.weekdaysOnly; this.trigger.intervalMinutes ||= 60; }
+  }
+  get triggerParamsDays(): string { return this.trigger.params?.['days'] ?? ''; }
+  set triggerParamsDays(v: string) { this.trigger.params = { ...(this.trigger.params || {}) }; if (v) this.trigger.params['days'] = String(v); else delete this.trigger.params['days']; }
   inputs: FlowInput[] = JSON.parse(JSON.stringify(this.data.def?.inputs ?? []));
   steps: FlowStep[] = JSON.parse(JSON.stringify(this.data.def?.graph?.steps ?? []));
   startStepId: string | null = this.data.def?.graph?.startStepId ?? (this.steps[0]?.id ?? null);
@@ -84,7 +90,7 @@ export class FlowEditorDialogComponent implements AfterViewInit {
   escalateMode: Record<string, AssigneeMode> = {};
   notifyMode: Record<string, AssigneeMode> = {};
 
-  categories = ['General', 'Operations', 'Logistics', 'Finance', 'HR', 'Sales', 'IT', 'Operations', 'Compliance'].filter((c, i, a) => a.indexOf(c) === i);
+  categories = ['General', 'Admin', 'Operations', 'Stock', 'Logistics', 'Finance', 'HR', 'Sales', 'IT', 'Operations', 'Compliance'].filter((c, i, a) => a.indexOf(c) === i);
   inputTypes = ['text', 'textarea', 'number', 'date', 'select', 'user', 'department'];
   formFieldTypes = ['text', 'textarea', 'number', 'date', 'select', 'checkbox'];
   priorities = ['Low', 'Normal', 'High', 'Urgent'];
@@ -102,6 +108,8 @@ export class FlowEditorDialogComponent implements AfterViewInit {
     setTimeout(() => {
       if (this.canvas) { this.canvas.ensurePositions(); this.canvas.fit(); }
       if (this.isNew) this.selectedId = TRIGGER_NODE_ID;
+      // Opened from a run's step (Edit this step): start with that step selected in the inspector.
+      else if (this.data.focusStepId && this.steps.some(s => s.id === this.data.focusStepId)) this.selectedId = this.data.focusStepId;
     });
   }
 
@@ -112,6 +120,7 @@ export class FlowEditorDialogComponent implements AfterViewInit {
     this.notifyMode[s.id] = this.modeOf(s.config['to']);
     if (s.type === 'task' || s.type === 'approval') s.config['form'] ||= [];
     if (s.type === 'ai_analyze') s.config['fields'] ||= [{ key: 'summary', description: 'A short summary' }];
+    if (s.type === 'ai_job') { s.config['fields'] ||= []; s.config['when'] ||= 'overnight'; }
   }
 
   // ── helpers ──
@@ -140,7 +149,7 @@ export class FlowEditorDialogComponent implements AfterViewInit {
 
   triggerLabel(): string {
     if (this.triggerType === 'event') return this.trigger.event ? `When ${this.trigger.event}` : 'When… (pick an event)';
-    if (this.triggerType === 'schedule') { const ds = this.catalog.dataSources.find(d => d.key === this.trigger.dataSource); return ds ? `Every ${this.trigger.intervalMinutes || 60} min · ${ds.name}` : 'On a schedule (pick a data source)'; }
+    if (this.triggerType === 'schedule') { const ds = this.catalog.dataSources.find(d => d.key === this.trigger.dataSource); return ds ? `${scheduleLabel(this.trigger)} · ${ds.name}` : 'On a schedule (pick a data source)'; }
     return `Someone starts it${this.inputs.length ? ` · ${this.inputs.length} input${this.inputs.length > 1 ? 's' : ''}` : ''}`;
   }
 

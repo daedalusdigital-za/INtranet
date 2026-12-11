@@ -1,4 +1,5 @@
 import { Component, OnInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
+import { MaskSecretsPipe } from '../../ui/mask-secrets/mask-secrets';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -36,6 +37,7 @@ import { AvatarComponent } from '../../ui/avatar/avatar.component';
   selector: 'app-messages',
   standalone: true,
   imports: [
+    MaskSecretsPipe,
     CommonModule,
     FormsModule,
     MatCardModule,
@@ -102,7 +104,7 @@ import { AvatarComponent } from '../../ui/avatar/avatar.component';
                   <span class="time">{{ formatTime(conv.lastMessageAt || conv.createdAt) }}</span>
                 </div>
                 <div class="last-message" [class.empty-preview]="!conv.lastMessage?.content">
-                  {{ conv.lastMessage?.content || 'Say hello 👋' }}
+                  {{ (conv.lastMessage?.content | maskSecrets) || 'Say hello 👋' }}
                 </div>
               </div>
               
@@ -199,13 +201,17 @@ import { AvatarComponent } from '../../ui/avatar/avatar.component';
                 <app-skeleton-rows [rows]="3" [avatar]="false"></app-skeleton-rows>
               </div>
 
-              <div *ngFor="let message of messages" 
-                   class="message"
+              <ng-container *ngFor="let message of messages; let i = index">
+              <!-- Date separators, and one avatar per run of messages from the same person (design review Dec 2026) -->
+              <div class="day-separator" *ngIf="isNewDay(i)" role="separator"><span>{{ dayLabel(message.sentAt) }}</span></div>
+              <div class="message"
+                   [class.run-continues]="continuesRun(i)"
                    [class.sent]="message.senderId === currentUserId"
                    [class.received]="message.senderId !== currentUserId"
                    [class.deleted]="message.isDeleted">
                 
-                <app-avatar class="message-avatar" *ngIf="message.senderId !== currentUserId"
+                <span class="message-avatar-spacer" *ngIf="message.senderId !== currentUserId && continuesRun(i)" aria-hidden="true"></span>
+                <app-avatar class="message-avatar" *ngIf="message.senderId !== currentUserId && !continuesRun(i)"
                             [name]="message.senderFullName || message.senderName" [photo]="message.senderProfilePicture || null" size="32"></app-avatar>
                 
                 <div class="message-content">
@@ -265,6 +271,7 @@ import { AvatarComponent } from '../../ui/avatar/avatar.component';
                   </mat-menu>
                 </div>
               </div>
+              </ng-container>
 
               <div *ngIf="messages.length === 0 && !loadingMessages" class="no-messages">
                 <app-empty-state icon="chat" title="No messages yet" message="Say hello to start the conversation."></app-empty-state>
@@ -763,6 +770,20 @@ import { AvatarComponent } from '../../ui/avatar/avatar.component';
       padding: 20px;
     }
 
+    .day-separator {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 8px 0;
+      color: var(--color-text-3);
+      font-size: var(--text-xs);
+      font-weight: 700;
+
+      &::before, &::after { content: ''; flex: 1; height: 1px; background: var(--color-line); }
+    }
+
+    .message.run-continues { margin-top: -4px; }
+
     .message {
       display: flex;
       align-items: flex-end;
@@ -812,6 +833,11 @@ import { AvatarComponent } from '../../ui/avatar/avatar.component';
 
       .message-avatar {
         flex-shrink: 0;
+      }
+
+      .message-avatar-spacer {
+        flex: none;
+        width: 32px;
       }
 
       .message-content {
@@ -1911,6 +1937,26 @@ export class MessagesComponent implements OnInit, OnDestroy {
 
   readTooltip(message: Message): string {
     return this.messageService.getReadTooltip(message, this.currentUserId, this.selectedConversation?.participants);
+  }
+
+  private dayKey(d: Date | string): string { const x = new Date(d); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; }
+
+  /** True when message i is the first one on its day, so a date line goes above it. */
+  isNewDay(i: number): boolean {
+    return i === 0 || this.dayKey(this.messages[i].sentAt) !== this.dayKey(this.messages[i - 1].sentAt);
+  }
+
+  /** True when the next message is from the same person on the same day: only the last of a run shows the avatar. */
+  continuesRun(i: number): boolean {
+    const next = this.messages[i + 1];
+    return !!next && next.senderId === this.messages[i].senderId && !this.isNewDay(i + 1);
+  }
+
+  dayLabel(d: Date | string): string {
+    const x = new Date(d); const today = new Date(); const y = new Date(); y.setDate(today.getDate() - 1);
+    if (this.dayKey(x) === this.dayKey(today)) return 'Today';
+    if (this.dayKey(x) === this.dayKey(y)) return 'Yesterday';
+    return x.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', ...(x.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) });
   }
 
   formatMessageTime(date: Date | string): string {

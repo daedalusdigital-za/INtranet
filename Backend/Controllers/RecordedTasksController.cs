@@ -20,7 +20,8 @@ namespace ProjectTracker.API.Controllers
     public class RecordedTasksController : ControllerBase
     {
         private readonly ApplicationDbContext _db;
-        public RecordedTasksController(ApplicationDbContext db) { _db = db; }
+        private readonly Services.Welly.ISystemMapService _map;
+        public RecordedTasksController(ApplicationDbContext db, Services.Welly.ISystemMapService map) { _db = db; _map = map; }
 
         private int Uid => User.GetUserId() ?? 0;
         private const int MaxSteps = 300;
@@ -54,12 +55,17 @@ namespace ProjectTracker.API.Controllers
             return User.IsAdmin() ? q : q.Where(t => t.CreatedByUserId == uid || t.Visibility == "shared");
         }
 
-        private object Dto(RecordedTask t) => new
+        private object Dto(RecordedTask t)
         {
-            t.Id, t.Name, t.Description, t.StartUrl, t.Visibility, t.CreatedByUserId, t.CreatedByName, t.CreatedAt, t.UpdatedAt,
-            t.RunCount, t.LastRunAt, canEdit = t.CreatedByUserId == Uid || User.IsAdmin(),
-            steps = JsonNode.Parse(string.IsNullOrWhiteSpace(t.StepsJson) ? "[]" : t.StepsJson)
-        };
+            var steps = JsonNode.Parse(string.IsNullOrWhiteSpace(t.StepsJson) ? "[]" : t.StepsJson) as JsonArray;
+            // health check against the system map: steps that point at pages or controls that no longer exist
+            var issues = _map.CheckRecording(steps).Select(i => new { step = i.Step, label = i.StepLabel, problem = i.Problem }).ToList();
+            return new
+            {
+                t.Id, t.Name, t.Description, t.StartUrl, t.Visibility, t.CreatedByUserId, t.CreatedByName, t.CreatedAt, t.UpdatedAt,
+                t.RunCount, t.LastRunAt, canEdit = t.CreatedByUserId == Uid || User.IsAdmin(), steps, issues
+            };
+        }
 
         [HttpGet]
         public async Task<IActionResult> List()

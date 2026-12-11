@@ -33,6 +33,10 @@ export interface ActionCard {
   count: number; value?: number | null; summary?: string | null;
   oldestSince?: string | null; oldestLabel?: string | null;
   rows: ActionRow[]; scope: string; scopes: string[]; countAll?: number | null;
+  /** AI insight widgets: switched off by an admin. */
+  disabled?: boolean;
+  /** AI insight widgets: the model's words (null text while it is still thinking or when no model answered). */
+  ai?: { text: string | null; model: string | null; at: string | null; pending: boolean; error: string | null } | null;
 }
 
 interface Target { label: string; icon?: string; route: string }
@@ -106,6 +110,27 @@ export const ACTION_WIDGETS: Record<string, ActionDef> = {
     action: { label: 'Open ticket', icon: 'support_agent', route: '/support-ticket' },
     link: { label: 'All tickets', route: '/support-ticket' },
   },
+  'act-welly-prepared': {
+    endpoint: 'welly-prepared', unit: ['item waiting for your OK', 'items waiting for your OK'],
+    action: { label: 'Open Welly inbox', icon: 'inbox', route: '/welly/prepared' },
+    link: { label: 'Welly inbox', route: '/welly/prepared' },
+  },
+  // AI insight widgets (api/home/widgets/act/ai-*): same card, plus a line from the model picked in AI models & tasks.
+  'ai-handoff-brief': {
+    endpoint: 'ai-handoff-brief', unit: ['hand-off to look at', 'hand-offs to look at'],
+    action: { label: 'Open Cortex Live', icon: 'hub', route: '/cortex/map' },
+    link: { label: 'Cortex', route: '/cortex' },
+  },
+  'ai-overdue-plan': {
+    endpoint: 'ai-overdue-plan', unit: ['overdue invoice', 'overdue invoices'], money: true,
+    action: { label: 'Plan delivery', icon: 'local_shipping', route: '/logistics/trip-sheets' },
+    link: { label: 'Trip sheets', route: '/logistics/trip-sheets' },
+  },
+  'ai-shadow-repeats': {
+    endpoint: 'ai-shadow-repeats', unit: ['repeated task', 'repeated tasks'],
+    action: { label: 'Open Shadow', icon: 'repeat', route: '/cortex/shadow' },
+    link: { label: 'Flows', route: '/flows' },
+  },
   'act-welly-help': {
     endpoint: 'welly-handbacks', unit: ['run', 'runs'],
     action: { label: 'Open Welly', icon: 'smart_toy', route: '/ai' },
@@ -155,6 +180,8 @@ function due(days: number | null | undefined): string {
       <app-skeleton-rows [rows]="3" [avatar]="false"></app-skeleton-rows>
     } @else if (failed() || !card()) {
       <app-empty-state compact icon="cloud_off" title="Couldn't load this" message="Try again in a moment."></app-empty-state>
+    } @else if (card()!.disabled) {
+      <app-empty-state compact icon="toggle_off" title="Switched off" message="An admin has switched this AI widget off (Admin settings › AI models & tasks › AI insights)."></app-empty-state>
     } @else {
       @let c = card()!;
       <div class="aw-top">
@@ -171,6 +198,14 @@ function due(days: number | null | undefined): string {
         }
       </div>
       @if (c.summary) { <p class="aw-sum">{{ c.summary }}</p> }
+      @if (c.ai && c.count) {
+        <p class="aw-ai" [class.wait]="!c.ai.text" aria-live="polite">
+          <mat-icon>auto_awesome</mat-icon>
+          @if (c.ai.text) { <span>{{ c.ai.text }}@if (c.ai.model) { <small> · {{ c.ai.model }}</small> }</span> }
+          @else if (c.ai.pending) { <span>Welly is reading the numbers…</span> }
+          @else if (c.ai.error) { <span>{{ c.ai.error }}</span> }
+        </p>
+      }
       @if (c.count && (c.oldestSince || (def.due && c.rows[0]?.daysLeft !== null && c.rows[0]?.daysLeft !== undefined))) {
         <p class="aw-oldest" [class.hot]="hot(c)">
           <mat-icon>{{ def.due ? 'hourglass_bottom' : 'schedule' }}</mat-icon>
@@ -233,6 +268,10 @@ function due(days: number | null | undefined): string {
     .aw-scope button { border: 0; background: transparent; padding: 3px 10px; font: inherit; font-size: var(--text-xs); font-weight: 650; color: var(--color-text-2); cursor: pointer; }
     .aw-scope button.on { background: var(--color-primary-soft); color: var(--color-primary); }
     .aw-sum { margin: 2px 0 0; padding: 0 var(--space-4); font-size: var(--text-xs); color: var(--color-text-3); }
+    .aw-ai { display: flex; gap: 6px; align-items: flex-start; margin: 6px var(--space-4) 0; padding: 6px 8px; border-radius: var(--radius-sm, 6px); background: var(--color-primary-soft); color: var(--color-text); font-size: var(--text-xs); line-height: 1.45; }
+    .aw-ai mat-icon { font-size: 15px; width: 15px; height: 15px; flex: none; color: var(--color-primary); margin-top: 1px; }
+    .aw-ai small { color: var(--color-text-3); }
+    .aw-ai.wait { background: var(--color-surface-2); color: var(--color-text-3); }
     .aw-oldest { display: flex; align-items: center; gap: 4px; margin: 6px var(--space-4) 0; padding: 4px 8px; border-radius: var(--radius-sm, 6px); background: var(--color-surface-2); font-size: var(--text-xs); color: var(--color-text-2); white-space: nowrap; overflow: hidden; }
     .aw-oldest b { overflow: hidden; text-overflow: ellipsis; }
     .aw-oldest.hot { background: var(--color-danger-soft); color: var(--color-danger); }
@@ -253,7 +292,7 @@ function due(days: number | null | undefined): string {
     .aw-none.ok mat-icon { color: var(--color-ok); font-size: 18px; width: 18px; height: 18px; }
     .aw-none button { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--color-primary); cursor: pointer; }
     .aw-foot { display: flex; align-items: center; gap: var(--space-3); margin-top: auto; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-line); }
-    .aw-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--radius-md); background: var(--color-primary); color: #fff; font-size: var(--text-sm); font-weight: 700; text-decoration: none; }
+    .aw-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--radius-md); background: var(--color-primary); color: var(--color-on-primary); font-size: var(--text-sm); font-weight: 700; text-decoration: none; }
     .aw-btn:hover { filter: brightness(1.08); }
     .aw-btn mat-icon { font-size: 18px; width: 18px; height: 18px; }
     .aw-all { margin-left: auto; display: inline-flex; align-items: center; font-size: var(--text-xs); font-weight: 700; color: var(--color-primary); text-decoration: none; }
@@ -273,6 +312,7 @@ export class ActionWidgetComponent implements OnInit, OnChanges, OnDestroy {
   readonly card = signal<ActionCard | null>(null);
   private sub?: Subscription;
   private current: string | null = null;
+  private aiPolls = 0;
 
   get def(): ActionDef { return ACTION_WIDGETS[this.type]; }
   get take(): number { return this.size === 'sm' ? 2 : this.size === 'md' ? 3 : 5; }
@@ -291,7 +331,11 @@ export class ActionWidgetComponent implements OnInit, OnChanges, OnDestroy {
     if (!this.def) { this.loading.set(false); this.failed.set(true); return; }
     const params: Record<string, string> = this.current ? { scope: this.current } : {};
     this.http.get<ActionCard>(`${environment.apiUrl}/home/widgets/act/${this.def.endpoint}`, { params }).subscribe({
-      next: c => { this.card.set(c); this.loading.set(false); this.failed.set(false); },
+      next: c => {
+        this.card.set(c); this.loading.set(false); this.failed.set(false);
+        // AI insight widgets: the model words it in the background; look again shortly instead of waiting 3 minutes.
+        if (c.ai?.pending && this.aiPolls++ < 8) setTimeout(() => this.load(), 20_000); else if (!c.ai?.pending) this.aiPolls = 0;
+      },
       error: () => { this.loading.set(false); this.failed.set(true); }
     });
   }

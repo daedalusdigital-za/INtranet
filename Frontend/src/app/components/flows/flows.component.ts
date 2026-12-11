@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, ViewChild, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -19,7 +19,7 @@ import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component'
 import { SkeletonRowsComponent } from '../../ui/skeleton-rows/skeleton-rows.component';
 import { ToastService } from '../../ui/toast.service';
 import { ConfirmService } from '../../ui/confirm.service';
-import { FlowCatalog, FlowDefinition, FlowRunSummary, FlowStats, FlowTask, FlowWidget, FlowsService } from '../../services/flows.service';
+import { FlowCatalog, FlowDefinition, FlowRunSummary, FlowStats, FlowTask, FlowWidget, FlowsService, scheduleLabel } from '../../services/flows.service';
 import { FlowStartDialogComponent } from './flow-start-dialog.component';
 import { assigneeLabel } from './flow-step-factory';
 import { FlowTaskDialogComponent } from './flow-task-dialog.component';
@@ -28,18 +28,19 @@ import { FlowEditorDialogComponent } from './flow-editor-dialog.component';
 import { FlowViewDialogComponent } from './flow-view-dialog.component';
 import { FlowCanvasComponent } from './flow-canvas.component';
 import { FlowWidgetEditorDialogComponent } from './flow-widget-editor-dialog.component';
-import { FlowCortexComponent } from './flow-cortex.component';
 import { HomeLayoutService, HomeWidget, WidgetType } from '../../services/home-layout.service';
 import { AuthService } from '../../services/auth.service';
 import { RecordedTask, TaskRecorderService } from '../../services/task-recorder.service';
 import { RecordingReviewDialogComponent } from '../task-recorder/recording-review-dialog.component';
+import { StepsPreviewDialogComponent, StepsPreviewData } from '../task-recorder/steps-preview-dialog.component';
+import { WellyInboxComponent } from '../welly-inbox/welly-inbox.component';
 
 @Component({
   selector: 'app-flows',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, MatButtonModule, MatTooltipModule, MatDialogModule, MatMenuModule,
+  imports: [WellyInboxComponent, CommonModule, FormsModule, MatIconModule, MatButtonModule, MatTooltipModule, MatDialogModule, MatMenuModule,
     MatFormFieldModule, MatInputModule, MatSelectModule, MatSlideToggleModule, MatProgressSpinnerModule,
-    NavbarComponent, PageHeaderComponent, EmptyStateComponent, SkeletonRowsComponent, FlowCanvasComponent, FlowCortexComponent],
+    NavbarComponent, PageHeaderComponent, EmptyStateComponent, SkeletonRowsComponent, FlowCanvasComponent, RouterLink],
   templateUrl: './flows.component.html',
   styleUrls: ['./flows.component.scss']
 })
@@ -66,7 +67,7 @@ export class FlowsComponent implements OnInit, OnDestroy {
   widgetFilter = signal('');
   /** Ids of library widgets already on my Home (by config.libraryId). */
   onMyHome = signal<Set<number>>(new Set());
-  readonly TAB = { overview: 0, human: 1, runs: 2, flows: 3, widgets: 4, templates: 5, cortex: 6, ai: 7 };
+  readonly TAB = { overview: 0, human: 1, runs: 2, flows: 3, widgets: 4, templates: 5, cortex: 6, ai: 7, findings: 8 };
   private tab = signal(0);
   /** The open section. Opening Human flows re-fits its diagram, which only exists while the section is shown. */
   get selectedTab() { return this.tab(); }
@@ -137,15 +138,32 @@ export class FlowsComponent implements OnInit, OnDestroy {
   });
   /** AI flows: flows with at least one step handed to Welly (step config has a welly block). */
   aiFlows = computed(() => this.flows().filter(f => this.wellySteps(f).length));
+  /** AI workers and AI insight flows (category AI): Welly does the work on a schedule; results go to the Welly inbox or a task. */
+  aiAutoFlows = computed(() => this.flows().filter(f => f.category === 'AI' && !f.isTemplate).sort((a, b) => Number(b.isEnabled) - Number(a.isEnabled) || a.name.localeCompare(b.name)));
+  isWorkerFlow(f: FlowDefinition) { return (f.graph?.steps ?? []).some(s => s.type === 'ai_worker'); }
   wellySkills = computed(() => this.catalog()?.wellySkills ?? []);
+  /** Cortex moved to its own module (Oversight › Cortex); Flows only links to it, for admins and directors. */
+  canOpenCortex = computed(() => this.auth.canOpenCortex);
+  openCortex() { this.router.navigateByUrl('/cortex'); }
+  openShadow() { this.router.navigateByUrl('/cortex/shadow'); }
+  /** A deep link waiting for the first load (Cortex hands actions back to Flows this way). */
+  private pending: { kind: string; v: string; extra: string | null } | null = null;
   recorder = inject(TaskRecorderService);
   
   recordings = signal<RecordedTask[]>([]);
+  issueText(t: RecordedTask) { return (t.issues ?? []).map(i => `Step ${i.step}: ${i.problem}`).join(' · '); }
   askedFor(t: RecordedTask) { return [...new Set(t.steps.filter(s => s.input).map(s => s.input!.label))]; }
   loadRecordings() { this.recorder.list().subscribe({ next: r => this.recordings.set(r), error: () => this.recordings.set([]) }); }
   recordTask() { this.recorder.start(); this.toast.info('Recording. Do the task as you normally would, then click Stop and save.'); }
   runRecording(t: RecordedTask) {
     this.recorder.startRun(t);
+  }
+  /** The eye: read-only steps; "Review & save" opens the editor. */
+  previewRecording(t: RecordedTask) {
+    this.dialog.open(StepsPreviewDialogComponent, {
+      data: { title: t.name, subtitle: `${t.steps.length} steps · ${t.createdByName || 'Someone'}`, steps: t.steps, canReview: t.canEdit } as StepsPreviewData,
+      width: '640px', maxWidth: '96vw', maxHeight: '90vh', autoFocus: false
+    }).afterClosed().subscribe(r => { if (r === 'review') this.editRecording(t); });
   }
   editRecording(t: RecordedTask) {
     this.dialog.open(RecordingReviewDialogComponent, { data: { task: t }, width: '760px', maxWidth: '96vw', maxHeight: '92vh', autoFocus: false })
@@ -165,17 +183,18 @@ export class FlowsComponent implements OnInit, OnDestroy {
       { label: 'Work', items: [
         { tab: this.TAB.overview, label: 'Overview', icon: 'dashboard', hint: 'Start a flow, busiest flows and recent activity', count: 0, live: false },
         { tab: this.TAB.runs, label: 'Runs', icon: 'view_kanban', hint: 'Every run, by status — who it is waiting on and for how long', count: s?.active ?? 0, live: true },
+        { tab: this.TAB.findings, label: 'Findings', icon: 'inbox', hint: 'What Welly found: waiting for you, done by Welly, approved or declined', count: 0, live: false },
       ] },
       { label: 'Design', items: [
         { tab: this.TAB.human, label: 'Human flows', icon: 'diversity_3', hint: 'How each department and person works day to day', count: this.opsDepartments().length, live: false },
-        { tab: this.TAB.ai, label: 'AI flows', icon: 'smart_toy', hint: 'Steps Welly prepares inside human flows, and the task recorder', count: this.aiFlows().length, live: false },
+        { tab: this.TAB.ai, label: 'AI flows', icon: 'smart_toy', hint: 'Steps Welly prepares inside human flows, and the task recorder', count: this.aiFlows().length + this.aiAutoFlows().length, live: false },
         { tab: this.TAB.flows, label: 'Flows', icon: 'account_tree', hint: 'Process flows by level: manual, AI-assisted, automated', count: this.processFlows().length, live: false },
         { tab: this.TAB.widgets, label: 'Widgets', icon: 'widgets', hint: 'Home-page tiles fed by flows', count: this.widgets().length, live: false },
         { tab: this.TAB.templates, label: 'Templates', icon: 'auto_awesome', hint: 'Ready-made flows and widgets to copy', count: this.templates().length, live: false },
       ] },
-      { label: 'Map', items: [
-        { tab: this.TAB.cortex, label: 'Cortex', icon: 'hub', hint: 'The whole company on one live, clickable map', count: 0, live: false },
-      ] },
+      ...(this.canOpenCortex() ? [{ label: 'Map', items: [
+        { tab: this.TAB.cortex, label: 'Cortex', icon: 'open_in_new', hint: 'Opens Oversight › Cortex, the company map', count: 0, live: false },
+      ] }] : []),
     ];
   });
   currentSection = computed(() => this.navGroups().flatMap(g => g.items).find(i => i.tab === this.tab()) ?? null);
@@ -198,7 +217,16 @@ export class FlowsComponent implements OnInit, OnDestroy {
       else if (tab === 'widgets') { this.selectedTab = this.TAB.widgets; this.clearQuery(); }
       else if (tab === 'templates') { this.selectedTab = this.TAB.templates; this.clearQuery(); }
       else if (tab === 'ai') { this.selectedTab = this.TAB.ai; this.clearQuery(); }
-      else if (tab === 'cortex') { this.selectedTab = this.TAB.cortex; this.clearQuery(); }
+      else if (tab === 'findings') { this.selectedTab = this.TAB.findings; this.clearQuery(); }
+      else if (tab === 'cortex') { this.router.navigateByUrl('/cortex', { replaceUrl: true }); }
+      else {
+        // From Cortex: open a flow, start it, copy a template, design a human flow, or open a team's human flows
+        const link = (['flow', 'start', 'template', 'newHuman', 'human', 'design'] as const).find(k => p.has(k));
+        if (link) {
+          this.pending = { kind: link, v: p.get(link) ?? '', extra: p.get(link === 'human' ? 'person' : 'owner') };
+          this.clearQuery(); this.runPending();
+        }
+      }
     });
   }
   ngOnDestroy() { this.poll?.unsubscribe(); }
@@ -216,6 +244,7 @@ export class FlowsComponent implements OnInit, OnDestroy {
       next: r => {
         this.catalog.set(r.catalog); this.stats.set(r.stats); this.myTasks.set(r.tasks); this.runs.set(r.runs); this.flows.set(r.flows); this.templates.set(r.templates);
         this.widgets.set(r.widgets); this.widgetTemplates.set(r.widgetTemplates); this.loading.set(false);
+        this.runPending();
         this.refreshOnMyHome();
         if (!this.opsDept() || !this.opsDepartments().some(d => d.name === this.opsDept())) this.pickDept(this.opsDepartments()[0]?.name ?? null);
       },
@@ -230,6 +259,26 @@ export class FlowsComponent implements OnInit, OnDestroy {
 
   reloadTasks() { this.api.myTasks(this.includeDoneTasks).subscribe(t => this.myTasks.set(t)); }
   reloadRuns() { this.api.runs({ status: this.runStatus, q: this.runQuery, definitionId: this.runFlowId ?? undefined }).subscribe(r => this.runs.set(r)); }
+
+  /** Carry out a deep link once the catalog and flows are loaded. */
+  private runPending() {
+    const x = this.pending; if (!x || !this.catalog()) return;
+    this.pending = null;
+    const byId = (id: string) => [...this.flows(), ...this.templates()].find(f => f.id === +id) ?? null;
+    const missing = () => this.toast.info('That flow is no longer there.');
+    switch (x.kind) {
+      case 'flow': { const f = byId(x.v); f ? this.viewFlow(f) : missing(); break; }
+      case 'start': { const f = byId(x.v); f ? this.startFlow(f) : missing(); break; }
+      case 'template': { const f = byId(x.v); f ? this.useTemplate(f) : missing(); break; }
+      case 'design': this.newFlow(); break;
+      case 'newHuman': {
+        const e = x.extra ? this.catalog()!.employees?.find(p => p.id === x.extra) : null;
+        this.newOpsFlowFor(x.v || null, e ? { employeeId: e.id, name: e.name, title: e.jobTitle ?? null } : null);
+        break;
+      }
+      case 'human': this.openHuman(x.v, x.extra); break;
+    }
+  }
 
   // ── actions ──
   startFlow(def: FlowDefinition) {
@@ -253,6 +302,8 @@ export class FlowsComponent implements OnInit, OnDestroy {
 
   openRun(r: FlowRunSummary) { this.openRunById(r.id); }
   openRunById(id: number) {
+    // A deep link (/flows?run=12) can arrive before the page's catalog has loaded: fetch it first.
+    if (!this.catalog()) { this.api.catalog().subscribe({ next: c => { if (!this.catalog()) this.catalog.set(c); this.openRunById(id); }, error: () => this.toast.error('Could not open the run') }); return; }
     this.dialog.open(FlowRunDialogComponent, { data: { runId: id, catalog: this.catalog()! }, width: '1200px', maxWidth: '94vw', maxHeight: '92vh' })
       .afterClosed().subscribe(changed => { if (changed) this.refreshLive(); });
   }
@@ -405,7 +456,7 @@ export class FlowsComponent implements OnInit, OnDestroy {
     if (d.triggerType === 'manual') return 'Started by people';
     if (d.triggerType === 'event') return `On ${d.trigger?.event || 'event'}`;
     const ds = this.catalog()?.dataSources.find(x => x.key === d.trigger?.dataSource);
-    return `Every ${d.trigger?.intervalMinutes || 30} min · ${ds?.name || d.trigger?.dataSource}`;
+    return `${scheduleLabel(d.trigger, 30)} · ${ds?.name || d.trigger?.dataSource}`;
   }
   triggerIcon(d: FlowDefinition) { return d.triggerType === 'manual' ? 'touch_app' : d.triggerType === 'event' ? 'bolt' : 'schedule'; }
   levelName(l: number) { return l === 1 ? 'Manual' : l === 2 ? 'AI-assisted' : 'Automated'; }

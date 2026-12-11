@@ -78,7 +78,48 @@ namespace ProjectTracker.API.Controllers.Logistics
 
         // ═══ GET: can current user approve dispatches? ═══
         [HttpGet("can-approve")]
-        public async Task<ActionResult<object>> CanApprove() => Ok(new { canApprove = await IsDispatchApproverAsync() });
+        public async Task<ActionResult<object>> CanApprove() => Ok(new
+        {
+            canApprove = await IsDispatchApproverAsync(),
+            // Stock controllers: edit item names/descriptions and return undelivered stock
+            isStockController = await StockAccess.IsStockControllerAsync(_context, User)
+        });
+
+        // ═══ PUT: stock controllers rename an item / edit its description ═══
+        // The item master is shared by every warehouse, so this changes the name everywhere the item is stocked.
+        public class CommodityTextEditDto { public string? Name { get; set; } public string? Description { get; set; } }
+
+        [HttpPut("commodities/{commodityId:int}")]
+        public async Task<ActionResult<object>> EditCommodityText(int commodityId, [FromBody] CommodityTextEditDto dto)
+        {
+            if (!await StockAccess.IsStockControllerAsync(_context, User))
+                return StatusCode(403, new { message = StockAccess.NotStockController });
+            var c = await _context.Commodities.FirstOrDefaultAsync(x => x.Id == commodityId);
+            if (c == null) return NotFound(new { message = "Stock item not found" });
+
+            var name = (dto.Name ?? "").Trim();
+            var description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
+            if (name.Length == 0) return BadRequest(new { message = "The item name can't be blank" });
+            if (name.Length > 200) return BadRequest(new { message = "The item name is limited to 200 characters" });
+            if (description != null && description.Length > 1000) return BadRequest(new { message = "The description is limited to 1000 characters" });
+            if (name == c.Name && description == c.Description) return Ok(new { c.Id, c.Code, c.Name, c.Description, changed = false });
+
+            var before = new { c.Name, c.Description };
+            c.Name = name; c.Description = description; c.UpdatedAt = DateTime.UtcNow;
+            var uid = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var u) ? u : (int?)null;
+            _context.AuditLogs.Add(new Models.AuditLog
+            {
+                UserId = uid, UserName = CurrentUserName, UserEmail = User.FindFirstValue(ClaimTypes.Email),
+                Action = "Updated", Category = "stock", EntityType = "Commodity", EntityId = c.Id,
+                Description = $"Stock item {(string.IsNullOrWhiteSpace(c.Code) ? "#" + c.Id : c.Code)} edited: "
+                    + (before.Name != name ? $"name \"{before.Name}\" → \"{name}\"" : "description changed"),
+                Details = JsonSerializer.Serialize(new { before, after = new { Name = name, Description = description } }),
+                CreatedAt = DateTime.UtcNow
+            });
+            await _context.SaveChangesAsync();
+            _logger.LogInformation("Stock item {Id} ({Code}) renamed by {User}", c.Id, c.Code, CurrentUserName);
+            return Ok(new { c.Id, c.Code, c.Name, c.Description, changed = true });
+        }
 
         // ═══ GET: loads with dispatch deduction state ═══
         [HttpGet("dispatched-loads")]
@@ -833,6 +874,9 @@ namespace ProjectTracker.API.Controllers.Logistics
             if (inv == null) return NotFound(new { message = "Stock line not found" });
             var field = (dto.Field ?? string.Empty).Trim().ToLowerInvariant();
             var value = dto.Value?.Trim();
+            // Renaming or re-coding the shared item master is for stock controllers only
+            if ((field == "commodityname" || field == "commoditycode") && !await StockAccess.IsStockControllerAsync(_context, User))
+                return StatusCode(403, new { message = StockAccess.NotStockController });
             var now = DateTime.UtcNow;
 
             switch (field)

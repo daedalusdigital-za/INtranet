@@ -141,6 +141,15 @@ public class CreditorChecksService
             catch (Exception e) { _log.LogDebug(e, "OCR failed for {File}", fileName); }
         }
 
+        return FillFromText(ex, fileName);
+    }
+
+    /// <summary>
+    /// Pull the auto-fill fields (type, invoice no., amount, VAT, bank details, date…) out of text that has already been read.
+    /// Used by <see cref="ReadAsync"/> and by the batch scan split, whose pages were OCR'd once up front.
+    /// </summary>
+    public Extracted FillFromText(Extracted ex, string fileName)
+    {
         if (ex.Text.Length > 60_000) ex.Text = ex.Text[..60_000];
         var t = ex.Text;
         ex.SuggestedType = SuggestType(fileName, t);
@@ -342,10 +351,12 @@ public class CreditorChecksService
             if (!docs.Any(d => d.DocType == dt && d.ItemId == null && (d.IsNotApplicable || d.StoragePath != null)))
                 Add("C1", "Required document missing", "FAIL", $"{Label(dt)} is required for a {Label(batch.PaymentType)} batch.", null, dt);
 
-        bool HasRecon(PaymentBatchItem it) => docs.Any(d => d.ItemId == it.Id && d.DocType == CreditorDocTypes.SupplierRecon && d.StoragePath != null);
+        // The creditors recon and the supplier recon are the same document: one uploaded for the whole pack counts as every payment's recon.
+        var packRecon = docs.Any(d => d.ItemId == null && d.DocType == CreditorDocTypes.CreditorsRecon && d.StoragePath != null);
+        bool HasRecon(PaymentBatchItem it) => packRecon || docs.Any(d => d.ItemId == it.Id && d.DocType == CreditorDocTypes.SupplierRecon && d.StoragePath != null);
         foreach (var it in items)
             foreach (var dt in CreditorDocRules.RequiredForItem(batch.PaymentType, it.StockReturned, closingPrepayment, HasRecon(it), batch.CompanyCode))
-                if (!docs.Any(d => d.DocType == dt && d.ItemId == it.Id && (d.IsNotApplicable || d.StoragePath != null)))
+                if (!(dt == CreditorDocTypes.SupplierRecon && packRecon) && !docs.Any(d => d.DocType == dt && d.ItemId == it.Id && (d.IsNotApplicable || d.StoragePath != null)))
                     Add("C1", "Required document missing", "FAIL", dt == CreditorDocTypes.SageAgedPayables ? $"Sage aged payables (PDF) must accompany the recon for {it.SupplierName}." : $"{Label(dt)} is missing for {it.SupplierName}.", it, dt);
 
         // C1a — recommended documents (quote, PO, GRV, proof of work, bank letter…): not blocking, but the approvers should know
@@ -363,8 +374,8 @@ public class CreditorChecksService
         foreach (var it in items)
         {
             var hasInv = docs.Any(d => d.ItemId == it.Id && d.DocType == CreditorDocTypes.TaxInvoice && d.StoragePath != null);
-            var hasRecon = docs.Any(d => d.ItemId == it.Id && d.DocType == CreditorDocTypes.SupplierRecon && (d.StoragePath != null || d.IsNotApplicable));
-            if (hasInv && !hasRecon && CreditorDocRules.For(batch.PaymentType).Any(r => r.DocType == CreditorDocTypes.SupplierRecon)
+            var hasRecon = packRecon || docs.Any(d => d.ItemId == it.Id && d.DocType == CreditorDocTypes.SupplierRecon && (d.StoragePath != null || d.IsNotApplicable));
+            if (hasInv && !hasRecon && CreditorDocRules.For(batch.PaymentType).Any(r => r.DocType == CreditorDocTypes.SupplierRecon && r.Required)
                 && !CreditorDocRules.IsOptionalFor(batch.CompanyCode, batch.PaymentType, CreditorDocTypes.SupplierRecon))
                 Add("C1c", "Invoice without recon", "FAIL", $"A tax invoice is attached for {it.SupplierName} but no supplier recon (Excel or PDF) — every invoice must come with its recon.", it, CreditorDocTypes.SupplierRecon);
         }
@@ -542,15 +553,29 @@ public class CreditorChecksService
         foreach (var it in items)
         {
             var key = it.SupplierName.Trim().ToUpperInvariant();
-            var prev = history.FirstOrDefault(h => h.SupplierName.Trim().ToUpperInvariant() == key);
+            var prevAll = history.Where(h => h.SupplierName.Trim().ToUpperInvariant() == key).ToList();
+            var prev = prevAll.FirstOrDefault();
             if (prev == null)
             {
                 if (!isStaff) Add("C11", "First payment to this beneficiary", "REVIEW", $"{it.SupplierName} has not been paid through the system before — verify the bank letter by phone (AVS).", it);
                 continue;
             }
+            var acc = Digits(it.AccountNumber ?? "");
+            // Any account this supplier has ever been paid into (approved batches, any company) counts as known —
+            // suppliers like Sage/Rentokil legitimately bill from more than one account, and comparing only the latest payment ping-pongs forever.
+            var known = prevAll.Any(h => Digits(h.AccountNumber ?? "") == acc);
             // Staff: a changed account is worth a look but never blocks (people change banks / switch to eWallet); eWallet numbers aren't compared.
-            if (batch.PaymentType != CreditorPaymentTypes.Prepayment && it.PayoutMethod != StaffPayoutMethods.EWallet && Digits(prev.AccountNumber ?? "") != Digits(it.AccountNumber ?? ""))
-                Add("C11", "Bank account changed", isStaff ? "REVIEW" : "FAIL", $"{it.SupplierName} was last paid into {Mask(Digits(prev.AccountNumber ?? ""))} (batch {prev.BatchNumber}); this schedule uses {Mask(Digits(it.AccountNumber ?? ""))}. Confirm with the supplier before approving.", it);
+            if (batch.PaymentType != CreditorPaymentTypes.Prepayment && it.PayoutMethod != StaffPayoutMethods.EWallet && !known && acc.Length > 0)
+            {
+                // If the pack's own invoice / bank letter / recon shows this exact account, the number is corroborated by a document —
+                // downgrade to REVIEW so the approvers see it, but it doesn't block submission.
+                var corroborated = docs.Any(d => d.ItemId == it.Id && !d.IsNotApplicable
+                    && (d.DocType == CreditorDocTypes.TaxInvoice || d.DocType == CreditorDocTypes.BankLetter || d.DocType == CreditorDocTypes.SupplierRecon)
+                    && (Digits(d.ExtractedAccountNumber ?? "") == acc || (d.ExtractedText ?? "").Replace(" ", "").Contains(acc)));
+                var sev = isStaff || corroborated ? "REVIEW" : "FAIL";
+                var tail = corroborated ? " The account does match the attached document, but it is new for this supplier — confirm by phone before approving." : " Confirm with the supplier before approving.";
+                Add("C11", "Bank account changed", sev, $"{it.SupplierName} was last paid into {Mask(Digits(prev.AccountNumber ?? ""))} (batch {prev.BatchNumber}); this schedule uses {Mask(acc)}.{tail}", it);
+            }
 
             // C12 — same amount to the same supplier within 7 days
             var dup = history.FirstOrDefault(h => h.SupplierName.Trim().ToUpperInvariant() == key && h.Amount == it.Amount && h.DirectorSignedAt > DateTime.UtcNow.AddDays(-7));

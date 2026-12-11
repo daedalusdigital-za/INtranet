@@ -272,7 +272,7 @@ interface UserBirthday {
     .calendar-grid {
       max-width: var(--page-max);
       margin: 0 auto;
-      padding: 0 24px;
+      padding: 0;
       background: var(--color-surface);
       border: 1px solid var(--color-line);
       border-radius: var(--radius-lg);
@@ -588,7 +588,7 @@ interface UserBirthday {
     .events-sidebar {
       max-width: var(--page-max);
       margin: 32px auto 0;
-      padding: 0 24px;
+      padding: 0;
       color: var(--color-text);
     }
 

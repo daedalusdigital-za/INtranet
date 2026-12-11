@@ -28,6 +28,14 @@ export function companyLogo(codeOrName: string | null | undefined): string {
   return `/logos/${f}-round.png`;
 }
 export function companyName(code: string | null | undefined): string { return COMPANY_NAMES[code ?? ''] ?? (code ?? ''); }
+/** Like companyLogo() but null when the company has no round artwork at all (no rocket fallback) — callers show a monogram. */
+export function companyRoundLogo(codeOrName: string | null | undefined): string | null {
+  const k = (codeOrName ?? '').trim();
+  const up = uploaded(UPLOADED.round, k) ?? uploaded(UPLOADED.logo, k);
+  if (up) return up;
+  const f = FILES[k] ?? FILES[k.toLowerCase()];
+  return f ? `/logos/${f}-round.png` : null;
+}
 
 /**
  * Full (non-round) brand logos, web-sized to 640px wide (public/logos/*-wide.png).

@@ -268,14 +268,33 @@ namespace ProjectTracker.API.Services.Flows
             foreach (var def in scheduled)
             {
                 var trig = ParseTrigger(def);
-                var interval = TimeSpan.FromMinutes(Math.Max(1, trig.IntervalMinutes ?? 30));
-                if (def.LastScheduledRunAt.HasValue && def.LastScheduledRunAt.Value + interval > now) continue;
+                if (!IsScheduleDue(def, trig, now)) continue;
                 def.LastScheduledRunAt = now;
                 await _db.SaveChangesAsync(ct);
                 try { await RunScheduleAsync(def, trig, ct); }
                 catch (Exception ex) { _logger.LogError(ex, "Flow schedule {Flow} failed", def.Name); }
             }
         }
+
+        /// <summary>
+        /// Interval schedules run every IntervalMinutes. Daily schedules (DailyAt, South African time, UTC+2)
+        /// run once per SAST day once that time has passed, optionally only on weekdays.
+        /// </summary>
+        internal static bool IsScheduleDue(FlowDefinition def, FlowTriggerConfig trig, DateTime utcNow)
+        {
+            if (!string.IsNullOrWhiteSpace(trig.DailyAt) && TimeSpan.TryParse(trig.DailyAt, out var at))
+            {
+                var sast = utcNow.AddHours(2);
+                if (trig.WeekdaysOnly && sast.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) return false;
+                if (sast.TimeOfDay < at) return false;
+                return !def.LastScheduledRunAt.HasValue || def.LastScheduledRunAt.Value.AddHours(2).Date < sast.Date;
+            }
+            var interval = TimeSpan.FromMinutes(Math.Max(1, trig.IntervalMinutes ?? 30));
+            return !def.LastScheduledRunAt.HasValue || def.LastScheduledRunAt.Value + interval <= utcNow;
+        }
+
+        private static bool IsEmail(string s) =>
+            s.Count(c => c == '@') == 1 && System.Net.Mail.MailAddress.TryCreate(s, out var a) && a.Address.Equals(s, StringComparison.OrdinalIgnoreCase);
 
         public async Task<int> RunScheduledNowAsync(int definitionId, CancellationToken ct = default)
         {
@@ -488,12 +507,26 @@ namespace ProjectTracker.API.Services.Flows
                             to.AddRange(await _db.Users.Where(u => ids.Contains(u.UserId)).Select(u => u.Email).ToListAsync(ct));
                         }
                         var subject = FlowExpressions.Render(FlowExpressions.GetString(cfg, "subject") ?? run.Title, ctx);
-                        var body = FlowExpressions.Render(FlowExpressions.GetString(cfg, "body"), ctx, FlowExpressions.HtmlEscape);
-                        to = to.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                        // format "html": the body is an HTML template (no line-break conversion); otherwise plain text with line breaks
+                        var isHtmlBody = string.Equals(FlowExpressions.GetString(cfg, "format"), "html", StringComparison.OrdinalIgnoreCase);
+                        var urgent = FlowExpressions.GetBool(cfg, "urgent");
+                        var body = isHtmlBody
+                            ? FlowExpressions.RenderHtml(FlowExpressions.GetString(cfg, "body"), ctx)
+                            : FlowExpressions.Render(FlowExpressions.GetString(cfg, "body"), ctx, FlowExpressions.HtmlEscape);
+                        to = to.Where(IsEmail).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                        var cc = FlowExpressions.Render(FlowExpressions.GetString(cfg, "cc"), ctx)
+                            .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim())
+                            .Where(IsEmail).Distinct(StringComparer.OrdinalIgnoreCase)
+                            .Where(c => !to.Contains(c, StringComparer.OrdinalIgnoreCase)).ToList();
+                        var html = isHtmlBody ? body : body.Replace("\n", "<br>");
                         var sent = false;
-                        foreach (var addr in to)
-                            sent |= await email.SendEmailAsync(addr, subject, body.Replace("\n", "<br>"), true);
-                        return new StepOutcome(StepOutcomeKind.Next, step.NextStepId, Message: sent ? $"Email sent to {string.Join(", ", to)}" : $"Email not sent ({(to.Count == 0 ? "no recipients" : "mail error")})", Data: new { to, subject, sent });
+                        if (cc.Count > 0 && to.Count > 0)
+                            sent = await email.SendEmailAsync(to, subject, html, true, null, cc, urgent);   // one message, everyone sees who it went to
+                        else
+                            foreach (var addr in to)
+                                sent |= await email.SendEmailAsync(new List<string> { addr }, subject, html, true, null, null, urgent);
+                        var who = string.Join(", ", to) + (cc.Count > 0 ? $" (cc {string.Join(", ", cc)})" : "");
+                        return new StepOutcome(StepOutcomeKind.Next, step.NextStepId, Message: sent ? $"Email sent to {who}" : $"Email not sent ({(to.Count == 0 ? "no recipients" : "mail error")})", Data: new { to, cc, subject, sent });
                     }
 
                 case "task":
@@ -505,7 +538,7 @@ namespace ProjectTracker.API.Services.Flows
 
                 case "ai_analyze":
                     {
-                        var llm = _sp.GetRequiredService<ILocalLlmService>();
+                        var router = _sp.GetRequiredService<Services.AI.IAiModelRouter>();
                         var outputKey = FlowExpressions.GetString(cfg, "outputKey") ?? "ai";
                         var prompt = FlowExpressions.Render(FlowExpressions.GetString(cfg, "prompt"), ctx);
                         var fields = new List<(string key, string desc)>();
@@ -524,20 +557,98 @@ namespace ProjectTracker.API.Services.Flows
                                      "\nUse plain strings/numbers/booleans. If something is unknown use null. Priorities must be one of Low, Normal, High, Urgent.";
                         var user = $"INSTRUCTIONS:\n{prompt}\n\nDATA:\n{dataForAi.ToJsonString(new JsonSerializerOptions { WriteIndented = true })}";
 
+                        // Which model: the step's own pin (modelId), else this flow's assignment (flow:{id}), else the default flow-step model.
+                        var pinned = FlowExpressions.GetElement(cfg, "modelId") is { ValueKind: JsonValueKind.Number } mid ? mid.GetInt32() : (int?)null;
+                        var model = pinned != null ? await router.GetAsync(pinned.Value, ct) : null;
+                        // A step may name its own AI task key (e.g. ai.flow.pod_chase) so the admin picks its model under AI models & tasks;
+                        // it then runs with that task's fallback chain.
+                        var stepTaskKey = FlowExpressions.GetString(cfg, "taskKey");
+                        model ??= await router.ResolveAsync(string.IsNullOrWhiteSpace(stepTaskKey) ? $"flow:{run.FlowDefinitionId}" : stepTaskKey, false, ct);
+
                         JsonObject parsed;
-                        if (!await llm.IsAvailableAsync())
+                        if (model == null)
                         {
-                            parsed = new JsonObject { ["error"] = "AI unavailable" };
+                            parsed = new JsonObject { ["error"] = "AI unavailable — no model configured" };
                             foreach (var f in fields) parsed[f.key] = null;
                         }
                         else
                         {
-                            var raw = await llm.AnalyzeDocumentAsync(system, user, ct);
-                            parsed = ExtractJsonObject(raw) ?? new JsonObject { ["raw"] = raw };
+                            try
+                            {
+                                var c = pinned == null && !string.IsNullOrWhiteSpace(stepTaskKey)
+                                    ? await router.CompleteWithFallbackAsync(stepTaskKey, system, user, ct)
+                                    : await router.CompleteAsync(model, system, user, null, 0.3f, ct);
+                                model = c.Model;
+                                parsed = ExtractJsonObject(c.Text) ?? new JsonObject { ["raw"] = c.Text };
+                                parsed["_model"] = model.Name;
+                            }
+                            catch (Exception ex)
+                            {
+                                parsed = new JsonObject { ["error"] = $"{model.Name}: {ex.Message}" };
+                                foreach (var f in fields) parsed[f.key] = null;
+                            }
                         }
                         ctx[outputKey] = parsed;
-                        Audit(run, step.Id, "ai.analyzed", $"Welly analysed: {Truncate(FlowExpressions.NodeToString(parsed["summary"] ?? parsed[fields[0].key]), 200)}", data: parsed);
+                        Audit(run, step.Id, "ai.analyzed", $"Welly ({model?.Name ?? "no model"}) analysed: {Truncate(FlowExpressions.NodeToString(parsed["summary"] ?? parsed[fields[0].key]), 200)}", data: parsed);
+                        if (!string.IsNullOrWhiteSpace(stepTaskKey))
+                        {
+                            // Steps with their own task key show up in AI models & tasks (done / failed in the last 7 days). Logged finished, never "running".
+                            var failed = parsed["error"] != null;
+                            _db.AiJobs.Add(new Models.AI.AiJob
+                            {
+                                TaskKey = stepTaskKey, Title = Truncate(run.Title ?? step.Name ?? stepTaskKey, 190), When = "now", Source = "flow", FlowRunId = run.Id, FlowStepId = step.Id,
+                                Status = failed ? Models.AI.AiJobStatus.Failed : Models.AI.AiJobStatus.Done, Prompt = Truncate(prompt, 4000),
+                                Summary = failed ? null : Truncate(FlowExpressions.NodeToString(parsed["summary"] ?? parsed[fields[0].key]), 290),
+                                ResultJson = parsed.ToJsonString(), Error = failed ? Truncate(FlowExpressions.NodeToString(parsed["error"]), 990) : null,
+                                RanOnModelName = model?.Name, Attempts = 1, EntityType = run.EntityType, EntityKey = run.EntityKey,
+                                CreatedAt = DateTime.UtcNow, StartedAt = DateTime.UtcNow, FinishedAt = DateTime.UtcNow, Acknowledged = true
+                            });
+                        }
                         return new StepOutcome(StepOutcomeKind.Next, step.NextStepId, Message: $"AI analysis stored in {outputKey}");
+                    }
+
+                case "ai_worker":
+                    {
+                        // Start an AI worker (Services/AI/AiWorkers.cs) in the background; its work lands in the Welly inbox.
+                        var host = _sp.GetRequiredService<Services.AI.IAiWorkerHost>();
+                        var key = FlowExpressions.GetString(cfg, "worker") ?? "";
+                        var worker = host.Find(key) ?? throw new InvalidOperationException($"No AI worker '{key}'.");
+                        if (run.Definition == null) await _db.Entry(run).Reference(r => r.Definition).LoadAsync(ct);
+                        var actAs = run.StartedByUserId ?? run.Definition?.UpdatedByUserId ?? run.Definition?.CreatedByUserId;
+                        var started = host.Start(worker, actAs, "flow");
+                        Audit(run, step.Id, "ai.worker", started ? $"AI worker {worker.Info.Title} started" : $"AI worker {worker.Info.Title} was already running");
+                        return new StepOutcome(StepOutcomeKind.Next, step.NextStepId, Message: started ? "AI worker started" : "AI worker already running");
+                    }
+
+                case "ai_job":
+                    {
+                        // Queue the work for a background model (e.g. the night worker) and carry on; the result arrives as the
+                        // ai.job.completed event (payload.jobId / summary / fields) which another flow can listen for.
+                        var jobs = _sp.GetRequiredService<Services.AI.IAiJobService>();
+                        var prompt = FlowExpressions.Render(FlowExpressions.GetString(cfg, "prompt"), ctx);
+                        var title = FlowExpressions.Render(FlowExpressions.GetString(cfg, "title") ?? run.Title ?? run.Definition?.Name ?? "Welly job", ctx);
+                        var fields = new List<Services.AI.AiJobField>();
+                        if (FlowExpressions.GetElement(cfg, "fields") is { ValueKind: JsonValueKind.Array } farr)
+                            foreach (var f in farr.EnumerateArray())
+                                fields.Add(new Services.AI.AiJobField(f.TryGetProperty("key", out var k) ? k.GetString() ?? "value" : "value", f.TryGetProperty("description", out var d) ? d.GetString() ?? "" : ""));
+                        var dataForAi = new JsonObject();
+                        foreach (var key in new[] { "entity", "event", "inputs", "vars", "steps" })
+                            if (ctx[key] != null) dataForAi[key] = ctx[key]!.DeepClone();
+                        var pinned = FlowExpressions.GetElement(cfg, "modelId") is { ValueKind: JsonValueKind.Number } mid ? mid.GetInt32() : (int?)null;
+                        var job = await jobs.EnqueueAsync(new Services.AI.AiJobRequest
+                        {
+                            TaskKey = FlowExpressions.GetString(cfg, "taskKey") ?? $"flow:{run.FlowDefinitionId}", Title = title, Prompt = prompt,
+                            Input = dataForAi, Fields = fields.Count > 0 ? fields : null,
+                            When = FlowExpressions.GetString(cfg, "when") ?? "overnight", Priority = FlowExpressions.GetElement(cfg, "priority") is { ValueKind: JsonValueKind.Number } pr ? pr.GetInt32() : 5,
+                            ModelId = pinned, Source = "flow", FlowRunId = run.Id, FlowStepId = step.Id, EntityType = run.EntityType, EntityKey = run.EntityKey,
+                            Department = FlowExpressions.Render(FlowExpressions.GetString(cfg, "department") ?? run.Definition?.DepartmentName ?? "", ctx) is { Length: > 0 } dep ? dep : null,
+                            NotifyUserId = FlowExpressions.GetElement(cfg, "notifyUserId") is { ValueKind: JsonValueKind.Number } nu ? nu.GetInt32() : run.StartedByUserId,
+                            CompletionEvent = FlowExpressions.GetString(cfg, "completionEvent") ?? "ai.job.completed"
+                        }, ct);
+                        var outKey = FlowExpressions.GetString(cfg, "outputKey") ?? "aiJob";
+                        ctx[outKey] = new JsonObject { ["jobId"] = job.Id, ["status"] = job.Status, ["when"] = job.When };
+                        Audit(run, step.Id, "ai.job_queued", $"Welly job #{job.Id} queued ({job.When}): {Truncate(title, 150)}", data: new { job.Id, job.TaskKey, job.When });
+                        return new StepOutcome(StepOutcomeKind.Next, step.NextStepId, Message: $"AI job #{job.Id} queued ({job.When})");
                     }
 
                 case "welly_action":

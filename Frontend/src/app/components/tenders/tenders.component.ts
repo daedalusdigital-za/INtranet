@@ -129,7 +129,9 @@ interface ArtworkFile {
         </button>
       </app-page-header>
 
-      <!-- Top Stats Widgets -->
+      <!-- Top Stats Widgets: only on the tenders list; the other tabs got the same six cards
+           above their own content (design review Dec 2026) -->
+      @if (selectedTab === 0) {
       <div class="stats-row">
         <mat-card class="stat-card active" (click)="filterByStatus(null)">
           <div class="stat-icon"><mat-icon>description</mat-icon></div>
@@ -176,6 +178,7 @@ interface ArtworkFile {
           </div>
         </mat-card>
       </div>
+      }
 
       <!-- Main Tabs -->
       <mat-tab-group [(selectedIndex)]="selectedTab" animationDuration="200ms">

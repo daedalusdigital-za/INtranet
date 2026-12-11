@@ -69,6 +69,13 @@
           <span>{{ message.attachmentName }}</span>
         </div>
         <div class="message-text"><mat-icon *ngIf="message.isAction" class="action-icon" aria-hidden="true">{{ message.actionSuccess ? 'check_circle' : 'error' }}</mat-icon>{{ message.text }}</div>
+        <div class="message-places" *ngIf="message.places?.length">
+          <button type="button" class="place" *ngFor="let p of message.places" (click)="showPlace(p)" [disabled]="p.page.dynamic"
+                  [title]="p.page.dynamic ? 'This page opens from a list, so open the list first' : 'Welly opens the page and shows you'">
+            <mat-icon aria-hidden="true">{{ p.control ? 'near_me' : 'open_in_browser' }}</mat-icon>
+            <span>{{ p.path }}</span>
+          </button>
+        </div>
         <div class="message-time">{{ message.timestamp | date:'shortTime' }}</div>
       </div>
     </div>
