@@ -1,7 +1,7 @@
-import { Component, Input, OnChanges, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -70,6 +70,7 @@ import { WhatsAppInboxComponent } from './whatsapp-inbox.component';
                       <td class="acts">
                         @if (r.hasRecording && !audio()[r.id]) { <button mat-icon-button (click)="play(r.id)" matTooltip="Play recording"><mat-icon>play_circle</mat-icon></button> }
                         @if (r.outside) { <button mat-icon-button (click)="call(r.outside)" matTooltip="Call back"><mat-icon>call</mat-icon></button> }
+                        @if (r.outside && !r.clientId) { <button mat-icon-button (click)="newLead(r.outside)" matTooltip="Make this number a lead"><mat-icon>person_add</mat-icon></button> }
                       </td>
                     </tr>
                   }
@@ -137,7 +138,9 @@ export class CommsComponent implements OnInit, OnChanges, OnDestroy {
   @Input({ required: true }) me!: CcMe;
   @Input() filters: CallCentreFilters = {};
   @Input() agents: CcAgent[] = [];
+  @Output() goTab = new EventEmitter<string>();
 
+  private router = inject(Router);
   private api = inject(CallCentreService);
   private dialer = inject(CcDialer);
   private snack = inject(MatSnackBar);
@@ -190,6 +193,10 @@ export class CommsComponent implements OnInit, OnChanges, OnDestroy {
       next: b => this.audio.update(a => ({ ...a, [id]: URL.createObjectURL(b) })),
       error: e => this.snack.open(e?.status === 403 ? 'Only the agent on the call or a supervisor can play this.' : 'Couldn’t load the recording.', 'OK', { duration: 4000 }),
     });
+  }
+  newLead(n: string): void {
+    this.router.navigate([], { relativeTo: this.route, queryParams: { newPhone: n, client: null }, queryParamsHandling: 'merge', replaceUrl: true })
+      .then(() => this.goTab.emit('clients'));
   }
   call(n: string): void { this.dialer.dial(n).subscribe({ next: m => this.snack.open(m, '', { duration: 4000 }), error: e => this.snack.open(errText(e), 'OK', { duration: 5000 }) }); }
 }

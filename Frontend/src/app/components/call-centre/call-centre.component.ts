@@ -96,7 +96,7 @@ const TABS: TabDef[] = [
                         @case ('team') { <app-cc-team [me]="m" [filters]="filters()"></app-cc-team> }
                         @case ('clients') { <app-cc-clients [me]="m" [filters]="filters()" [agents]="agents()" (goTab)="goTab($event)"></app-cc-clients> }
                         @case ('catalogue') { <app-cc-catalogue [me]="m" [filters]="filters()"></app-cc-catalogue> }
-                        @case ('comms') { <app-cc-comms [me]="m" [filters]="filters()" [agents]="agents()"></app-cc-comms> }
+                        @case ('comms') { <app-cc-comms [me]="m" [filters]="filters()" [agents]="agents()" (goTab)="goTab($event)"></app-cc-comms> }
                         @case ('people') { <app-cc-attendance [me]="m" [filters]="filters()"></app-cc-attendance> }
                         @case ('learning') { <app-cc-learning [me]="m" [filters]="filters()"></app-cc-learning> }
                         @case ('settings') { <app-cc-settings [me]="m" (agentsChanged)="loadAgents()"></app-cc-settings> }

@@ -113,7 +113,7 @@ import { ClientPanelComponent } from './client-panel.component';
       </div>
       @if (panelOpen()) {
         <aside class="cc-card side">
-          <app-cc-client-panel [clientId]="selectedId()" [me]="me" [agents]="agents"
+          <app-cc-client-panel [clientId]="selectedId()" [me]="me" [agents]="agents" [prefillPhone]="prefillPhone"
             (closed)="close()" (changed)="onChanged($event)" (whatsapp)="openWhatsApp($event)"></app-cc-client-panel>
         </aside>
       }
@@ -157,7 +157,7 @@ export class ClientsComponent implements OnInit, OnChanges {
   view = signal<'table' | 'board'>('table');
   selectedId = signal<number | null>(null);
   panelOpen = signal(false);
-  q = ''; status = '';
+  q = ''; status = ''; prefillPhone: string | null = null;
   search$ = new Subject<void>();
 
   byStatus = computed(() => {
@@ -169,7 +169,9 @@ export class ClientsComponent implements OnInit, OnChanges {
   ngOnInit(): void {
     this.search$.pipe(debounceTime(300)).subscribe(() => this.load());
     const id = Number(this.route.snapshot.queryParamMap.get('client'));
+    const phone = this.route.snapshot.queryParamMap.get('newPhone');
     if (id) this.open(id);
+    else if (phone) { this.prefillPhone = phone; this.openNew(); }
   }
   ngOnChanges(): void { this.load(); this.loadBanners(); }
 
@@ -189,12 +191,13 @@ export class ClientsComponent implements OnInit, OnChanges {
 
   open(id: number): void { this.selectedId.set(id); this.panelOpen.set(true); this.setUrl(id); }
   openNew(): void { this.selectedId.set(null); this.panelOpen.set(true); this.setUrl(null); }
-  close(): void { this.panelOpen.set(false); this.selectedId.set(null); this.setUrl(null); }
+  close(): void { this.panelOpen.set(false); this.selectedId.set(null); this.prefillPhone = null; this.setUrl(null); }
   private setUrl(id: number | null): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: { client: id }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.router.navigate([], { relativeTo: this.route, queryParams: { client: id, newPhone: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   onChanged(id: number): void {
+    this.prefillPhone = null;
     if (this.selectedId() !== id) this.open(id);
     this.load(); this.loadBanners();
   }

@@ -133,7 +133,8 @@ import {
                   <mat-icon [style.color]="c.direction === 'Outbound' ? 'var(--color-primary)' : 'var(--color-ok)'">{{ c.direction === 'Outbound' ? 'call_made' : 'call_received' }}</mat-icon>
                   <div class="main">
                     <div class="title">
-                      @if (c.clientId) { <button class="cc-link" (click)="openClient(c.clientId)">{{ c.clientName }}</button> } @else { {{ c.outside || 'Unknown number' }} }
+                      @if (c.clientId) { <button class="cc-link" (click)="openClient(c.clientId)">{{ c.clientName }}</button> } @else { {{ c.outside || 'Unknown number' }}
+                        @if (c.outside) { <button class="cc-link small-link" (click)="newLead(c.outside)">make lead</button> } }
                       @if (c.followUp) { <span class="cc-pill warn">follow-up</span> }
                     </div>
                     <div class="meta">{{ c.start | date:'HH:mm' }} · {{ talk(c.talkSec) }} @if (c.mood) { · {{ c.mood }} }</div>
@@ -148,6 +149,7 @@ import {
     }
   `,
   styles: [`
+    .small-link { font-size: var(--text-xs); margin-left: 6px; }
     .big { font-size: var(--text-3xl); font-weight: 800; }
     .of { font-size: var(--text-lg); font-weight: 600; color: var(--color-text-3); }
     .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -209,6 +211,11 @@ export class MyDayComponent implements OnChanges {
 
   call(n: string | null | undefined): void {
     this.dialer.dial(n).subscribe({ next: m => this.snack.open(m, '', { duration: 4000 }), error: e => this.snack.open(errText(e), 'OK', { duration: 5000 }) });
+  }
+
+  newLead(n: string): void {
+    this.router.navigate([], { relativeTo: this.route, queryParams: { newPhone: n, client: null }, queryParamsHandling: 'merge', replaceUrl: true })
+      .then(() => this.goTab.emit('clients'));
   }
 
   openClient(id: number): void {

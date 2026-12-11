@@ -329,6 +329,11 @@ namespace ProjectTracker.API.Controllers
                 await _db.SaveChangesAsync(ct);
             }
             else if (!CanReply(v, c) && c.AssignedUserId != null) return Conflict(new { message = "This number's chat belongs to another agent." });
+            else
+            {
+                c.AssignedUserId ??= v.UserId;   // starting the chat claims a pooled one
+                c.ClientId ??= cl.Id;
+            }
             var p = body.Params ?? new();
             var res = await _wa.SendTemplateAsync(number, body.Name, body.Language, p, ct);
             var result = await RecordOutAsync(v, c, "template", $"[Template {body.Name}] {string.Join(" · ", p)}".Trim(), res);

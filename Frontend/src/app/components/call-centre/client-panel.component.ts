@@ -7,7 +7,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
-  CallCentreService, CcAgent, CcClientDetail, CcClientInput, CcDialer, CcFollowUp, CcMe, CcTimelineItem,
+  CallCentreService, CcAgent, CcClientDetail, CcClientInput, CcDialer, CcFollowUp, CcMe, CcTimelineItem, WaTemplate,
   CC_COMPANIES, CC_PROVINCES, CC_STATUSES, CC_STATUS_LABEL, rands, talk, errText,
 } from '../../services/call-centre.service';
 
@@ -67,8 +67,25 @@ import {
           @if (d.client.mobile) { <button mat-stroked-button (click)="call(d.client.mobile)"><mat-icon>smartphone</mat-icon>{{ d.client.mobile }}</button> }
           @if (d.client.phone) { <button mat-stroked-button (click)="call(d.client.phone)"><mat-icon>call</mat-icon>{{ d.client.phone }}</button> }
           @if (d.client.email) { <a mat-stroked-button [href]="'mailto:' + d.client.email"><mat-icon>mail</mat-icon>Email</a> }
-          @if (d.client.whatsApp || d.client.mobile) { <button mat-stroked-button (click)="whatsapp.emit(d.client.whatsApp || d.client.mobile || '')"><mat-icon>chat</mat-icon>WhatsApp</button> }
+          @if (d.client.whatsApp || d.client.mobile) {
+            <button mat-stroked-button (click)="whatsapp.emit(d.client.whatsApp || d.client.mobile || '')" matTooltip="Open the chat with this number"><mat-icon>chat</mat-icon>WhatsApp</button>
+            <button mat-stroked-button (click)="openStart()" matTooltip="Message them first, with an approved template"><mat-icon>send</mat-icon>Start WhatsApp</button>
+          }
         </div>
+        @if (starting()) {
+          <div class="cc-card start">
+            <div class="cc-muted">WhatsApp only lets a business message someone first with an approved template.</div>
+            <select class="cc-select" [(ngModel)]="tplKey" (ngModelChange)="pickTpl()" aria-label="Template">
+              <option value="">Choose a template…</option>
+              @for (t of templates(); track t.name + t.language) { <option [value]="t.name + '|' + t.language">{{ t.name }} ({{ t.language }})</option> }
+            </select>
+            @if (tplBody()) { <div class="cc-summary">{{ tplBody() }}</div> }
+            @for (p of tplParams; track $index) { <input class="cc-input" [(ngModel)]="tplParams[$index]" [placeholder]="'Value ' + ($index + 1)" /> }
+            @if (!templates().length) { <div class="cc-muted">No approved templates found, or WhatsApp isn't set up yet.</div> }
+            <div class="cc-row"><span class="cc-spacer"></span><button mat-button (click)="starting.set(false)">Cancel</button>
+              <button mat-flat-button color="primary" (click)="startChat()" [disabled]="!tplKey || busy()">Send</button></div>
+          </div>
+        }
         @if (d.client.contactPerson) { <div class="cc-muted">Speak to {{ d.client.contactPerson }}</div> }
 
         <div class="cc-tiles small">
@@ -168,6 +185,7 @@ import {
     .grow { flex: 1; }
     .fu.overdue strong { color: var(--color-danger); }
     .fu .main { flex: 1; }
+    .start { display: grid; gap: 8px; border-color: var(--color-primary); }
     .t-ic { color: var(--color-text-3); font-size: 20px; width: 20px; height: 20px; }
   `],
 })
@@ -175,6 +193,8 @@ export class ClientPanelComponent implements OnChanges, OnDestroy {
   @Input() clientId: number | null = null;
   @Input({ required: true }) me!: CcMe;
   @Input() agents: CcAgent[] = [];
+  /** Phone number to fill in on a new lead (e.g. from an unknown caller). */
+  @Input() prefillPhone: string | null = null;
   @Output() closed = new EventEmitter<void>();
   @Output() changed = new EventEmitter<number>();
   @Output() whatsapp = new EventEmitter<string>();
@@ -190,6 +210,9 @@ export class ClientPanelComponent implements OnChanges, OnDestroy {
   followUps = signal<CcFollowUp[]>([]);
   audio = signal<Record<number, string>>({});
   editing = signal(false);
+  starting = signal(false);
+  templates = signal<WaTemplate[]>([]);
+  tplKey = ''; tplParams: string[] = [];
   busy = signal(false);
   form: CcClientInput = { name: '' };
   note = ''; fuDue = ''; fuNote = ''; codeValue = ''; codeCompany = 'PMT';
@@ -201,7 +224,10 @@ export class ClientPanelComponent implements OnChanges, OnDestroy {
     this.revoke(); this.detail.set(null); this.timeline.set([]); this.followUps.set([]);
     if (this.clientId) { this.editing.set(false); this.load(); }
     else {
-      this.form = { name: '', status: 'Lead', company: this.me.companies.length === 1 ? this.me.companies[0] : null, province: this.me.provinces[0] ?? null, ownerUserId: null };
+      const ph = (this.prefillPhone ?? '').trim();
+      const mobile = /^(\+?27|0)[6-8]/.test(ph.replace(/\s/g, ''));
+      this.form = { name: '', status: 'Lead', company: this.me.companies.length === 1 ? this.me.companies[0] : null, province: this.me.provinces[0] ?? null,
+                    ownerUserId: null, phone: ph && !mobile ? ph : null, mobile: ph && mobile ? ph : null, source: ph ? 'Phone call' : null };
       this.editing.set(true);
     }
   }
@@ -266,6 +292,22 @@ export class ClientPanelComponent implements OnChanges, OnDestroy {
   addNote(): void {
     this.busy.set(true);
     this.api.addNote(this.clientId!, this.note.trim()).subscribe({ next: () => { this.busy.set(false); this.note = ''; this.load(); this.changed.emit(this.clientId!); }, error: this.fail });
+  }
+
+  openStart(): void {
+    this.starting.set(true); this.tplKey = ''; this.tplParams = [];
+    if (!this.templates().length) this.api.waTemplates().subscribe({ next: t => this.templates.set(t), error: () => {} });
+  }
+  private tpl(): WaTemplate | undefined { const [n, l] = this.tplKey.split('|'); return this.templates().find(t => t.name === n && t.language === l); }
+  tplBody(): string { return this.tpl()?.bodyText ?? ''; }
+  pickTpl(): void { this.tplParams = Array(this.tpl()?.paramCount ?? 0).fill(''); }
+  startChat(): void {
+    const t = this.tpl(); const c = this.detail()?.client; if (!t || !c) return;
+    this.busy.set(true);
+    this.api.waStart(c.id, t.name, t.language, this.tplParams.map(p => p.trim())).subscribe({
+      next: () => { this.busy.set(false); this.starting.set(false); this.snack.open('Sent. Their reply will land in your WhatsApp chats.', '', { duration: 3000 }); this.load(); },
+      error: this.fail,
+    });
   }
 
   call(n: string): void { this.dialer.dial(n).subscribe({ next: m => this.snack.open(m, '', { duration: 4000 }), error: this.fail }); }
