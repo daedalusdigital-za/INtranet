@@ -73,6 +73,7 @@ namespace ProjectTracker.API.Controllers.Logistics
             "SBT" => "Sebenzani",
             "PHT" => "Pharmacare",
             "KOG" => "KOG",
+            "LIA" => "Liamed",
             _ => code ?? "—"
         };
 
@@ -84,13 +85,14 @@ namespace ProjectTracker.API.Controllers.Logistics
             "SBT" => "SEBENZANI",
             "PHT" => "PHARMACARE",
             "KOG" => "KOG",
+            "LIA" => "LIAMED",
             _ => (code ?? "").ToUpperInvariant()
         };
 
         /// <summary>Category → friendly company label for the UI.</summary>
         private static string CategoryLabel(string? cat) => (cat ?? "").ToUpperInvariant() switch
         {
-            "PROMED" => "Promed", "ACCESS" => "Access", "SEBENZANI" => "Sebenzani", "PHARMACARE" => "Pharmacare", "KOG" => "KOG",
+            "PROMED" => "Promed", "ACCESS" => "Access", "SEBENZANI" => "Sebenzani", "PHARMACARE" => "Pharmacare", "KOG" => "KOG", "LIAMED" => "Liamed",
             _ => string.IsNullOrWhiteSpace(cat) ? "Unassigned" : cat!
         };
 

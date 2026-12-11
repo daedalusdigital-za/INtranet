@@ -2053,6 +2053,7 @@ Use ZAR (R) currency. Focus on actionable product insights.",
             "ACM" => "Access Medical",
             "PHT" => "Pharmatech",
             "SBT" => "Sebenzani Trading",
+            "LIA" => "Liamed Supplies",
             _ => code
         };
 

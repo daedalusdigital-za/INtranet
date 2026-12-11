@@ -377,6 +377,7 @@ export class UploaderDialogComponent {
     { code: 'ACM', name: 'Access Medical' },
     { code: 'PHT', name: 'Pharmatech' },
     { code: 'SBT', name: 'Sebenzani Trading' },
+    { code: 'LIA', name: 'Liamed Supplies' },
   ];
 
   // Invoice state

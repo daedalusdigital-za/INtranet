@@ -139,7 +139,7 @@ export class SalesDashboardComponent implements OnInit, DoCheck, OnDestroy {
   /** One line of context under the page title. */
   sectionSubtitle(): string {
     return this.section() === 'orders'
-      ? 'Customers, invoices and orders for all four companies'
+      ? 'Customers, invoices and orders for all the companies'
       : this.currentSection()?.hint ?? '';
   }
 
@@ -1041,6 +1041,7 @@ export class SalesDashboardComponent implements OnInit, DoCheck, OnDestroy {
       case 'SBT': return 'SEBENZANI';
       case 'PHT': return 'PHARMACARE';
       case 'KOG': return 'KOG';
+      case 'LIA': return 'LIAMED';
       default: return (code || '').toUpperCase();
     }
   }
@@ -3302,7 +3303,8 @@ export class SalesDashboardComponent implements OnInit, DoCheck, OnDestroy {
       PMT: 'var(--color-brand)',
       ACM: 'var(--color-cat-teal)',
       PHT: 'var(--color-cat-pink)',
-      SBT: 'var(--color-cat-purple)'
+      SBT: 'var(--color-cat-purple)',
+      LIA: 'var(--color-cat-blue, #0e7490)'
     };
     return tokens[this.findCompany(companyCode)?.code ?? ''] || 'var(--color-text-3)';
   }

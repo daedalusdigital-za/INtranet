@@ -15,10 +15,10 @@ function uploaded(map: Record<string, string>, k: string): string | undefined { 
 
 /** Round company logos: the uploaded one if there is one, else the built-in /logos file. Accepts a code (PMT/ACM/PHT/SBT) or a full name. */
 const FILES: Record<string, string> = {
-  PMT: 'promed', ACM: 'access', PHT: 'pharmatech', SBT: 'sebenzani',
-  'promed technologies': 'promed', 'access medical': 'access', 'promed pharmatech': 'pharmatech', 'sebenzani trading': 'sebenzani'
+  PMT: 'promed', ACM: 'access', PHT: 'pharmatech', SBT: 'sebenzani', LIA: 'liamed',
+  'promed technologies': 'promed', 'access medical': 'access', 'promed pharmatech': 'pharmatech', 'sebenzani trading': 'sebenzani', 'liamed supplies': 'liamed', liamed: 'liamed'
 };
-export const COMPANY_NAMES: Record<string, string> = { PMT: 'Promed Technologies', ACM: 'Access Medical', PHT: 'Promed Pharmatech', SBT: 'Sebenzani Trading' };
+export const COMPANY_NAMES: Record<string, string> = { PMT: 'Promed Technologies', ACM: 'Access Medical', PHT: 'Promed Pharmatech', SBT: 'Sebenzani Trading', LIA: 'Liamed Supplies' };
 
 export function companyLogo(codeOrName: string | null | undefined): string {
   const k = (codeOrName ?? '').trim();

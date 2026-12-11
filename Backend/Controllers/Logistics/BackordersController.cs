@@ -21,7 +21,7 @@ namespace ProjectTracker.API.Controllers.Logistics
         private readonly ApplicationDbContext _context;
         private readonly ILogger<BackordersController> _logger;
 
-        private static readonly string[] ValidCompanies = { "PMT", "ACM", "PHT", "SBT", "SAW", "KOG" };
+        private static readonly string[] ValidCompanies = { "PMT", "ACM", "PHT", "SBT", "SAW", "KOG", "LIA" };
 
         public BackordersController(ApplicationDbContext context, ILogger<BackordersController> logger)
         {

@@ -6,7 +6,7 @@ export type SalesSlug =
 
 export const SALES_SECTIONS: readonly SubPage<SalesSlug>[] = [
   { slug: 'orders', label: 'Incoming orders', icon: 'email', hint: 'Order emails from customers' },
-  { slug: 'customers', label: 'Customers', icon: 'people', hint: 'Customers of all four companies' },
+  { slug: 'customers', label: 'Customers', icon: 'people', hint: 'Customers of all the companies' },
   { slug: 'invoices', label: 'Invoices', icon: 'receipt_long', hint: 'Imported sales invoices' },
   { slug: 'history', label: 'Sales history', icon: 'history', hint: 'Every imported sale, line by line' },
   { slug: 'back-orders', label: 'Back orders', icon: 'assignment_return', hint: 'Orders waiting for stock' },

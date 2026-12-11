@@ -135,6 +135,7 @@ namespace ProjectTracker.API.Controllers.Logistics
                 new { Code = "ACM", ShortName = "Access" },
                 new { Code = "PHT", ShortName = "Pharmatech" },
                 new { Code = "SBT", ShortName = "Sebenzani" },
+                new { Code = "LIA", ShortName = "Liamed" },
             };
 
             var result = companies.Select(company =>
@@ -643,7 +644,7 @@ namespace ProjectTracker.API.Controllers.Logistics
                 var companyWarehouseMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 foreach (var wh in warehouses)
                 {
-                    if (wh.Code == "WH-KZN") { companyWarehouseMap.TryAdd("PMT", wh.Id); companyWarehouseMap.TryAdd("SBT", wh.Id); }
+                    if (wh.Code == "WH-KZN") { companyWarehouseMap.TryAdd("PMT", wh.Id); companyWarehouseMap.TryAdd("SBT", wh.Id); companyWarehouseMap.TryAdd("LIA", wh.Id); }
                     else if (wh.Code == "WH-GP") companyWarehouseMap.TryAdd("ACM", wh.Id);
                     else if (wh.Code == "WH-CPT") companyWarehouseMap.TryAdd("PHT", wh.Id);
                 }

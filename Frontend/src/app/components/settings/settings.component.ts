@@ -1279,6 +1279,7 @@ import * as XLSX from 'xlsx';
                         <mat-option value="ACM">Access Medical (ACM)</mat-option>
                         <mat-option value="PHT">Pharmatech (PHT)</mat-option>
                         <mat-option value="SBT">Sebenzani Trading (SBT)</mat-option>
+                        <mat-option value="LIA">Liamed Supplies (LIA)</mat-option>
                       </mat-select>
                     </mat-form-field>
                     @if (selectedImportType === 'backorders') {

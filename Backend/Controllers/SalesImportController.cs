@@ -61,7 +61,7 @@ public class SalesImportController : ControllerBase
         }
 
         // Validate source company
-        var validCompanies = new[] { "PMT", "ACM", "PHT", "SBT" };
+        var validCompanies = new[] { "PMT", "ACM", "PHT", "SBT", "LIA" };
         if (string.IsNullOrEmpty(sourceCompany) || !validCompanies.Contains(sourceCompany.ToUpper()))
         {
             return BadRequest(new SalesImportUploadResponse

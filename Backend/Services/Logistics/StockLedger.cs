@@ -207,6 +207,7 @@ namespace ProjectTracker.API.Services.Logistics
             "SBT" or "SEBENZANI" or "SEBENZ" => "SEBENZANI",
             "PHT" or "PHARMACARE" or "PHARMA" => "PHARMACARE",
             "KOG" => "KOG",
+            "LIA" or "LIAMED" => "LIAMED",
             var other => other
         };
 
@@ -357,6 +358,7 @@ namespace ProjectTracker.API.Services.Logistics
             "ACM" => "ACCESS",
             "SBT" => "SEBENZANI",
             "PHT" => "PHARMACARE",
+            "LIA" => "LIAMED",
             "" or null => null,
             var other => other
         };

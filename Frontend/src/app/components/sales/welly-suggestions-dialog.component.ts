@@ -787,6 +787,7 @@ export class WellySuggestionsDialogComponent implements OnInit, OnDestroy {
     { code: 'SBT', label: 'Sebenzani' },
     { code: 'PHT', label: 'Pharmacare' },
     { code: 'KOG', label: 'KOG' },
+    { code: 'LIA', label: 'Liamed' },
   ];
   companyCount(code: string): number {
     const r = this.result();

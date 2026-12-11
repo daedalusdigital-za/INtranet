@@ -33,7 +33,7 @@ namespace ProjectTracker.API.Controllers
         private readonly ILogger<DocumentTemplatesController> _logger;
         private readonly string _basePath;
 
-        // The six operating companies. Codes match ImportedInvoice.SourceCompany.
+        // The operating companies. Codes match ImportedInvoice.SourceCompany.
         private static readonly Dictionary<string, string> Companies = new(StringComparer.OrdinalIgnoreCase)
         {
             ["PMT"] = "Promed Technologies",
@@ -41,7 +41,8 @@ namespace ProjectTracker.API.Controllers
             ["PHT"] = "Promed Pharmatech",
             ["SBT"] = "Sebenzani Trading",
             ["SAW"] = "SA Wellness",
-            ["KOG"] = "Kog Trading"
+            ["KOG"] = "Kog Trading",
+            ["LIA"] = "Liamed Supplies"
         };
 
         private static readonly Dictionary<string, string> DocTypes = new(StringComparer.OrdinalIgnoreCase)

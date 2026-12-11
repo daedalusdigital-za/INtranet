@@ -918,7 +918,8 @@ export class SalesImportDialogComponent {
     { code: 'PMT', name: 'Promed Technologies' },
     { code: 'ACM', name: 'Access Medical' },
     { code: 'PHT', name: 'Pharmatech' },
-    { code: 'SBT', name: 'Sebenzani Trading' }
+    { code: 'SBT', name: 'Sebenzani Trading' },
+    { code: 'LIA', name: 'Liamed Supplies' }
   ];
 
   // Signals

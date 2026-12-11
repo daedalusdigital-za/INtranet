@@ -236,7 +236,7 @@ namespace ProjectTracker.API.Controllers
 
         private static readonly (string Code, string Name)[] Companies =
         {
-            ("PMT", "Promed"), ("ACM", "Access"), ("PHT", "Pharmatech"), ("SBT", "Sebenzani")
+            ("PMT", "Promed"), ("ACM", "Access"), ("PHT", "Pharmatech"), ("SBT", "Sebenzani"), ("LIA", "Liamed")
         };
 
         /// <summary>Daily sales per company for the last N days (default 7), for the line graph.</summary>
