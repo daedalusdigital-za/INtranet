@@ -45,7 +45,7 @@ const TABS: TabDef[] = [
   template: `
     <app-navbar></app-navbar>
     <div class="cc-page">
-      <app-page-header [crumbs]="['Oversight', 'Call Centre']" title="Call Centre" icon="support_agent"
+      <app-page-header [crumbs]="['Operations', 'Call Centre']" title="Call Centre" icon="headset_mic"
                        [subtitle]="subtitle()"></app-page-header>
 
       @if (loading()) {

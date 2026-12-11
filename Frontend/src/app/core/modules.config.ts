@@ -224,7 +224,7 @@ export const MODULES: ModuleConfig[] = [
     key: 'call_centre',
     name: 'Call Centre',
     description: 'Private sales of slow-moving stock: clients, calls, WhatsApp, catalogue, targets and attendance',
-    icon: 'support_agent',
+    icon: 'headset_mic',
     route: '/call-centre',
     color: '#059669',
     requiresPermission: true,

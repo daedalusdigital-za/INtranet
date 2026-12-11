@@ -897,6 +897,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
     ]},
     { label: 'Operations', items: [
       { label: 'Sales', icon: 'point_of_sale', route: '/sales', perm: 'sales' },
+      { label: 'Call Centre', icon: 'headset_mic', route: '/call-centre', perm: 'call_centre' },
       { label: 'Logistics', icon: 'local_shipping', route: '/logistics', perm: 'logistics' },
       { label: 'Stock', icon: 'inventory_2', route: '/stock-management', perm: 'stock_management' },
       { label: 'Tenders', icon: 'gavel', route: '/tenders', perm: 'tenders' },
@@ -912,7 +913,6 @@ export class NavbarComponent implements OnInit, OnDestroy {
       { label: 'Creditors', route: '/finance', query: { side: 'creditors' }, perm: 'finance', sub: true },
     ]},
     { label: 'Oversight', items: [
-      { label: 'Call Centre', icon: 'support_agent', route: '/call-centre', perm: 'call_centre' },
       { label: 'Support', icon: 'support_agent', route: '/support-ticket', perm: 'support_tickets' },
     ]},
     { label: 'Executive', items: [
