@@ -34,6 +34,8 @@ Thumbs.db
 # ===================
 Backend/bin/
 Backend/obj/
+Tests/*/bin/
+Tests/*/obj/
 portal-edge/bin/
 portal-edge/obj/
 mcp-logistics/node_modules/
