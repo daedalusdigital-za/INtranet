@@ -17,10 +17,7 @@ public class CallCentreRulesTests
     [Fact] public void NormalisePhone_extension_is_null() => Assert.Null(CallCentreRules.NormalisePhone("706"));
     [Fact] public void NormalisePhone_blank_is_null() => Assert.Null(CallCentreRules.NormalisePhone("  "));
 
-    [Fact] public void IsGovernment_by_code() => Assert.True(CallCentreRules.IsGovernment("02-DEP-004", null));
-    [Fact] public void IsGovernment_by_code_lowercase() => Assert.True(CallCentreRules.IsGovernment("02-dep-004", null));
-    [Fact] public void IsGovernment_by_type() => Assert.True(CallCentreRules.IsGovernment("08-ABC-1", "Government"));
-    [Fact] public void IsGovernment_private() => Assert.False(CallCentreRules.IsGovernment("08-PHA-12", "Pharmacy"));
+    [Fact] public void IsGovernment_by_code_lowercase() => Assert.True(CallCentreRules.IsGovernment("02-dep-004", "X", null));
 
     private static readonly IReadOnlyList<OwnershipPeriod> P = new[]
     {

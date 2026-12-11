@@ -6,16 +6,52 @@ namespace ProjectTracker.API.Services.CallCentre
     /// <summary>Result of the slow-mover test for one item. CoverMonths is null when nothing sold in the window.</summary>
     public record SlowMover(bool IsSlow, decimal? CoverMonths);
 
+    public enum CustomerKind { Private, Government, Intercompany }
+
+    /// <summary>One invoice line reduced to what attribution needs (Net = SalesAmount - SalesReturns).</summary>
+    public record SaleRow(string? Company, string? CustomerCode, DateTime Date, decimal Net, CustomerKind Kind);
+
+    /// <summary>An ERP code linked to a client: when credit starts and who owned the client when.</summary>
+    public record CodeLink(int ClientId, DateTime? CreditFrom, IReadOnlyList<OwnershipPeriod> Periods);
+
+    public record CreditedSale(int AgentUserId, int ClientId, SaleRow Sale);
+
     /// <summary>
     /// Pure rules for the Call Centre module (no database): government vs private customers, phone-number matching,
     /// which agent a sale is credited to, slow-moving stock and fuzzy name matching. Unit-tested in Tests/CallCentre.Tests.
     /// </summary>
     public static class CallCentreRules
     {
-        /// <summary>Government customer: ERP code contains "-DEP-" (provincial departments) or the customer master says Government.</summary>
-        public static bool IsGovernment(string? customerCode, string? masterType) =>
-            (customerCode?.Contains("-DEP-", StringComparison.OrdinalIgnoreCase) ?? false)
-            || string.Equals(masterType?.Trim(), "Government", StringComparison.OrdinalIgnoreCase);
+        /// <summary>Government (incl. municipal, SAPS, army, correctional), private, or one of our own group companies.</summary>
+        public static CustomerKind Classify(string? customerCode, string? customerName, string? masterType)
+        {
+            var compact = new string((customerName ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+            if (IntercompanyKeys.Any(compact.Contains)) return CustomerKind.Intercompany;
+            var mt = masterType?.Trim();
+            if (string.Equals(mt, "Government", StringComparison.OrdinalIgnoreCase)) return CustomerKind.Government;
+            if (string.Equals(mt, "Private", StringComparison.OrdinalIgnoreCase)) return CustomerKind.Private;
+            if (customerCode?.Contains("-DEP-", StringComparison.OrdinalIgnoreCase) ?? false) return CustomerKind.Government;
+
+            var cleaned = " " + System.Text.RegularExpressions.Regex.Replace((customerName ?? "").ToUpperInvariant().Replace(".", ""), "[^A-Z0-9]+", " ").Trim() + " ";
+            var words = cleaned.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (words.Any(w => PrivateWords.Contains(w))) return CustomerKind.Private;
+            if (words.Any(w => GovWords.Contains(w) || w.StartsWith("HOSP") || w.StartsWith("HOPS"))
+                || GovPhrases.Any(p => cleaned.Contains(p))) return CustomerKind.Government;
+            return CustomerKind.Private;
+        }
+
+        public static bool IsGovernment(string? customerCode, string? customerName, string? masterType) =>
+            Classify(customerCode, customerName, masterType) == CustomerKind.Government;
+
+        private static readonly string[] IntercompanyKeys = { "ACCESSMEDICAL", "PROMED", "PHARMATECH", "SEBENZANI", "KOGTRADING", "LIAMED" };
+        private static readonly HashSet<string> PrivateWords = new() { "PTY", "LTD", "CC", "PHARMACY", "PHARMACIES", "HOLDINGS", "TRADING", "INVESTMENT", "INVESTMENTS", "PROJECTS", "ENTERPRISE", "ENTERPRISES", "INC", "NPC" };
+        private static readonly HashSet<string> GovWords = new()
+        {
+            "HEALTH", "CHC", "CLINIC", "MUNICIPALITY", "METRO", "METROPOLITAN", "SAPS", "POLICE", "CORRECTIONAL", "MILITARY", "ARMY",
+            "AFB", "ASB", "SANDF", "DOD", "DEPOT", "DEPARTMENT", "DEPT", "DISTRICT", "PROVINCIAL", "NATIONAL", "FORENSIC", "EMS",
+            "GOVERNMENT", "INFRASTRUCTURE", "MCWH", "LPPD", "INFANTRY"
+        };
+        private static readonly string[] GovPhrases = { " SUPPLY CHAIN ", " CITY OF ", " EMERGENCY SERVICES " };
 
         /// <summary>
         /// South African numbers in any common format → "27XXXXXXXXX". Internal extensions (2–5 digits) and blanks → null.
@@ -58,6 +94,67 @@ namespace ProjectTracker.API.Services.CallCentre
                 cover = Math.Round(qtyOnHand / (qtySoldWindow / windowDays * 30.4m), 1);
             var slow = govQtySoldWindow <= 0 || cover == null || cover > coverMonthsThreshold;
             return new SlowMover(slow, cover);
+        }
+
+        private static readonly (string Code, string[] Aliases)[] CompanyAliases =
+        {
+            ("PMT", new[] { "PMT", "PROMED", "PROMEDTECHNOLOGIES", "PROMEDTECH" }),
+            ("ACM", new[] { "ACM", "ACCESS", "ACCMED", "ACCESSMEDICAL" }),
+            ("PHT", new[] { "PHT", "PHC", "PHARMA", "PHARMATECH", "PHARMACARE", "PROMEDPHARMATECH" }),
+            ("SBT", new[] { "SBT", "SEBENZ", "SEBENZANI", "SEBENZANITRADING" }),
+            ("LIA", new[] { "LIA", "LIAMED", "LIAMEDSUPPLIES" }),
+        };
+
+        /// <summary>PMT/ACM/PHT/SBT/LIA for any alias; otherwise the input upper-cased (alphanumerics only).</summary>
+        public static string CanonicalCompany(string? company)
+        {
+            var n = new string((company ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+            foreach (var (code, aliases) in CompanyAliases)
+                if (aliases.Contains(n)) return code;
+            return n;
+        }
+
+        public static string LinkKey(string? company, string? erpCode) => CanonicalCompany(company) + "|" + (erpCode ?? "").Trim().ToUpperInvariant();
+
+        /// <summary>Credits each private sale whose (company, customer code) is linked to the agent who owned the client that day.</summary>
+        public static IEnumerable<CreditedSale> Attribute(IEnumerable<SaleRow> rows, IReadOnlyDictionary<string, CodeLink> links)
+        {
+            foreach (var r in rows)
+            {
+                if (r.Kind != CustomerKind.Private) continue;
+                if (!links.TryGetValue(LinkKey(r.Company, r.CustomerCode), out var link)) continue;
+                var agent = CreditedAgent(link.Periods, link.CreditFrom, r.Date);
+                if (agent is int a) yield return new CreditedSale(a, link.ClientId, r);
+            }
+        }
+
+        /// <summary>The raw forms a normalised number ("27…") may be stored as in CallRecords, for an IN (...) query.</summary>
+        public static List<string> PhoneVariants(string key)
+        {
+            var list = new List<string> { key, "+" + key, "00" + key };
+            if (key.StartsWith("27") && key.Length == 11) list.Add("0" + key[2..]);
+            return list;
+        }
+
+        public static readonly string[] Provinces =
+            { "Eastern Cape", "Free State", "Gauteng", "KwaZulu-Natal", "Limpopo", "Mpumalanga", "North West", "Northern Cape", "Western Cape" };
+
+        private static readonly Dictionary<string, string> PrefixProvince = new()
+        {
+            ["01"] = "KwaZulu-Natal", ["02"] = "Limpopo", ["03"] = "North West", ["04"] = "Free State", ["05"] = "Western Cape",
+            ["06"] = "Eastern Cape", ["07"] = "Northern Cape", ["08"] = "Gauteng", ["09"] = "Mpumalanga",
+        };
+
+        /// <summary>Province from the ERP customer-code prefix ("02-…" = Limpopo), as CustomerProvinceMapperService does.</summary>
+        public static string? ProvinceFromCode(string? code) =>
+            code != null && code.Length >= 3 && code[2] == '-' && PrefixProvince.TryGetValue(code[..2], out var p) ? p : null;
+
+        /// <summary>09:00 on the next weekday after <paramref name="from"/> (public holidays not considered).</summary>
+        public static DateTime NextWorkingDayAt9(DateTime from)
+        {
+            var d = from.Date.AddDays(1);
+            while (d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) d = d.AddDays(1);
+            return d.AddHours(9);
         }
 
         public static decimal? Median(IEnumerable<decimal> values)

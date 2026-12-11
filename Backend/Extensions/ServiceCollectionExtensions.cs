@@ -252,6 +252,8 @@ namespace ProjectTracker.API.Extensions
             services.AddHostedService(sp => sp.GetRequiredService<Services.Pbx.CallTranscriberService>());
             // Call Centre module
             services.AddScoped<Services.CallCentre.CallCentreAccess>();
+            services.AddScoped<Services.CallCentre.CallCentreSalesService>();
+            services.AddHostedService<Services.CallCentre.FollowUpFromCallsWorker>();
 
             // School Delivery Management (SDM) integration for the Sanitary Pads project
             services.Configure<Services.SchoolDelivery.SchoolDeliveryOptions>(
