@@ -24,7 +24,7 @@ import {
       @if (!d.isAgent) {
         <div class="cc-card cc-empty">
           <mat-icon>person_add</mat-icon>
-          @if (me.isSupervisor && !filters.agentId) { Pick an agent on the left to see their day, or open the Team tab. }
+          @if (me.isSupervisor && !filters.agentId) { Pick an agent at the top to see their day, or open the Team tab. }
           @else { Ask the admin to add you as an agent (Call Centre › Settings), then this page fills with your day. }
           @if (me.isSupervisor) { <button mat-stroked-button (click)="goTab.emit('team')">Open Team</button> }
         </div>

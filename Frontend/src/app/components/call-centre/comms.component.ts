@@ -97,7 +97,7 @@ import { WhatsAppInboxComponent } from './whatsapp-inbox.component';
           <mat-button-toggle-group [value]="folder()" (change)="folder.set($event.value); loadRecent()" aria-label="Folder">
             <mat-button-toggle value="sent">Sent</mat-button-toggle><mat-button-toggle value="inbox">Inbox</mat-button-toggle>
           </mat-button-toggle-group>
-          @if (me.isSupervisor && !filters.agentId) { <span class="cc-muted">Showing your own mailbox. Pick an agent on the left to see theirs.</span> }
+          @if (me.isSupervisor && !filters.agentId) { <span class="cc-muted">Showing your own mailbox. Pick an agent at the top to see theirs.</span> }
           <span class="cc-spacer"></span>
           @if (recentLoading()) { <mat-spinner diameter="20"></mat-spinner> }
         </div>
