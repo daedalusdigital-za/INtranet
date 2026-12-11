@@ -28,6 +28,14 @@ import { AuthStore } from '../core/auth';
         <div class="card ok-box"><div class="big">✅</div><h2>{{ done() }}</h2><p class="muted">Everyone involved has been notified. You can close this page.</p><a routerLink="/" class="btn block">Back to waiting for you</a></div>
       } @else {
 
+      @if (b.can.reopenClosed) {
+        <div class="card act">
+          <button type="button" class="btn navy block" (click)="reopen()" [disabled]="busy()">{{ busy() ? 'Reopening…' : '🔓 Reopen to fix a proof of payment' }}</button>
+          <p class="muted sm">Closed by mistake, or a POP on the wrong payment? Reopening moves the pack back to Paid so Treasury can replace it on Pay-runs. It closes again by itself once every payment has a POP.</p>
+        </div>
+      }
+      @if (reopened()) { <div class="card act"><p><b>{{ reopened() }}</b></p><a routerLink="/payruns" class="btn block">Go to Pay-runs to replace the POP</a></div> }
+
       <div class="card act">
         <button type="button" class="btn ghost block" (click)="openPdf(api.reviewPdfUrl(b.id))" [disabled]="pdfBusy()">{{ pdfBusy() ? 'Opening…' : '📄 Read the whole pack (PDF)' }}</button>
         <p class="muted sm">Approval sheet plus every invoice, PO and bank letter in one document — easiest on a phone.</p>
@@ -237,6 +245,19 @@ export class PackPage implements OnInit {
     if (has) this.api.blob(this.api.signatureUrl()).subscribe({ next: bl => this.sigSrc.set(URL.createObjectURL(bl)), error: () => { this.hasSig.set(false); this.sigMode.set('draw'); } });
     this.api.meta().subscribe({ next: m => this.canAnswer.set(!!(m.me.accountant || m.me.clerk || m.me.isAdmin)), error: () => {} });
     this.load();
+  }
+  reopened = signal('');
+  /** Closed pack → back to Paid so a wrong proof of payment can be replaced (Treasury and directors). */
+  reopen() {
+    const b = this.b(); if (!b) return;
+    const reason = prompt(`Reopen ${b.batchNumber} to fix a proof of payment?\nWhy? (kept in the pack's history, e.g. "POP uploaded to the wrong payment")`)?.trim();
+    if (!reason) return;
+    if (reason.length < 5) { alert('Give a reason of at least a few words.'); return; }
+    this.busy.set(true);
+    this.api.setStatus(b.id, 'ReopenPaid', reason).subscribe({
+      next: () => { this.busy.set(false); this.reopened.set(`${b.batchNumber} reopened — it is back on Pay-runs under "Paid, awaiting proof".`); this.load(); },
+      error: async e => { this.busy.set(false); alert(await Api.errorText(e, "Couldn't reopen the pack.")); }
+    });
   }
   load() {
     this.api.batch(Number(this.id())).subscribe({

@@ -38,7 +38,7 @@ export interface Batch {
   accountantName?: string; accountantApprovedAt?: string; accountantComment?: string; directorName?: string; directorSignedAt?: string; lockedAt?: string; returnReason?: string;
   requestedDirectorNames?: string; items: Item[]; batchDocuments: Doc[];
   events: { id: number; at: string; userName: string; action: string; comment?: string }[];
-  can: { accountant: boolean; direct: boolean; sign: boolean; directorConflict?: string | null };
+  can: { accountant: boolean; direct: boolean; sign: boolean; directorConflict?: string | null; reopenClosed?: boolean };
 }
 export interface Executive {
   awaitingForMe: number; awaitingAmount: number; nextPayDay: string; paidThisMonth: number; awaitingPopAmount: number; signedLast30: number; signedLast30Amount: number;
