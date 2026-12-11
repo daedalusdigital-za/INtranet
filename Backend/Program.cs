@@ -306,6 +306,7 @@ app.MapHub<AttendanceHub>("/hubs/attendance");
 app.MapHub<ChatHub>("/hubs/chat");
 app.MapHub<CollaborativeDocsHub>("/hubs/collaborative-docs");
 app.MapHub<ProjectTracker.API.Hubs.NotificationHub>("/hubs/notifications");
+app.MapHub<ProjectTracker.API.Hubs.CallCentreHub>("/hubs/call-centre");
 
 // Health endpoints: /health = process liveness, /health/ready = DB reachable.
 app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions

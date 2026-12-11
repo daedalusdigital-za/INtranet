@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("CallCentre.Tests")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+aa009904b04b7fcf0dab5f173b459d5f733f4211")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+1f8d225741b23b54701440a53d2824e16ec40034")]
 [assembly: System.Reflection.AssemblyProductAttribute("CallCentre.Tests")]
 [assembly: System.Reflection.AssemblyTitleAttribute("CallCentre.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

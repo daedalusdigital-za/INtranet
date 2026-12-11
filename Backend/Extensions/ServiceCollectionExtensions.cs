@@ -258,6 +258,7 @@ namespace ProjectTracker.API.Extensions
             services.AddHostedService<Services.CallCentre.FollowUpFromCallsWorker>();
             services.AddSingleton<Services.CallCentre.EmailSentCounterService>();
             services.AddHostedService(sp => sp.GetRequiredService<Services.CallCentre.EmailSentCounterService>());
+            services.AddSingleton<Services.WhatsApp.WhatsAppClient>();
 
             // School Delivery Management (SDM) integration for the Sanitary Pads project
             services.Configure<Services.SchoolDelivery.SchoolDeliveryOptions>(
