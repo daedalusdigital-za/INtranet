@@ -674,14 +674,14 @@ const EMPTY_ITEM: ItemInput = { supplierName: '', supplierVatNumber: '', invoice
                   <mat-icon>reply</mat-icon>
                   <div class="t"><b>Sent back by {{ b.accountantName || 'the accountant' }}</b><span>{{ it.accountantDecisionComment || it.decisionComment || 'No reason given' }}</span></div>
                   @if (it.resubmittedAsBatchNumber) { <span class="re">Resubmitted on {{ it.resubmittedAsBatchNumber }}</span> }
-                  @else if (meta()!.me.clerk || meta()!.me.isAdmin) { <button mat-stroked-button [disabled]="busy()" (click)="$event.stopPropagation(); resubmit(b, it)" matTooltip="Put a copy of this payment, with its documents, on a new draft pack to correct and send through again"><mat-icon>restart_alt</mat-icon> Fix and resubmit</button> }
+                  @else if (meta()!.me.clerk || meta()!.me.isAdmin) { <button mat-stroked-button [disabled]="busy()" (click)="$event.stopPropagation(); resubmit(b, it)" [matTooltip]="b.status === 'Rejected' ? 'Reopen this pack as a draft to fix it and send it through again (no copy)' : 'The rest of this pack is going ahead: move this payment, with its documents, to a new draft pack to fix and send through again'"><mat-icon>restart_alt</mat-icon> Fix and resubmit</button> }
                 </div>
               } @else if (it.decisionStatus === 'Rejected' && b.directorSignedAt) {
                 <div class="itrej">
                   <mat-icon>block</mat-icon>
                   <div class="t"><b>Rejected by {{ b.directorName || 'the director' }}</b><span>{{ it.decisionComment || 'No reason given' }}</span></div>
                   @if (it.resubmittedAsBatchNumber) { <span class="re">Resubmitted on {{ it.resubmittedAsBatchNumber }}</span> }
-                  @else if (meta()!.me.clerk || meta()!.me.isAdmin) { <button mat-stroked-button [disabled]="busy()" (click)="$event.stopPropagation(); resubmit(b, it)" matTooltip="Put a copy of this payment, with its documents, on a new draft pack to correct and send through again"><mat-icon>restart_alt</mat-icon> Fix and resubmit</button> }
+                  @else if (meta()!.me.clerk || meta()!.me.isAdmin) { <button mat-stroked-button [disabled]="busy()" (click)="$event.stopPropagation(); resubmit(b, it)" [matTooltip]="b.status === 'Rejected' ? 'Reopen this pack as a draft to fix it and send it through again (no copy)' : 'The rest of this pack is going ahead: move this payment, with its documents, to a new draft pack to fix and send through again'"><mat-icon>restart_alt</mat-icon> Fix and resubmit</button> }
                 </div>
               } @else if (it.decisionComment && !it.queryQuestion) { <div class="deccomment"><mat-icon>chat</mat-icon> Director: “{{ it.decisionComment }}”</div> }
               @if (it.accountantDecisionComment && it.decisionStatus !== 'SentBack' && !b.can.accountant) { <div class="deccomment"><mat-icon>fact_check</mat-icon> Accountant: “{{ it.accountantDecisionComment }}”</div> }
@@ -1393,10 +1393,13 @@ export class FinanceCreditorsComponent implements OnInit {
   }
   /** Copy a rejected payment (with its documents) onto a new draft pack and open it to fix. */
   resubmit(b: BatchDetail, it: BatchItem): void {
-    if (!confirm(`Put ${it.supplierName} (R ${it.amount.toFixed(2)}) on a new draft pack so you can fix it and send it through again?`)) return;
+    const inPlace = b.status === 'Rejected';
+    if (!confirm(inPlace
+      ? `Reopen ${b.batchNumber} as a draft so you can fix ${it.supplierName} (R ${it.amount.toFixed(2)}) and send it through again? No copy is made.`
+      : `The rest of ${b.batchNumber} is going ahead, so ${it.supplierName} (R ${it.amount.toFixed(2)}) moves to a new draft pack for you to fix and send through again. Continue?`)) return;
     this.busy.set(true);
     this.api.resubmitRejected(b.id, it.id).subscribe({
-      next: r => { this.apply(r, `${it.supplierName} copied to ${r.batchNumber} — fix it, then submit`); this.router.navigate([], { relativeTo: this.route, queryParams: { batch: r.id }, queryParamsHandling: 'merge', replaceUrl: true }); },
+      next: r => { this.apply(r, r.id === b.id ? `${b.batchNumber} reopened — fix it, then submit` : `${it.supplierName} moved to ${r.batchNumber} — fix it, then submit`); this.router.navigate([], { relativeTo: this.route, queryParams: { batch: r.id }, queryParamsHandling: 'merge', replaceUrl: true }); },
       error: e => this.fail(e, "Couldn't resubmit the payment.")
     });
   }

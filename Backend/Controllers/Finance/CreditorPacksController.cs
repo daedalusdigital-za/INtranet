@@ -1502,6 +1502,13 @@ public partial class CreditorPacksController : ControllerBase
         return nb;
     }
 
+    /// <summary>Takes a sent-back / rejected pack back into editing: the same pack, decisions cleared, ready to fix and submit again.</summary>
+    private static void ReopenAsDraft(PaymentBatch b)
+    {
+        b.Status = CreditorWorkflow.Draft; b.AccountantApprovedAt = null; b.AccountantUserId = null; b.AccountantName = null;
+        foreach (var it in b.Items.Where(i => i.DecisionStatus != "SentBack")) { it.DecisionStatus = "Pending"; it.DecisionComment = null; it.DecidedAt = null; it.AccountantDecision = null; it.AccountantDecisionComment = null; it.AccountantDecidedAt = null; }
+    }
+
     private static string Trunc(string s, int max) => s.Length > max ? s[..max] : s;
 
     /// <summary>
@@ -1517,6 +1524,18 @@ public partial class CreditorPacksController : ControllerBase
         if (!sentBack && (it.DecisionStatus != "Rejected" || b.DirectorSignedAt == null)) return Conflict(new { message = "Only a payment the accountant sent back, or the director rejected and signed off, can be resubmitted." });
         if (it.ResubmittedAsBatchNumber != null) return Conflict(new { message = $"This payment was already resubmitted on {it.ResubmittedAsBatchNumber}." });
         if (!await CanPrepareAsync(b)) return Forbid();
+
+        // Every payment on the pack was rejected: nothing on it is going ahead, so fix it in place instead of copying it to a new
+        // pack (a copy left the old rejected pack behind as a duplicate). Only a pack that is also paying other payments needs a new one.
+        if (b.Status == CreditorWorkflow.Rejected)
+        {
+            var from = b.Status;
+            ReopenAsDraft(b);
+            b.Events.Add(Ev("StatusChanged", from, b.Status, Trunc($"Reopened to fix and resubmit {it.SupplierName} R{it.Amount:N2} (rejected: {it.DecisionComment})", 1000)));
+            b.UpdatedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            return Ok(await DetailAsync(b.Id));
+        }
 
         var prefix = $"CB-{b.CompanyCode.ToUpperInvariant()}-{DateTime.UtcNow.Year}-";
         var last = await _db.PaymentBatches.Where(x => x.BatchNumber.StartsWith(prefix)).OrderByDescending(x => x.BatchNumber).Select(x => x.BatchNumber).FirstOrDefaultAsync();
@@ -1986,8 +2005,7 @@ public partial class CreditorPacksController : ControllerBase
                 // Preparer takes a sent-back / rejected batch back into editing
                 if (b.Status is not (CreditorWorkflow.ChecksFailed or CreditorWorkflow.QueriedByAccountant or CreditorWorkflow.QueriedByDirector or CreditorWorkflow.Rejected)) return Conflict(new { message = "This batch can't be reopened." });
                 if (!await CanPrepareAsync(b)) return Forbid();
-                b.Status = CreditorWorkflow.Draft; b.AccountantApprovedAt = null; b.AccountantUserId = null; b.AccountantName = null;
-                foreach (var it in b.Items.Where(i => i.DecisionStatus != "SentBack")) { it.DecisionStatus = "Pending"; it.DecisionComment = null; it.DecidedAt = null; it.AccountantDecision = null; it.AccountantDecisionComment = null; it.AccountantDecidedAt = null; }
+                ReopenAsDraft(b);
                 break;
             default: return BadRequest(new { message = "Unknown status." });
         }
