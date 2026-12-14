@@ -479,12 +479,21 @@ namespace ProjectTracker.API.Controllers.Logistics
             {
                 // The edit form resends every line without its stock item, so keep each line's
                 // link to a stock item (made in Stock when approving a dispatch) across the rebuild.
+                // Keyed by invoice + product code, then invoice + description. Invoice + quantity is only used
+                // when exactly one line on that invoice has that quantity: two products with the same
+                // quantity (700 paediatric and 700 neonatal cannulas on one invoice) must never swap items.
                 var stockLinks = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                var qtyKeys = new Dictionary<string, int?>(StringComparer.OrdinalIgnoreCase);
                 foreach (var old in load.Stops.SelectMany(s => s.Commodities).Where(c => c.CommodityId != null))
                 {
+                    if (!string.IsNullOrWhiteSpace(old.ProductCode))
+                        stockLinks.TryAdd(LineKey(old.InvoiceNumber, "code:" + CommodityCodeMatcher.Normalize(old.ProductCode)), old.CommodityId!.Value);
                     stockLinks.TryAdd(LineKey(old.InvoiceNumber, old.Comment), old.CommodityId!.Value);
-                    stockLinks.TryAdd(LineKey(old.InvoiceNumber, old.Quantity), old.CommodityId!.Value);
+                    stockLinks.TryAdd(LineKey(old.InvoiceNumber, TripSheetController.LineDescription(old.Comment, old.ProductCode)), old.CommodityId!.Value);
+                    var qk = LineKey(old.InvoiceNumber, old.Quantity);
+                    qtyKeys[qk] = qtyKeys.ContainsKey(qk) ? null : old.CommodityId;   // null = ambiguous
                 }
+                foreach (var kv in qtyKeys.Where(kv => kv.Value != null)) stockLinks.TryAdd(kv.Key, kv.Value!.Value);
                 // Lines that were never linked fall back to their product code
                 var stockCodes = await CommodityCodeMatcher.BuildAsync(_context,
                     dto.Stops.SelectMany(s => s.Commodities).Select(c => c.CommodityCode));
@@ -574,10 +583,16 @@ namespace ProjectTracker.API.Controllers.Logistics
                                     : commDto.CommodityName;
                             }
 
+                            // The line's own product code is the truth. A carried-over link is only used when the
+                            // line has no code, or the code resolves to nothing.
+                            var byCode = CommodityCodeMatcher.Match(stockCodes, commDto.CommodityCode);
                             var stockItemId = commDto.CommodityId
-                                ?? (stockLinks.TryGetValue(LineKey(commDto.InvoiceNumber, comment), out var byComment) ? byComment
-                                    : stockLinks.TryGetValue(LineKey(commDto.InvoiceNumber, commDto.Quantity), out var byQty) ? byQty
-                                    : CommodityCodeMatcher.Match(stockCodes, commDto.CommodityCode));
+                                ?? byCode
+                                ?? (stockLinks.TryGetValue(LineKey(commDto.InvoiceNumber, "code:" + CommodityCodeMatcher.Normalize(commDto.CommodityCode)), out var byOldCode) && !string.IsNullOrWhiteSpace(commDto.CommodityCode) ? byOldCode
+                                    : stockLinks.TryGetValue(LineKey(commDto.InvoiceNumber, comment), out var byComment) ? byComment
+                                    : stockLinks.TryGetValue(LineKey(commDto.InvoiceNumber, commDto.CommodityName), out var byName) ? byName
+                                    : string.IsNullOrWhiteSpace(commDto.CommodityCode) && stockLinks.TryGetValue(LineKey(commDto.InvoiceNumber, commDto.Quantity), out var byQty) ? byQty
+                                    : (int?)null);
 
                             var commodity = new StopCommodity
                             {
