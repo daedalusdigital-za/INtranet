@@ -400,8 +400,34 @@ namespace ProjectTracker.API.Controllers.Logistics
             // What the load actually carries — the dispatch may ship less than this, never more or anything else.
             var linkedLines = await _context.StopCommodities
                 .Where(sc => sc.LoadStop.LoadId == dto.LoadId && sc.CommodityId != null && sc.Quantity > 0)
-                .Select(sc => new { sc.Id, CommodityId = sc.CommodityId!.Value, sc.Quantity })
+                .Select(sc => new { sc.Id, CommodityId = sc.CommodityId!.Value, sc.Quantity, sc.ProductCode, sc.InvoiceNumber })
                 .ToListAsync();
+
+            // A line whose own product code names a different stock item than the one it is linked to would deduct
+            // the wrong product (the sibling-link bug). Refuse until the line is re-linked.
+            var codedLines = linkedLines.Where(x => !string.IsNullOrWhiteSpace(x.ProductCode)).ToList();
+            if (codedLines.Count > 0)
+            {
+                var codeMap = await CommodityCodeMatcher.BuildAsync(_context, codedLines.Select(x => x.ProductCode));
+                var invNos = codedLines.Select(x => (x.InvoiceNumber ?? "").Trim()).Where(s => s.Length > 0).Distinct().ToList();
+                var companyByInv = invNos.Count == 0 ? new Dictionary<string, string?>() : await _context.ImportedInvoices.AsNoTracking()
+                    .Where(i => invNos.Contains(i.TransactionNumber) && i.SourceCompany != null)
+                    .GroupBy(i => i.TransactionNumber).Select(g => new { g.Key, Co = g.Min(i => i.SourceCompany) })
+                    .ToDictionaryAsync(g => g.Key.Trim(), g => g.Co, StringComparer.OrdinalIgnoreCase);
+                var wrong = new List<string>();
+                foreach (var x in codedLines)
+                {
+                    companyByInv.TryGetValue((x.InvoiceNumber ?? "").Trim(), out var co);
+                    var byCode = CommodityCodeMatcher.Match(codeMap, x.ProductCode, co);
+                    if (byCode != null && byCode != x.CommodityId) wrong.Add($"{x.InvoiceNumber} {x.ProductCode}");
+                }
+                if (wrong.Count > 0)
+                    return Conflict(new
+                    {
+                        message = $"{wrong.Count} line(s) on {load.LoadNumber} are linked to a different stock item than their product code names ({string.Join(", ", wrong.Take(5))}{(wrong.Count > 5 ? "…" : "")}). Re-link them to the right item before approving.",
+                        wrongLinks = wrong
+                    });
+            }
             var plannedAll = linkedLines.GroupBy(x => x.CommodityId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
             var planned = linkedLines.Where(x => !exclusions.ContainsKey(x.Id))
                 .GroupBy(x => x.CommodityId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
